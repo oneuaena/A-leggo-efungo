@@ -68,18 +68,16 @@ def accept_model_deliverables(session: Session, case_id: str, plan: str, applica
 
 def _money(parsed) -> tuple[str, str]:
     monthly = parsed.claimed_wage
-    if not monthly or not parsed.has_wage_remark:
+    unpaid_months = sorted(parsed.claimed_unpaid)
+    if not monthly or not unpaid_months or not parsed.has_wage_remark:
         return (
             "[待核验]",
-            "月工资基数尚未同时得到劳动者主张和工资备注的印证，数额标[待核验]。",
+            "缺少足以逐月核对的月工资、欠付月份和支付记录，金额不能自动计算，须结合完整流水核验。",
         )
-    partial = round(monthly * 20 / 30, 2)
-    total = round(monthly + partial, 2)
+    total = round(monthly * len(unpaid_months), 2)
     note = (
-        f"2026-10 按整月 {monthly} 元计算；2026-11-01 至 2026-11-20 共 20 日。"
-        "知识库中的四部规范没有规定月计薪天数或自然日折算公式，此处按当月 30 日估算 "
-        f"{monthly}×20/30＝{partial} 元，折算口径标[待核验]。"
-        f"两项合计 {total} 元，仅作参考，不能直接当作裁决数额。"
+        f"按当事人主张的月工资 {monthly} 元和 {len(unpaid_months)} 个欠付月份作整月粗估，参考值 {monthly}×{len(unpaid_months)}＝{total} 元。"
+        "这没有核对各月应付、实付、部分月份和工资构成，金额须逐月与流水核对后再写入请求。"
     )
     return (str(total), note)
 
@@ -135,9 +133,9 @@ def generate(session: Session, case_id: str) -> dict:
 {chr(10).join(fact_lines) or "- 尚无事实节点"}
 
 ## 请求思路
-1. 在仲裁中请求确认双方存在劳动关系，并支付拖欠的劳动报酬。规范依据见下文所引条文，不能脱离原文。
+1. 在仲裁中请求确认双方存在劳动关系，并支付经逐月核算后的拖欠劳动报酬。规范依据见下文所引条文，不能脱离原文。
 2. 欠付范围按当事人列明的月份处理。参考金额合计 {total} 元。{calc_note}
-3. 未签书面合同二倍工资：材料中已有书面合同文本，不宜直接依据《劳动合同法》第八十二条第一款提出。若对文本真实性有争议，标[待核验]。
+3. 未签书面合同二倍工资：{"材料中识别到书面合同文本，不宜直接依据《劳动合同法》第八十二条第一款提出；如对文本真实性有争议，标[待核验]。" if parsed.has_written_contract else "是否存在书面合同尚待核验；现阶段不得按未签合同事实直接计算二倍工资。"}
 4. 经济补偿：只有在解除事由被认定为未及时足额支付劳动报酬时，才讨论《劳动合同法》第三十八条、第四十六条、第四十七条。该事由目前主要来自劳动者陈述，事实前提标[待核验]。年限若自 {parsed.work_start or "[待核验]"} 至 {parsed.stop_date or "[待核验]"}，超过六个月不满一年，规范上按一个月工资计算；月工资高于当地社平工资三倍时的封顶标准不在本知识库，标[待核验]。
 5. 加付赔偿金取决于行政部门责令后仍不支付，见《劳动合同法》第八十五条。不要把加付写成已经当然发生。
 
@@ -165,30 +163,36 @@ def generate(session: Session, case_id: str) -> dict:
     requests = [
         f"请求确认申请人与被申请人之间自 {parsed.work_start or '[待核验]'} 至 {parsed.stop_date or '[待核验]'} 存在劳动关系；",
         f"请求裁决被申请人支付拖欠劳动报酬（参考测算合计 {total} 元，折算口径标[待核验]）；",
-        "请求裁决被申请人出具解除或终止劳动合同证明、办理档案和社会保险关系转移手续中属于用人单位义务的部分（如事实成立）。",
+        "请求裁决被申请人出具解除或终止劳动合同证明（仅当该项与本案事实相关并经律师核验后保留）。",
     ]
     application = f"""{DISCLAIMER}
 
 # 劳动仲裁申请书（草稿）
 
 申请人：{employee}
-性别：女
-出生日期：1996-08-18
+姓名：{employee}
+性别：[待核验]
+年龄：[待核验]
+职业：[待核验]
+工作单位：{employer}
 身份证号：{parsed.id_number or "[待核验]"}
-住址：{parsed.address or "[待核验]"}
+住所：{parsed.address or "[待核验]"}
+通讯地址：{parsed.address or "[待核验]"}
 联系电话：{parsed.phone or "[待核验]"}
 
 被申请人：{employer}
-住所：{parsed.venue or "[待核验]"}
-法定代表人：赵衡
+名称：{employer}
+住所：[待核验]
+法定代表人或主要负责人姓名及职务：[待核验]
 
 ## 仲裁请求
 {chr(10).join(f"{index}. {line}" for index, line in enumerate(requests, start=1))}
 
 ## 事实与理由
-申请人称其在被申请人处提供劳动，履行地为 {parsed.venue or "[待核验]"}。书面合同对岗位、工时和劳动报酬的约定较为概括。申请人主张月工资 {parsed.claimed_wage or "[待核验]"} 元，欠付月份为 {"、".join(sorted(parsed.claimed_unpaid)) or "[待核验]"}，并称于 {parsed.stop_date or "[待核验]"} 因劳动报酬未及时支付而停止提供劳动。
+申请人主张其在被申请人处提供劳动，履行地为 {parsed.venue or "[待核验]"}。申请人主张月工资 {parsed.claimed_wage or "[待核验]"} 元，欠付月份为 {"、".join(sorted(parsed.claimed_unpaid)) or "[待核验]"}，并称于 {parsed.stop_date or "[待核验]"} 因劳动报酬未及时支付而停止提供劳动。
 
-银行记录中部分备注为服务费或劳务费。补强材料中另有备注为工资的转账、上班打卡记录，以及主管「按我排班」的工作安排。上述内容来自案卷，不代替仲裁庭认证。
+案卷当前记录的事实节点如下，来源、真实性、关联性和证明目的仍须逐项核对：
+{chr(10).join(fact_lines) or "- 尚无事实节点 [待核验]"}
 
 {calc_note}
 
@@ -199,7 +203,7 @@ def generate(session: Session, case_id: str) -> dict:
 
 ## 证据和证据来源
 {chr(10).join(evidence_lines)}
-证人：暂无。主管周宁、法定代表人赵衡的身份以工商登记及聊天记录显示为准，是否出庭由当事人决定。
+证人姓名和住所：[待核验；无证人时填写“无”]
 
 此致
 劳动合同履行地（{parsed.venue or "[待核验]"}）劳动争议仲裁委员会
