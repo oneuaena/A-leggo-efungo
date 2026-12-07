@@ -1,0 +1,163 @@
+"""Read models into API payloads. Progress comes from task rows."""
+
+from __future__ import annotations
+
+from sqlmodel import Session, select
+
+from app.models import (
+    ActionItem,
+    AgentDefinition,
+    AgentTask,
+    Case,
+    Evidence,
+    FactNode,
+    LegalCitation,
+    Message,
+)
+from app.services.roster import case_roster
+
+BAR_KINDS = {
+    "事实梳理": ["fact_sorting"],
+    "证据分析": ["evidence_analysis"],
+    "法律研究": ["legal_research"],
+    "对抗论证": ["adversarial"],
+    "独立审查": ["review"],
+}
+
+
+def progress_map(tasks: list[AgentTask]) -> dict[str, int]:
+    bars = {label: 0 for label in BAR_KINDS}
+    for label, kinds in BAR_KINDS.items():
+        matched = [task for task in tasks if task.task_kind in kinds]
+        if not matched:
+            continue
+        latest = max(matched, key=lambda task: task.created_at)
+        bars[label] = int(latest.progress or 0)
+    return bars
+
+
+def agent_panel(definitions: list[AgentDefinition], tasks: list[AgentTask]) -> list[dict]:
+    panel = []
+    for definition in definitions:
+        mine = [task for task in tasks if task.agent_id == definition.slug]
+        latest = max(mine, key=lambda task: task.created_at) if mine else None
+        if definition.status == "disabled":
+            runtime = "disabled"
+        elif latest is None:
+            runtime = "idle"
+        elif latest.status == "done":
+            runtime = "idle"
+        else:
+            runtime = latest.status
+        panel.append(
+            {
+                "id": definition.id,
+                "slug": definition.slug,
+                "display_name": definition.display_name,
+                "role": definition.role,
+                "origin": definition.origin,
+                "created_by": definition.created_by,
+                "status": definition.status,
+                "runtime": runtime,
+                "last_task_status": latest.status if latest else None,
+                "last_task_kind": latest.task_kind if latest else None,
+                "progress": latest.progress if latest else 0,
+                "disabled_by": definition.disabled_by,
+            }
+        )
+    return panel
+
+
+def unread_count(session: Session, case_id: str) -> int:
+    rows = session.exec(
+        select(Message).where(Message.case_id == case_id, Message.channel == "user")
+    ).all()
+    return sum(1 for row in rows if row.sender != "user" and not row.read_at)
+
+
+def case_summary(session: Session, case: Case) -> dict:
+    ready = bool(
+        case.plan_markdown
+        and case.application_markdown
+        and case.status in {"approved", "archived"}
+    )
+    return {
+        "id": case.id,
+        "title": case.title,
+        "case_type": case.case_type,
+        "status": case.status,
+        "lifecycle_stage": case.lifecycle_stage,
+        "summary": case.summary,
+        "origin": case.origin,
+        "created_at": case.created_at,
+        "updated_at": case.updated_at,
+        "unread_count": unread_count(session, case.id),
+        "halted": bool(case.halted),
+        "deliverables_ready": ready,
+        "evidence_schedule_available": ready,
+        "model_status": list(case.model_status or []),
+    }
+
+
+def case_detail(session: Session, case: Case) -> dict:
+    tasks = session.exec(select(AgentTask).where(AgentTask.case_id == case.id)).all()
+    evidence = session.exec(select(Evidence).where(Evidence.case_id == case.id)).all()
+    facts = session.exec(select(FactNode).where(FactNode.case_id == case.id)).all()
+    citations = session.exec(select(LegalCitation).where(LegalCitation.case_id == case.id)).all()
+    actions = session.exec(select(ActionItem).where(ActionItem.case_id == case.id)).all()
+    roster = case_roster(session, case.id)
+    payload = case_summary(session, case)
+    payload.update(
+        {
+            "progress": progress_map(list(tasks)),
+            "agents": agent_panel(roster, list(tasks)),
+            "evidence": [
+                {
+                    "id": row.id,
+                    "filename": row.filename,
+                    "mime": row.mime,
+                    "source_kind": row.source_kind,
+                    "created_at": row.created_at,
+                    "char_count": len(row.raw_text or ""),
+                    "excerpt": (row.raw_text or "")[:280],
+                }
+                for row in evidence
+            ],
+            "facts": [
+                {
+                    "id": row.id,
+                    "kind": row.kind,
+                    "content": row.content,
+                    "evidence_ids": row.evidence_ids or [],
+                    "event_time": row.event_time,
+                    "created_by_agent": row.created_by_agent,
+                }
+                for row in facts
+            ],
+            "citations": [
+                {
+                    "id": row.id,
+                    "statute_name": row.statute_name,
+                    "article_no": row.article_no,
+                    "text": row.text,
+                    "source": row.source,
+                    "conclusion": row.conclusion,
+                    "needs_verification": row.needs_verification,
+                }
+                for row in citations
+            ],
+            "actions": [
+                {
+                    "id": row.id,
+                    "title": row.title,
+                    "detail": row.detail,
+                    "status": row.status,
+                    "required_kind": row.required_kind,
+                    "action_kind": row.action_kind,
+                    "created_at": row.created_at,
+                }
+                for row in actions
+            ],
+        }
+    )
+    return payload

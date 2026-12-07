@@ -1,0 +1,26 @@
+{
+  "name": "aleggo-efango-web",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start"
+  },
+  "engines": {
+    "node": ">=20.9.0"
+  },
+  "dependencies": {
+    "next": "16.5.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "20.17.9",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "autoprefixer": "10.4.20",
+    "postcss": "8.5.34",
+    "tailwindcss": "3.4.16",
+    "typescript": "5.7.2"
+  }
+}

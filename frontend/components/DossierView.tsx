@@ -1,0 +1,721 @@
+"use client";
+
+import React, { useEffect, useState } from "react";
+import {
+  archiveCase,
+  deleteEvidence,
+  deliverablesExportUrl,
+  fetchEvidenceDetail,
+  startCaseAnalysis,
+  uploadEvidenceBatch,
+  uploadTextEvidence,
+} from "@/lib/api";
+import {
+  FACT_LABEL,
+  type CaseAnalytics,
+  type CaseDetail,
+  type DeliverablesResponse,
+  type EvidenceDetail,
+} from "@/lib/types";
+import { MarkdownDoc } from "./MarkdownDoc";
+
+type DeliverableDocTab = "plan" | "application" | "evidence_schedule";
+
+export function DossierView({
+  detail,
+  analytics,
+  deliverables,
+  focusEvidenceId,
+  onClearFocusEvidence,
+  onRefresh,
+  guard,
+}: {
+  detail: CaseDetail;
+  analytics: CaseAnalytics | null;
+  deliverables: DeliverablesResponse | null;
+  focusEvidenceId?: string | null;
+  onClearFocusEvidence?: () => void;
+  onRefresh: () => Promise<void>;
+  guard: (work: () => Promise<void>) => Promise<void>;
+}) {
+  const [selectedEvidenceId, setSelectedEvidenceId] = useState<string | null>(focusEvidenceId ?? null);
+  const [selectedFactId, setSelectedFactId] = useState<string | null>(null);
+  const [previewDoc, setPreviewDoc] = useState<EvidenceDetail | null>(null);
+  const [deferIntake, setDeferIntake] = useState(false);
+  const [dragActive, setDragActive] = useState(false);
+
+  // Paste text form state
+  const [showTextForm, setShowTextForm] = useState(false);
+  const [textTitle, setTextTitle] = useState("补充说明.md");
+  const [textContent, setTextContent] = useState("");
+  const [autoStartText, setAutoStartText] = useState(detail.status !== "intake");
+
+  // Deliverable tab & copy state
+  const [docTab, setDocTab] = useState<DeliverableDocTab>("plan");
+  const [copiedDoc, setCopiedDoc] = useState(false);
+
+  // Interactive compensation calculator
+  const [showCalc, setShowCalc] = useState(false);
+  const [calcWage, setCalcWage] = useState(8000);
+  const [calcN, setCalcN] = useState(1);
+  const [calcUnpaidMonths, setCalcUnpaidMonths] = useState(0);
+  const [calcNoContractMonths, setCalcNoContractMonths] = useState(0);
+  const [calcRestDays, setCalcRestDays] = useState(0);
+  const [calcWeekdayHours, setCalcWeekdayHours] = useState(0);
+
+  useEffect(() => {
+    if (focusEvidenceId) {
+      setSelectedEvidenceId(focusEvidenceId);
+      setSelectedFactId(null);
+    }
+  }, [focusEvidenceId]);
+
+  useEffect(() => {
+    if (!analytics) return;
+    if (analytics.tenure.monthly_wage && analytics.tenure.monthly_wage > 0) {
+      setCalcWage(analytics.tenure.monthly_wage);
+    }
+    if (analytics.tenure.n_multiplier > 0) {
+      setCalcN(analytics.tenure.n_multiplier);
+    }
+    if (detail.case_type === "overtime_no_contract") {
+      setCalcNoContractMonths(10);
+    }
+  }, [analytics, detail.case_type]);
+
+  const canModifyEvidence = detail.status === "intake" || detail.status === "waiting_user";
+  const canDeleteEvidence = detail.status === "intake" || detail.status === "waiting_user";
+
+  const selectedFact = detail.facts.find((f) => f.id === selectedFactId) ?? null;
+
+  const isFactHighlighted = (factId: string, evIds: string[]) => {
+    if (selectedFactId) return factId === selectedFactId;
+    if (selectedEvidenceId) return evIds.includes(selectedEvidenceId);
+    return false;
+  };
+
+  const isEvidenceHighlighted = (evId: string) => {
+    if (selectedEvidenceId) return evId === selectedEvidenceId;
+    if (selectedFact) return selectedFact.evidence_ids.includes(evId);
+    return false;
+  };
+
+  async function handleFiles(fileList: FileList | File[]) {
+    const arr = Array.from(fileList);
+    if (!arr.length) return;
+    await guard(async () => {
+      await uploadEvidenceBatch(detail.id, arr, detail.status === "intake" ? deferIntake : false);
+      await onRefresh();
+    });
+  }
+
+  const daily2175 = calcWage / 21.75;
+  const hourly2175 = daily2175 / 8;
+  const estUnpaid = Math.round(calcWage * calcUnpaidMonths * 100) / 100;
+  const estN = Math.round(calcWage * calcN * 100) / 100;
+  const est2N = Math.round(calcWage * calcN * 2 * 100) / 100;
+  const estNoContract = Math.round(calcWage * Math.min(11, Math.max(0, calcNoContractMonths)) * 100) / 100;
+  const estOvertime =
+    Math.round((daily2175 * 2 * calcRestDays + hourly2175 * 1.5 * calcWeekdayHours) * 100) / 100;
+
+  const activeDeliverableText = deliverables
+    ? docTab === "plan"
+      ? deliverables.plan_markdown
+      : docTab === "application"
+        ? deliverables.application_markdown
+        : deliverables.evidence_schedule_markdown
+    : "";
+
+  const sol = analytics?.statute_of_limitations;
+  const solBadgeClass =
+    sol?.status === "expired"
+      ? "border-rose-200 bg-rose-50 text-rose-800"
+      : sol?.status === "urgent"
+        ? "border-amber-200 bg-amber-50 text-amber-800"
+        : sol?.status === "safe"
+          ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+          : "border-slate-200 bg-slate-50 text-slate-700";
+
+  return (
+    <div className="space-y-5 text-sm">
+      {/* 1. Analytics Summary Strip + Interactive Calculator Toggle */}
+      <section className="rounded-lg border border-line bg-white p-4 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-semibold text-[#1f3a5f]">案情量化概览与时效体检</h2>
+            <p className="text-xs text-slate-500">
+              {analytics?.employee || "劳动者[待核验]"} vs {analytics?.employer || "用人单位[待核验]"} · 履约地：
+              {analytics?.venue || "[待核验]"}
+            </p>
+          </div>
+          <button
+            className="rounded border border-[#1f3a5f]/30 bg-slate-50 px-2.5 py-1 text-xs font-medium text-[#1f3a5f] hover:bg-slate-100"
+            onClick={() => setShowCalc((v) => !v)}
+          >
+            {showCalc ? "收起赔偿测算器" : "打开交互式赔偿测算器"}
+          </button>
+        </div>
+
+        <div className="mt-3 grid gap-3 md:grid-cols-3">
+          <div className={`rounded-md border p-3 ${solBadgeClass}`}>
+            <div className="text-[11px] font-medium opacity-80">一年仲裁时效（仲裁法第 27 条）</div>
+            <div className="mt-1 text-base font-bold">
+              {sol?.days_remaining !== null && sol?.days_remaining !== undefined
+                ? sol.days_remaining >= 0
+                  ? `距届满约 ${sol.days_remaining} 天`
+                  : `参考点已超期 ${Math.abs(sol.days_remaining)} 天`
+                : "起算日待核验"}
+            </div>
+            <div className="mt-1 text-[11px]">
+              参考截止：{sol?.deadline || "未提取停止用工日"}
+            </div>
+          </div>
+
+          <div className="rounded-md border border-slate-200 bg-slate-50 p-3 text-slate-800">
+            <div className="text-[11px] font-medium text-slate-500">工龄与 N/2N 系数（第 47/87 条参考）</div>
+            <div className="mt-1 text-base font-bold text-[#1f3a5f]">
+              {analytics?.tenure.years_display || "待核验"} · N={analytics?.tenure.n_multiplier || 0}
+            </div>
+            <div className="mt-1 text-[11px] text-slate-600">
+              {analytics?.tenure.n_amount
+                ? `N≈¥${analytics.tenure.n_amount} / 2N≈¥${analytics.tenure.two_n_amount}`
+                : "月薪基数待核验"}
+            </div>
+          </div>
+
+          <div className="rounded-md border border-slate-200 bg-slate-50 p-3 text-slate-800">
+            <div className="text-[11px] font-medium text-slate-500">证据链与法条核验覆盖</div>
+            <div className="mt-1 text-base font-bold text-[#1f3a5f]">
+              证据 {analytics?.coverage.parsed_evidence_count ?? detail.evidence.length}/{detail.evidence.length} · 已证实事实{" "}
+              {analytics?.coverage.fact_counts.confirmed_fact ?? 0}
+            </div>
+            <div className="mt-1 text-[11px] text-slate-600">
+              已核验法条 {analytics?.coverage.verified_citation_count ?? 0}/{detail.citations.length} · 敞口质疑{" "}
+              {analytics?.coverage.open_challenges_count ?? 0}
+            </div>
+          </div>
+        </div>
+
+        {showCalc && (
+          <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50/70 p-3">
+            <div className="mb-2 flex items-center justify-between">
+              <span className="text-xs font-semibold text-[#1f3a5f]">
+                交互式劳动争议金额参考测算器（按 21.75 天计薪日 · 仅供办案评估 [待核验]）
+              </span>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-3 md:grid-cols-6">
+              <label className="text-xs text-slate-600">
+                <span>月薪基数 (元)</span>
+                <input
+                  type="number"
+                  min={0}
+                  value={calcWage}
+                  onChange={(e) => setCalcWage(Math.max(0, Number(e.target.value) || 0))}
+                  className="mt-1 w-full rounded border border-line bg-white px-2 py-1 text-xs"
+                />
+              </label>
+              <label className="text-xs text-slate-600">
+                <span>法定工龄 N</span>
+                <input
+                  type="number"
+                  step="0.5"
+                  min={0}
+                  value={calcN}
+                  onChange={(e) => setCalcN(Math.max(0, Number(e.target.value) || 0))}
+                  className="mt-1 w-full rounded border border-line bg-white px-2 py-1 text-xs"
+                />
+              </label>
+              <label className="text-xs text-slate-600">
+                <span>欠薪月数</span>
+                <input
+                  type="number"
+                  step="0.1"
+                  min={0}
+                  value={calcUnpaidMonths}
+                  onChange={(e) => setCalcUnpaidMonths(Math.max(0, Number(e.target.value) || 0))}
+                  className="mt-1 w-full rounded border border-line bg-white px-2 py-1 text-xs"
+                />
+              </label>
+              <label className="text-xs text-slate-600">
+                <span>未签合同月数 (0-11)</span>
+                <input
+                  type="number"
+                  max={11}
+                  min={0}
+                  value={calcNoContractMonths}
+                  onChange={(e) => setCalcNoContractMonths(Math.max(0, Math.min(11, Number(e.target.value) || 0)))}
+                  className="mt-1 w-full rounded border border-line bg-white px-2 py-1 text-xs"
+                />
+              </label>
+              <label className="text-xs text-slate-600">
+                <span>休息日加班 (天)</span>
+                <input
+                  type="number"
+                  step="0.5"
+                  min={0}
+                  value={calcRestDays}
+                  onChange={(e) => setCalcRestDays(Math.max(0, Number(e.target.value) || 0))}
+                  className="mt-1 w-full rounded border border-line bg-white px-2 py-1 text-xs"
+                />
+              </label>
+              <label className="text-xs text-slate-600">
+                <span>工作日延时 (小时)</span>
+                <input
+                  type="number"
+                  step="1"
+                  min={0}
+                  value={calcWeekdayHours}
+                  onChange={(e) => setCalcWeekdayHours(Math.max(0, Number(e.target.value) || 0))}
+                  className="mt-1 w-full rounded border border-line bg-white px-2 py-1 text-xs"
+                />
+              </label>
+            </div>
+            <div className="mt-3 grid gap-2 text-xs sm:grid-cols-2 lg:grid-cols-5">
+              <div className="rounded border border-slate-200 bg-white p-2">
+                <div className="text-slate-500">欠薪参考金额</div>
+                <div className="font-bold text-slate-900">¥ {estUnpaid.toLocaleString()}</div>
+              </div>
+              <div className="rounded border border-slate-200 bg-white p-2">
+                <div className="text-slate-500">经济补偿 (N)</div>
+                <div className="font-bold text-slate-900">¥ {estN.toLocaleString()}</div>
+              </div>
+              <div className="rounded border border-slate-200 bg-white p-2">
+                <div className="text-slate-500">违法解除赔偿 (2N)</div>
+                <div className="font-bold text-[#1f3a5f]">¥ {est2N.toLocaleString()}</div>
+              </div>
+              <div className="rounded border border-slate-200 bg-white p-2">
+                <div className="text-slate-500">未签合同二倍差额</div>
+                <div className="font-bold text-slate-900">¥ {estNoContract.toLocaleString()}</div>
+              </div>
+              <div className="rounded border border-slate-200 bg-white p-2">
+                <div className="text-slate-500">加班费合计 (200%/150%)</div>
+                <div className="font-bold text-slate-900">¥ {estOvertime.toLocaleString()}</div>
+              </div>
+            </div>
+          </div>
+        )}
+      </section>
+
+      {/* 2. Multi-format Evidence Upload & Paste Text */}
+      <section className="rounded-lg border border-line bg-white p-4 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="font-semibold text-slate-900">证据材料上传与管理（支持 PDF / Word .docx / Excel .xlsx / CSV / Markdown）</h2>
+            <p className="text-xs text-slate-500">
+              当前阶段：{canModifyEvidence ? "可自由补充或整理材料" : "案件已过初筛补件期，仅可只读浏览"}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              className="rounded border border-line px-2.5 py-1 text-xs text-slate-700 hover:bg-slate-50"
+              onClick={() => setShowTextForm((v) => !v)}
+            >
+              {showTextForm ? "收起文本录入" : "在线粘贴文本补充"}
+            </button>
+            {detail.status === "intake" && detail.evidence.length > 0 && (
+              <button
+                className="rounded bg-[#1f3a5f] px-3 py-1 text-xs font-medium text-white hover:bg-[#162b47]"
+                onClick={() =>
+                  void guard(async () => {
+                    await startCaseAnalysis(detail.id);
+                    await onRefresh();
+                  })
+                }
+              >
+                启动团队分析流水线
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div
+          onDragOver={(e) => {
+            e.preventDefault();
+            setDragActive(true);
+          }}
+          onDragLeave={() => setDragActive(false)}
+          onDrop={(e) => {
+            e.preventDefault();
+            setDragActive(false);
+            if (e.dataTransfer.files.length) {
+              void handleFiles(e.dataTransfer.files);
+            }
+          }}
+          className={`mt-3 rounded-lg border-2 border-dashed p-4 text-center transition-colors ${
+            dragActive ? "border-[#1f3a5f] bg-slate-50" : "border-slate-300 bg-slate-50/40"
+          }`}
+        >
+          <p className="text-xs text-slate-600">
+            将多份文件拖拽至此处，或{" "}
+            <label className="cursor-pointer font-semibold text-[#1f3a5f] underline">
+              点击选择多文件批量上传
+              <input
+                type="file"
+                multiple
+                accept=".pdf,.docx,.xlsx,.csv,.tsv,.txt,.md,.json"
+                className="hidden"
+                onChange={(e) => {
+                  if (e.target.files?.length) {
+                    void handleFiles(e.target.files);
+                    e.target.value = "";
+                  }
+                }}
+              />
+            </label>
+          </p>
+          {detail.status === "intake" && (
+            <label className="mt-2 inline-flex items-center gap-1.5 text-[11px] text-slate-500">
+              <input
+                type="checkbox"
+                checked={deferIntake}
+                onChange={(e) => setDeferIntake(e.target.checked)}
+              />
+              先批量攒齐材料，暂不自动触发团队建档（稍后点上方“启动团队分析流水线”）
+            </label>
+          )}
+        </div>
+
+        {showTextForm && (
+          <form
+            className="mt-3 space-y-2 rounded-md border border-slate-200 bg-slate-50 p-3"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!textContent.trim()) return;
+              void guard(async () => {
+                await uploadTextEvidence(detail.id, textTitle.trim() || "补充说明.md", textContent, autoStartText);
+                setTextContent("");
+                setShowTextForm(false);
+                await onRefresh();
+              });
+            }}
+          >
+            <div className="flex flex-wrap gap-2">
+              <input
+                className="flex-1 rounded border border-line bg-white px-2 py-1 text-xs"
+                value={textTitle}
+                onChange={(e) => setTextTitle(e.target.value)}
+                placeholder="材料标题（如：2026年8月微信说明.md）"
+              />
+              {detail.status === "intake" && (
+                <label className="flex items-center gap-1 text-xs text-slate-600">
+                  <input
+                    type="checkbox"
+                    checked={autoStartText}
+                    onChange={(e) => setAutoStartText(e.target.checked)}
+                  />
+                  保存后立即启动分析
+                </label>
+              )}
+            </div>
+            <textarea
+              rows={4}
+              className="w-full rounded border border-line bg-white p-2 text-xs"
+              value={textContent}
+              onChange={(e) => setTextContent(e.target.value)}
+              placeholder="在此粘贴聊天记录文字、工资流水明细或补充情况说明..."
+            />
+            <button className="rounded bg-[#1f3a5f] px-3 py-1 text-xs text-white">保存文本证据</button>
+          </form>
+        )}
+
+        {(selectedEvidenceId || selectedFactId) && (
+          <div className="mt-3 flex items-center justify-between rounded border border-[#1f3a5f]/30 bg-slate-50 px-3 py-1.5 text-xs text-[#1f3a5f]">
+            <span>
+              {selectedEvidenceId
+                ? "已开启双向高亮：右侧事实卡片中标蓝条目引用了当前选中证据"
+                : "已开启双向高亮：下方标蓝证据支撑当前选中事实"}
+            </span>
+            <button
+              className="underline"
+              onClick={() => {
+                setSelectedEvidenceId(null);
+                setSelectedFactId(null);
+                onClearFocusEvidence?.();
+              }}
+            >
+              取消高亮
+            </button>
+          </div>
+        )}
+
+        <ul className="mt-3 grid gap-2 md:grid-cols-2">
+          {detail.evidence.map((item) => {
+            const highlighted = isEvidenceHighlighted(item.id);
+            const chars = item.char_count ?? item.excerpt.length;
+            return (
+              <li
+                key={item.id}
+                onClick={() => {
+                  setSelectedFactId(null);
+                  setSelectedEvidenceId((cur) => (cur === item.id ? null : item.id));
+                }}
+                className={`cursor-pointer rounded-md border p-2.5 transition ${
+                  highlighted
+                    ? "border-[#1f3a5f] bg-slate-50 ring-2 ring-[#1f3a5f]/20"
+                    : "border-line bg-white hover:border-slate-300"
+                }`}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate font-medium text-slate-900">{item.filename}</div>
+                    <div className="mt-0.5 flex flex-wrap gap-1.5 text-[11px] text-slate-500">
+                      <span className="rounded bg-slate-100 px-1.5 py-0.5">{item.source_kind}</span>
+                      <span>{chars} 字</span>
+                      {chars === 0 && <span className="text-rose-700">未抽出正文</span>}
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 gap-1.5" onClick={(e) => e.stopPropagation()}>
+                    <button
+                      className="rounded border border-line px-2 py-0.5 text-[11px] text-slate-700 hover:bg-slate-50"
+                      onClick={() =>
+                        void guard(async () => {
+                          const doc = await fetchEvidenceDetail(detail.id, item.id);
+                          setPreviewDoc(doc);
+                        })
+                      }
+                    >
+                      全文
+                    </button>
+                    {canDeleteEvidence && (
+                      <button
+                        className="rounded border border-rose-200 px-2 py-0.5 text-[11px] text-rose-700 hover:bg-rose-50"
+                        onClick={() =>
+                          void guard(async () => {
+                            await deleteEvidence(detail.id, item.id);
+                            if (selectedEvidenceId === item.id) setSelectedEvidenceId(null);
+                            await onRefresh();
+                          })
+                        }
+                      >
+                        移除
+                      </button>
+                    )}
+                  </div>
+                </div>
+                {item.excerpt && <p className="mt-1.5 line-clamp-2 text-xs text-slate-600">{item.excerpt}</p>}
+              </li>
+            );
+          })}
+          {detail.evidence.length === 0 && (
+            <li className="col-span-full rounded border border-slate-200 bg-slate-50 p-3 text-xs text-slate-500">
+              当前暂无证据材料，请拖入文件或使用在线文本录入。
+            </li>
+          )}
+        </ul>
+      </section>
+
+      {/* Evidence Full-Text Modal */}
+      {previewDoc && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
+          <div className="flex max-h-[85vh] w-full max-w-2xl flex-col rounded-lg border border-slate-200 bg-white shadow-xl">
+            <div className="flex items-center justify-between border-b border-line px-4 py-3">
+              <div>
+                <h3 className="text-sm font-semibold text-slate-900">{previewDoc.filename}</h3>
+                <p className="text-xs text-slate-500">
+                  {previewDoc.source_kind} · 共 {previewDoc.char_count} 字
+                </p>
+              </div>
+              <button
+                className="rounded border border-line px-2.5 py-1 text-xs text-slate-600 hover:bg-slate-50"
+                onClick={() => setPreviewDoc(null)}
+              >
+                关闭
+              </button>
+            </div>
+            <pre className="min-h-0 flex-1 overflow-auto whitespace-pre-wrap p-4 font-sans text-xs leading-relaxed text-slate-800">
+              {previewDoc.raw_text || "[无提取文本内容]"}
+            </pre>
+          </div>
+        </div>
+      )}
+
+      {/* 3. Timeline & Three-Category Facts (Bidirectional Trace) */}
+      <section className="rounded-lg border border-line bg-white p-4 shadow-sm">
+        <h2 className="mb-2 font-semibold text-[#1f3a5f]">事实时间线与三类核验节点（点击节点可反查支撑证据）</h2>
+        {detail.facts.some((f) => f.event_time) && (
+          <ul className="mb-4 space-y-1.5 border-l-2 border-[#1f3a5f]/30 pl-3">
+            {detail.facts
+              .filter((fact) => fact.event_time)
+              .map((fact) => {
+                const hl = isFactHighlighted(fact.id, fact.evidence_ids);
+                return (
+                  <li
+                    key={`tl-${fact.id}`}
+                    onClick={() => {
+                      setSelectedEvidenceId(null);
+                      setSelectedFactId((cur) => (cur === fact.id ? null : fact.id));
+                    }}
+                    className={`cursor-pointer rounded border p-2 text-xs ${
+                      hl ? "border-[#1f3a5f] bg-slate-50 ring-1 ring-[#1f3a5f]/30" : "border-slate-200 bg-white"
+                    }`}
+                  >
+                    <span className="font-medium text-[#1f3a5f]">{fact.event_time}</span>
+                    <span className="mx-1.5 text-slate-400">·</span>
+                    <span className="text-slate-500">{FACT_LABEL[fact.kind] || fact.kind}</span>
+                    <p className="mt-0.5 text-slate-800">{fact.content}</p>
+                  </li>
+                );
+              })}
+          </ul>
+        )}
+        <div className="grid gap-3 md:grid-cols-3">
+          {Object.entries(FACT_LABEL).map(([kind, label]) => {
+            const list = detail.facts.filter((f) => f.kind === kind);
+            const pillColor =
+              kind === "confirmed_fact"
+                ? "text-emerald-800 bg-emerald-50 border-emerald-200"
+                : kind === "user_claim"
+                  ? "text-amber-800 bg-amber-50 border-amber-200"
+                  : "text-slate-700 bg-slate-100 border-slate-200";
+            return (
+              <div key={kind} className="space-y-2">
+                <div className={`inline-block rounded border px-2 py-0.5 text-xs font-medium ${pillColor}`}>
+                  {label} ({list.length})
+                </div>
+                {list.map((fact) => {
+                  const hl = isFactHighlighted(fact.id, fact.evidence_ids);
+                  return (
+                    <div
+                      key={fact.id}
+                      onClick={() => {
+                        setSelectedEvidenceId(null);
+                        setSelectedFactId((cur) => (cur === fact.id ? null : fact.id));
+                      }}
+                      className={`cursor-pointer rounded border p-2 text-xs transition ${
+                        hl
+                          ? "border-[#1f3a5f] bg-slate-50 ring-2 ring-[#1f3a5f]/20"
+                          : "border-line bg-white hover:border-slate-300"
+                      }`}
+                    >
+                      <p className="leading-relaxed text-slate-800">{fact.content}</p>
+                      <div className="mt-1 text-[10px] text-slate-400">
+                        关联证据 {fact.evidence_ids.length} 份
+                      </div>
+                    </div>
+                  );
+                })}
+                {list.length === 0 && <p className="text-xs text-slate-400">暂无条目</p>}
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* 4. Legal Citations */}
+      <section className="rounded-lg border border-line bg-white p-4 shadow-sm">
+        <h2 className="mb-2 font-semibold text-[#1f3a5f]">法条溯源与适用分析 ({detail.citations.length})</h2>
+        <div className="space-y-2">
+          {detail.citations.map((item) => (
+            <article key={item.id} className="rounded border border-slate-200 bg-slate-50/50 p-3 text-xs">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-semibold text-[#1f3a5f]">
+                  《{item.statute_name}》{item.article_no}
+                </span>
+                <span className="rounded bg-white px-1.5 py-0.5 text-[11px] text-slate-500 border border-slate-200">
+                  {item.source}
+                </span>
+                {item.needs_verification ? (
+                  <span className="rounded border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-[11px] font-medium text-amber-800">
+                    待核验
+                  </span>
+                ) : (
+                  <span className="rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[11px] font-medium text-emerald-800">
+                    知识库已核验
+                  </span>
+                )}
+              </div>
+              <p className="mt-1.5 leading-relaxed text-slate-700">{item.text}</p>
+              {item.conclusion && (
+                <p className="mt-1 font-medium text-slate-800">对照本案：{item.conclusion}</p>
+              )}
+            </article>
+          ))}
+          {detail.citations.length === 0 && <p className="text-xs text-slate-400">尚未检索并保存法规依据。</p>}
+        </div>
+      </section>
+
+      {/* 5. Three Final Deliverables + Word (.docx) & Markdown Export */}
+      {detail.deliverables_ready && deliverables && (
+        <section className="rounded-lg border border-[#1f3a5f]/30 bg-white p-4 shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
+            <div>
+              <h2 className="text-base font-bold text-[#1f3a5f]">正式终稿交付物（三件套）</h2>
+              <p className="text-xs text-slate-500">
+                已通过独立审查与知识库条文核验门禁，支持 Word (.docx) 与 Markdown 一键导出。
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <a
+                href={deliverablesExportUrl(detail.id, docTab, "docx")}
+                className="rounded bg-[#1f3a5f] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#162b47]"
+              >
+                导出本文 Word (.docx)
+              </a>
+              <a
+                href={deliverablesExportUrl(detail.id, "all", "docx")}
+                className="rounded border border-[#1f3a5f] px-3 py-1.5 text-xs font-medium text-[#1f3a5f] hover:bg-slate-50"
+              >
+                打包下载全套三份 (.docx)
+              </a>
+              <a
+                href={deliverablesExportUrl(detail.id, docTab, "md")}
+                className="rounded border border-line px-2.5 py-1.5 text-xs text-slate-700 hover:bg-slate-50"
+              >
+                下载 .md
+              </a>
+              <button
+                className="rounded border border-line px-2.5 py-1.5 text-xs text-slate-700 hover:bg-slate-50"
+                onClick={() => {
+                  void navigator.clipboard.writeText(activeDeliverableText);
+                  setCopiedDoc(true);
+                  setTimeout(() => setCopiedDoc(false), 1800);
+                }}
+              >
+                {copiedDoc ? "已复制文本" : "复制当前文书"}
+              </button>
+              {detail.status === "approved" && (
+                <button
+                  className="rounded border border-emerald-300 bg-emerald-50 px-2.5 py-1.5 text-xs font-medium text-emerald-800 hover:bg-emerald-100"
+                  onClick={() =>
+                    void guard(async () => {
+                      await archiveCase(detail.id);
+                      await onRefresh();
+                    })
+                  }
+                >
+                  归档并沉淀策略
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="mt-3 flex flex-wrap gap-2">
+            {(
+              [
+                ["plan", "1. 维权行动方案"],
+                ["application", "2. 劳动仲裁申请书（草稿）"],
+                ["evidence_schedule", "3. 证据目录与举证质证提纲"],
+              ] as const
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                onClick={() => setDocTab(key)}
+                className={`rounded-md px-3 py-1.5 text-xs font-medium transition ${
+                  docTab === key
+                    ? "bg-[#1f3a5f] text-white"
+                    : "border border-line bg-slate-50 text-slate-700 hover:bg-slate-100"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          <div className="mt-4 rounded-lg border border-slate-200 bg-white p-5">
+            <MarkdownDoc content={activeDeliverableText} />
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}

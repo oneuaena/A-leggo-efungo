@@ -1,0 +1,54 @@
+@echo off
+setlocal
+cd /d "%~dp0"
+where python >nul 2>nul
+if errorlevel 1 (
+  echo 需要 Python 3.10 或更高版本。
+  exit /b 1
+)
+python -c "import sys; raise SystemExit(0 if sys.version_info ^>= (3,10) else 1)" >nul 2>nul
+if errorlevel 1 (
+  echo 需要 Python 3.10 或更高版本。
+  exit /b 1
+)
+where node >nul 2>nul
+if errorlevel 1 (
+  echo 需要安装 Node.js 20.9 或更高版本及 npm。
+  exit /b 1
+)
+where npm >nul 2>nul
+if errorlevel 1 (
+  echo 需要安装 Node.js 20.9 或更高版本及 npm。
+  exit /b 1
+)
+node -e "const [major, minor] = process.versions.node.split('.').map(Number); process.exit(major ^> 20 ^|^| (major === 20 ^&^& minor ^>= 9) ? 0 : 1)" >nul 2>nul
+if errorlevel 1 (
+  echo 需要 Node.js 20.9 或更高版本。
+  exit /b 1
+)
+if not exist .env copy .env.example .env
+for /f "usebackq eol=# tokens=1,* delims==" %%A in (".env") do (
+  if not "%%A"=="" set "%%A=%%B"
+)
+if not defined HOST set HOST=127.0.0.1
+if not defined BACKEND_PORT set BACKEND_PORT=8000
+if not defined FRONTEND_PORT set FRONTEND_PORT=3000
+python -m venv backend\.venv
+call backend\.venv\Scripts\activate
+pip install -r backend\requirements.txt
+if errorlevel 1 exit /b 1
+if not exist frontend\node_modules (
+  pushd frontend
+  call npm ci
+  if errorlevel 1 (
+    popd
+    exit /b 1
+  )
+  popd
+)
+echo 后端  http://%HOST%:%BACKEND_PORT%
+echo 前端  http://%HOST%:%FRONTEND_PORT%
+echo 打开前端后点击「加载演示案卷」。看到待办后再点「提交演示补充包」。
+start "efango-backend" cmd /c "cd /d %~dp0backend && call ..\backend\.venv\Scripts\activate && uvicorn app.main:app --host %HOST% --port %BACKEND_PORT%"
+start "efango-frontend" cmd /c "cd /d %~dp0frontend && set NEXT_PUBLIC_API_BASE=http://%HOST%:%BACKEND_PORT% && npm run dev -- --hostname %HOST% --port %FRONTEND_PORT%"
+endlocal

@@ -1,0 +1,427 @@
+"""Single worker. A case does not run two writers for the same step at once."""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+import traceback
+
+from sqlmodel import select
+
+from app.agents.adversarial import run_adversarial
+from app.agents.efango import run_efango
+from app.agents.evidence import run_evidence
+from app.agents.reply import run_direct_reply
+from app.agents.research import run_research
+from app.agents.review import run_review
+from app.agents.spawned import run_spawned
+from app.agents.base import RunContext
+from app.audit import write_audit
+from app.clock import now_iso, parse_iso, reminder_after_seconds
+from app.db import session as open_session
+from app.limits import max_war_room_messages, task_timeout_seconds
+from app.message_bus import emit, notify_user
+from app.models import AgentTask, Case, Message
+from app.services.acceptance import output_acceptable
+from app.services.roster import ensure_builtins, resolve_definition, resubscribe_active
+from app.services.tasks import deps_satisfied, enqueue_ready
+
+logger = logging.getLogger("efango.engine")
+
+
+def _war_room_count(db, case_id: str) -> int:
+    rows = db.exec(select(Message).where(Message.case_id == case_id, Message.channel == "war_room")).all()
+    return len(rows)
+
+
+def _stop_run(db, case: Case, task: AgentTask, action: str, body: str) -> None:
+    case.halted = True
+    case.updated_at = now_iso()
+    task.status = "failed"
+    task.updated_at = now_iso()
+    db.add(case)
+    db.add(task)
+    others = db.exec(select(AgentTask).where(AgentTask.case_id == case.id)).all()
+    for other in others:
+        if other.id == task.id:
+            continue
+        if other.status in {"queued", "waiting_dep", "running"}:
+            other.status = "suspended"
+            other.updated_at = now_iso()
+            db.add(other)
+    write_audit(
+        db,
+        case_id=case.id,
+        actor="efango",
+        action=action,
+        payload={"task_id": task.id, "task_kind": task.task_kind},
+        commit=False,
+    )
+    notify_user(db, case.id, body, dedupe_key=f"{action}:{case.id}")
+
+
+def _handle_dependents_on_failure(db, case_id: str, failed_task: AgentTask, enqueue) -> None:
+    rows = db.exec(select(AgentTask).where(AgentTask.case_id == case_id)).all()
+    unblocked_ids: set[str] = set()
+    changed = False
+    if failed_task.task_kind == "specialist_work":
+        for row in rows:
+            if row.task_kind == "efango_close" and row.status == "waiting_dep" and failed_task.id in (row.depends_on or []):
+                row.depends_on = [dep for dep in (row.depends_on or []) if dep != failed_task.id]
+                row.updated_at = now_iso()
+                db.add(row)
+                unblocked_ids.add(row.id)
+                changed = True
+                write_audit(
+                    db,
+                    case_id=case_id,
+                    actor="efango",
+                    action="specialist_failed_close_unblocked",
+                    payload={"failed_task_id": failed_task.id, "close_task_id": row.id},
+                    commit=False,
+                )
+    blocked_ids = {failed_task.id}
+    propagated = True
+    while propagated:
+        propagated = False
+        for row in rows:
+            if row.id in blocked_ids or row.id in unblocked_ids or row.status != "waiting_dep":
+                continue
+            if any(dep in blocked_ids for dep in (row.depends_on or [])):
+                blocked_ids.add(row.id)
+                row.status = "suspended"
+                row.updated_at = now_iso()
+                db.add(row)
+                changed = True
+                propagated = True
+    if changed:
+        db.commit()
+    if unblocked_ids:
+        enqueue_ready(db, case_id, enqueue, failed_task.id)
+
+RUNNERS = {
+    "efango": run_efango,
+    "evidence": run_evidence,
+    "research": run_research,
+    "adversarial": run_adversarial,
+    "review": run_review,
+}
+
+
+class EventEngine:
+    def __init__(self) -> None:
+        self.queue: asyncio.Queue = asyncio.Queue()
+        self.inflight: set[str] = set()
+        self._task: asyncio.Task | None = None
+        self._stop = False
+
+    def enqueue_task(self, task_id: str) -> None:
+        if task_id in self.inflight:
+            return
+        self.inflight.add(task_id)
+        self.queue.put_nowait({"type": "run_task", "task_id": task_id})
+
+    async def start(self) -> None:
+        self.recover()
+        self._task = asyncio.create_task(self._loop())
+
+    async def stop(self) -> None:
+        self._stop = True
+        if self._task is not None:
+            self._task.cancel()
+            try:
+                await self._task
+            except asyncio.CancelledError:
+                pass
+
+    def recover(self) -> None:
+        with open_session() as db:
+            ensure_builtins(db)
+            resubscribe_active(db)
+            tasks = db.exec(select(AgentTask)).all()
+            for task in tasks:
+                if task.status in {"done", "failed"}:
+                    continue
+                case = db.get(Case, task.case_id)
+                if case is None:
+                    continue
+                if case.halted or (case.status == "waiting_user" and not task.task_kind.endswith("user_reply")):
+                    task.status = "suspended"
+                    task.updated_at = now_iso()
+                    db.add(task)
+                    continue
+                definition = resolve_definition(db, task.case_id, task.agent_id)
+                if definition is None or definition.status != "active":
+                    task.status = "suspended"
+                    task.updated_at = now_iso()
+                    db.add(task)
+                    continue
+                if task.status == "running":
+                    task.status = "queued"
+                    task.updated_at = now_iso()
+                    db.add(task)
+            db.commit()
+            runnable = db.exec(select(AgentTask)).all()
+            for task in runnable:
+                if task.status not in {"queued", "waiting_dep"}:
+                    continue
+                case = db.get(Case, task.case_id)
+                if case is None or case.status == "waiting_user":
+                    continue
+                if not deps_satisfied(db, task):
+                    continue
+                task.status = "queued"
+                db.add(task)
+                db.commit()
+                self.enqueue_task(task.id)
+
+    async def _loop(self) -> None:
+        while not self._stop:
+            try:
+                event = await asyncio.wait_for(self.queue.get(), timeout=1.0)
+            except asyncio.TimeoutError:
+                await self._reminders()
+                continue
+            except asyncio.CancelledError:
+                raise
+            try:
+                if event.get("type") == "run_task":
+                    await self.run_task(event["task_id"])
+            except Exception:
+                logger.exception("event failed")
+            finally:
+                self.queue.task_done()
+
+    async def _reminders(self) -> None:
+        threshold = reminder_after_seconds()
+        with open_session() as db:
+            cases = db.exec(select(Case).where(Case.status == "waiting_user")).all()
+            for case in cases:
+                if case.reminder_sent:
+                    continue
+                updated = parse_iso(case.updated_at)
+                if updated is None:
+                    continue
+                from app.clock import now
+
+                if (now() - updated).total_seconds() < threshold:
+                    continue
+                case.reminder_sent = True
+                case.updated_at = now_iso()
+                db.add(case)
+                batch = case.wait_batch_id or case.id
+                notify_user(
+                    db,
+                    case.id,
+                    "提醒一次：这个案件还在等你补材料。补齐后我会从挂起的地方继续，已经做完的法规检索不会被推倒重来。",
+                    dedupe_key=f"waiting-reminder:{case.id}:{batch}",
+                )
+
+    async def run_task(self, task_id: str) -> None:
+        db = open_session()
+        try:
+            task = db.get(AgentTask, task_id)
+            if task is None or task.status in {"done", "failed"}:
+                return
+            case = db.get(Case, task.case_id)
+            if case is None:
+                task.status = "failed"
+                db.add(task)
+                db.commit()
+                return
+            if (case.halted or case.status == "waiting_user") and not task.task_kind.endswith("user_reply"):
+                task.status = "suspended"
+                task.updated_at = now_iso()
+                db.add(task)
+                emit(
+                    db,
+                    case_id=case.id,
+                    event_type="task",
+                    payload={"task_id": task.id, "phase": "suspended", "agent": task.agent_id},
+                )
+                return
+            if not task.task_kind.endswith("user_reply") and _war_room_count(db, case.id) >= max_war_room_messages():
+                _stop_run(
+                    db,
+                    case,
+                    task,
+                    "budget_exhausted",
+                    "讨论室消息已经达到本次运行上限，我停下来了。不会在后台继续空转。你可以停止后重新整理材料，或从待办继续。",
+                )
+                return
+            if not deps_satisfied(db, task):
+                task.status = "waiting_dep"
+                task.updated_at = now_iso()
+                db.add(task)
+                db.commit()
+                return
+            definition = resolve_definition(db, case.id, task.agent_id)
+            if definition is None or definition.status != "active":
+                task.status = "suspended"
+                task.updated_at = now_iso()
+                db.add(task)
+                write_audit(
+                    db,
+                    case_id=case.id,
+                    actor="engine",
+                    action="task_suspended",
+                    payload={"task_id": task.id, "reason": "agent_disabled_or_missing"},
+                    commit=False,
+                )
+                db.commit()
+                return
+            if task.task_kind == "adversarial":
+                case.status = "adversarial_review"
+                case.lifecycle_stage = "对抗审查"
+                case.updated_at = now_iso()
+                db.add(case)
+            task.status = "running"
+            task.progress = max(task.progress, 10)
+            task.updated_at = now_iso()
+            db.add(task)
+            write_audit(
+                db,
+                case_id=case.id,
+                actor=definition.slug,
+                action="task_started",
+                payload={"task_id": task.id, "task_kind": task.task_kind, "tools": list(definition.tool_allowlist or [])},
+                commit=False,
+            )
+            emit(
+                db,
+                case_id=case.id,
+                event_type="task",
+                payload={
+                    "phase": "start",
+                    "task_id": task.id,
+                    "agent": definition.slug,
+                    "task_kind": task.task_kind,
+                    "tools": list(definition.tool_allowlist or []),
+                },
+            )
+            ctx = RunContext(db, case, task, definition, self.enqueue_task)
+
+            async def _invoke() -> None:
+                if task.task_kind.endswith("user_reply") and definition.origin == "builtin" and definition.slug != "efango":
+                    await run_direct_reply(ctx)
+                elif definition.origin == "spawned":
+                    await run_spawned(ctx)
+                else:
+                    runner = RUNNERS.get(definition.slug)
+                    if runner is None:
+                        raise RuntimeError(f"没有运行器：{definition.slug}")
+                    await runner(ctx)
+
+            try:
+                await asyncio.wait_for(_invoke(), timeout=task_timeout_seconds())
+            except asyncio.TimeoutError:
+                _stop_run(
+                    db,
+                    case,
+                    task,
+                    "task_timeout",
+                    "这一步超过了单任务时限，我已经停止当前运行并记入审计。讨论室不会继续空转。",
+                )
+                return
+            db.refresh(case)
+            task = db.get(AgentTask, task_id)
+            if case.halted:
+                if task is not None and task.status == "running":
+                    task.status = "suspended"
+                    task.updated_at = now_iso()
+                    db.add(task)
+                    db.commit()
+                return
+            if task is not None and task.status == "running":
+                ok, reason = output_acceptable(task)
+                if not ok:
+                    task.attempts = int(task.attempts or 0) + 1
+                    task.updated_at = now_iso()
+                    if task.attempts < 2:
+                        task.status = "queued"
+                        task.progress = 0
+                        db.add(task)
+                        write_audit(
+                            db,
+                            case_id=case.id,
+                            actor="efango",
+                            action="task_rework",
+                            payload={"task_id": task.id, "reason": reason, "attempt": task.attempts},
+                            commit=False,
+                        )
+                        db.commit()
+                        self.inflight.discard(task.id)
+                        self.enqueue_task(task.id)
+                        return
+                    task.status = "failed"
+                    db.add(task)
+                    write_audit(
+                        db,
+                        case_id=case.id,
+                        actor="efango",
+                        action="task_rejected",
+                        payload={"task_id": task.id, "reason": reason},
+                        commit=False,
+                    )
+                    db.commit()
+                    _handle_dependents_on_failure(db, case.id, task, self.enqueue_task)
+                    notify_user(
+                        db,
+                        case.id,
+                        f"「{definition.display_name}」的产出没有通过验收（{reason}）。我没有把它交给下一步。",
+                        dedupe_key=f"task-rejected:{task.id}",
+                    )
+                    return
+                task.status = "done"
+                task.progress = 100
+                task.updated_at = now_iso()
+                db.add(task)
+                write_audit(
+                    db,
+                    case_id=case.id,
+                    actor=definition.slug,
+                    action="task_finished",
+                    payload={"task_id": task.id, "task_kind": task.task_kind},
+                    commit=False,
+                )
+                emit(
+                    db,
+                    case_id=case.id,
+                    event_type="task",
+                    payload={
+                        "phase": "end",
+                        "task_id": task.id,
+                        "agent": definition.slug,
+                        "task_kind": task.task_kind,
+                        "status": "done",
+                    },
+                )
+                enqueue_ready(db, case.id, self.enqueue_task, task.id)
+        except Exception as exc:
+            logger.exception("task %s failed", task_id)
+            task = db.get(AgentTask, task_id)
+            if task is not None and task.status != "done":
+                task.status = "failed"
+                task.updated_at = now_iso()
+                task.output_ref = (task.output_ref or "")[:1000]
+                db.add(task)
+                write_audit(
+                    db,
+                    case_id=task.case_id,
+                    actor="engine",
+                    action="task_failed",
+                    payload={"task_id": task.id, "error": str(exc), "trace": traceback.format_exc()[-2000:]},
+                    commit=False,
+                )
+                db.commit()
+                _handle_dependents_on_failure(db, task.case_id, task, self.enqueue_task)
+                detail = str(exc).replace("\n", " ")[:240]
+                notify_user(
+                    db,
+                    task.case_id,
+                    f"「{task.agent_id}」的{task.task_kind or '当前步骤'}没有完成：{detail}。我没有出具维权方案或仲裁申请书。",
+                    dedupe_key=f"task-failed:{task.id}",
+                )
+        finally:
+            self.inflight.discard(task_id)
+            db.close()

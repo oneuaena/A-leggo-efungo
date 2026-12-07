@@ -1,0 +1,201 @@
+"""SQLModel tables. Fields required by the Round 1 plan are all present."""
+
+from __future__ import annotations
+
+from typing import Optional
+
+from sqlalchemy import Column
+from sqlalchemy.types import JSON
+from sqlmodel import Field, SQLModel
+
+from app.clock import now_iso
+
+
+def _json_list() -> list:
+    return []
+
+
+class Case(SQLModel, table=True):
+    id: str = Field(primary_key=True)
+    title: str
+    status: str = Field(index=True)
+    lifecycle_stage: str
+    created_at: str = Field(default_factory=now_iso)
+    updated_at: str = Field(default_factory=now_iso)
+    summary: str = ""
+    origin: str = "manual"
+    case_type: str = Field(default="wage_arrears")
+    plan_markdown: Optional[str] = None
+    application_markdown: Optional[str] = None
+    reminder_sent: bool = Field(default=False)
+    wait_batch_id: str = Field(default="")
+    halted: bool = Field(default=False)
+    model_status: list = Field(default_factory=_json_list, sa_column=Column(JSON))
+
+
+class Evidence(SQLModel, table=True):
+    id: str = Field(primary_key=True)
+    case_id: str = Field(index=True)
+    filename: str
+    mime: str = "text/plain"
+    raw_text: str = ""
+    source_kind: str = "user_upload"
+    storage_path: str = ""
+    created_at: str = Field(default_factory=now_iso)
+
+
+class FactNode(SQLModel, table=True):
+    id: str = Field(primary_key=True)
+    case_id: str = Field(index=True)
+    kind: str
+    content: str
+    evidence_ids: list = Field(default_factory=_json_list, sa_column=Column(JSON))
+    event_time: Optional[str] = None
+    created_by_agent: str = ""
+    stable_key: str = Field(default="", index=True)
+    created_at: str = Field(default_factory=now_iso)
+
+
+class LegalCitation(SQLModel, table=True):
+    id: str = Field(primary_key=True)
+    case_id: str = Field(index=True)
+    statute_name: str
+    article_no: str
+    text: str
+    source: str
+    conclusion: str = ""
+    needs_verification: bool = Field(default=False)
+    created_at: str = Field(default_factory=now_iso)
+
+
+class AgentTask(SQLModel, table=True):
+    id: str = Field(primary_key=True)
+    case_id: str = Field(index=True)
+    agent_id: str = Field(index=True)
+    status: str = Field(default="queued", index=True)
+    depends_on: list = Field(default_factory=_json_list, sa_column=Column(JSON))
+    progress: int = 0
+    input_ref: str = ""
+    output_ref: str = ""
+    task_kind: str = ""
+    expected_output: str = ""
+    context_task_ids: list = Field(default_factory=_json_list, sa_column=Column(JSON))
+    attempts: int = 0
+    created_at: str = Field(default_factory=now_iso)
+    updated_at: str = Field(default_factory=now_iso)
+
+
+class Message(SQLModel, table=True):
+    id: str = Field(primary_key=True)
+    case_id: str = Field(index=True)
+    channel: str = Field(index=True)
+    sender: str
+    body: str
+    disagreement: bool = Field(default=False)
+    disagreement_tag: Optional[str] = None
+    addresses_message_id: Optional[str] = None
+    proactive: bool = Field(default=False)
+    related_action_id: Optional[str] = None
+    dedupe_key: Optional[str] = Field(default=None, index=True)
+    read_at: Optional[str] = None
+    created_at: str = Field(default_factory=now_iso)
+
+
+class ActionItem(SQLModel, table=True):
+    id: str = Field(primary_key=True)
+    case_id: str = Field(index=True)
+    title: str
+    detail: str = ""
+    status: str = Field(default="open", index=True)
+    required_kind: str = "file"
+    action_kind: str = Field(default="", index=True)
+    created_at: str = Field(default_factory=now_iso)
+    resolved_at: Optional[str] = None
+
+
+class AuditLog(SQLModel, table=True):
+    id: str = Field(primary_key=True)
+    case_id: Optional[str] = Field(default=None, index=True)
+    actor: str
+    action: str = Field(index=True)
+    payload_json: str = "{}"
+    created_at: str = Field(default_factory=now_iso)
+
+
+class StrategyRule(SQLModel, table=True):
+    id: str = Field(primary_key=True)
+    title: str
+    body: str
+    status: str = Field(default="candidate", index=True)
+    source_case_id: Optional[str] = Field(default=None, index=True)
+    created_at: str = Field(default_factory=now_iso)
+    reviewed_at: Optional[str] = None
+
+
+class AgentDefinition(SQLModel, table=True):
+    id: str = Field(primary_key=True)
+    slug: str = Field(index=True)
+    display_name: str
+    role: str
+    system_prompt: str
+    tool_allowlist: list = Field(default_factory=_json_list, sa_column=Column(JSON))
+    tool_denylist: list = Field(default_factory=_json_list, sa_column=Column(JSON))
+    status: str = Field(default="active", index=True)
+    origin: str = Field(index=True)
+    created_by: str
+    case_id: Optional[str] = Field(default=None, index=True)
+    created_at: str = Field(default_factory=now_iso)
+    disabled_by: Optional[str] = None
+
+
+class DomainEvent(SQLModel, table=True):
+    """Monotonic event log. SSE replays this table on reconnect."""
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    case_id: str = Field(index=True)
+    event_type: str
+    payload_json: str
+    created_at: str = Field(default_factory=now_iso)
+
+
+class HearingDrill(SQLModel, table=True):
+    """Pre-hearing mock arbitration Q&A drill items and AI feedback."""
+
+    id: str = Field(primary_key=True)
+    case_id: str = Field(index=True)
+    role: str = "仲裁员"
+    question: str
+    risk_point: str = ""
+    suggested_answer: str = ""
+    evidence_refs: list = Field(default_factory=_json_list, sa_column=Column(JSON))
+    caution: str = ""
+    user_answer: str = ""
+    ai_feedback: str = ""
+    created_at: str = Field(default_factory=now_iso)
+    updated_at: str = Field(default_factory=now_iso)
+
+
+class BotSkill(SQLModel, table=True):
+    """User-facing slash command. Its prompt is appended as untrusted user intent."""
+
+    id: str = Field(primary_key=True)
+    slug: str = Field(index=True, unique=True)
+    title: str
+    description: str = ""
+    prompt: str
+    enabled: bool = Field(default=True, index=True)
+    created_at: str = Field(default_factory=now_iso)
+
+
+class BotRoutine(SQLModel, table=True):
+    """A case-scoped, deterministic reminder/check that runs on a schedule."""
+
+    id: str = Field(primary_key=True)
+    case_id: str = Field(index=True)
+    kind: str = Field(index=True)
+    enabled: bool = Field(default=True, index=True)
+    interval_minutes: int = 1440
+    next_run_at: str = Field(index=True)
+    last_run_at: Optional[str] = None
+    created_at: str = Field(default_factory=now_iso)
+    updated_at: str = Field(default_factory=now_iso)

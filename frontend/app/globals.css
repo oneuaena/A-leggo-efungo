@@ -1,0 +1,21 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  color: #1c2430;
+  background: #f6f7f9;
+  font-family: "Segoe UI", "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.brand-mark {
+  font-family: Palatino, "Iowan Old Style", "Songti SC", "Noto Serif SC", serif;
+  letter-spacing: 0.04em;
+}

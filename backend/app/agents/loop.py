@@ -1,0 +1,502 @@
+"""Model tool loop. The engine runs only the tool calls the model asks for."""
+
+from __future__ import annotations
+
+import json
+import re
+
+from app.agents.base import RunContext, _record_model_stop
+from app.audit import write_audit
+from app.config import llm_call_params
+from app.llm_client import LLMClient, LLMError
+from app.services.strategy import active_verified_rules
+from app.services.untrusted import POLICY, wrap_for_model
+from app.tools.catalog import NON_DELEGABLE_TOOLS
+
+MAX_MODEL_ROUNDS = 8
+
+_SCHEMAS = {
+    "fact_sorting": '{"written": 0, "counts": {"confirmed_fact": 0, "user_claim": 0, "unverified_inference": 0}}',
+    "evidence_analysis": '{"gaps": [{"code": "", "severity": "blocking", "detail": ""}]}',
+    "legal_research": '{"sources": ["kb-id"]}',
+    "adversarial": '{"raised": 0, "addressed": 0, "desired": []}',
+    "review": '{"passed": false, "reasons": [], "gaps": []}',
+    "efango_intake": '{"next_task": "", "start_team": true}',
+    "efango_gate": '{"passed": false, "needs_user": true, "specialist_task": null, "plan_markdown": "", "application_markdown": ""}',
+    "efango_close": '{"actions": []}',
+    "specialist_work": '{"statute_ids": [], "mandate": ""}',
+    "user_reply": '{"replied": true, "answer": ""}',
+}
+
+_TOOL_DESCRIPTIONS: dict[str, str] = {
+    "list_evidence": "列出本案已上传的全部证据及其正文（含文件名和来源类型）",
+    "parse_evidence": "粗提取合同主体、起止日期和银行转账记录（不能替代来源可靠性核验）",
+    "list_facts": "列出已写入的事实节点（confirmed_fact / user_claim / unverified_inference）",
+    "list_citations": "列出已保存的法条引用",
+    "list_challenges": "列出讨论室中尚未被回应或撤回的对抗质疑",
+    "write_fact_node": "写入一条事实节点（必须区分 confirmed_fact、user_claim、unverified_inference）",
+    "search_statutes": "检索本地劳动法规知识库条文，返回含 kb_id 的条文对象",
+    "search_evidence": "按关键词全文检索本案全部证据文件（适合定位长 Excel/Word/PDF/聊天记录中的关键段落）",
+    "save_citation": "保存检索到的知识库条文引用（只传 kb_id 和简短 conclusion，不贴条文全文）",
+    "record_unverified": "记录知识库未命中、需标 [待核验] 的事项",
+    "post_war_room": "向内部讨论室发言；对抗质疑传 disagreement=true，撤回或限缩质疑传 disagreement=false 与 addresses_message_id 或 addresses_message_ids",
+    "cite_evidence": "按 evidence_id 和关键词摘录一段原始证据原文",
+    "reply_user": "仅在回答用户追问（user_reply）时向用户信道回复",
+    "notify_user": "以 Efango 身份向当事人发送主动进度通知或待办提醒",
+    "set_case_status": "更新案件状态与阶段（如 analyzing）",
+    "spawn_agent": "在现有五席确不够时创建本案增补专员并授予最小必要工具集",
+    "disable_agent": "停用本案增补专员",
+    "dispatch_task": "将任务派发给本案启用编制中的精确 slug（如增补专员）",
+    "dispatch_pipeline": "启动首轮标准流水线（wave 固定填 first）",
+    "create_action_item": "在挂起前为当事人创建一条可执行的补件待办",
+}
+
+_TASK_TOOL_SUBSETS: dict[str, list[str]] = {
+    "efango_intake": ["list_evidence", "set_case_status", "notify_user", "post_war_room", "dispatch_pipeline"],
+    "efango_close": [
+        "create_action_item",
+        "notify_user",
+        "post_war_room",
+        "set_case_status",
+        "list_challenges",
+        "list_facts",
+        "list_evidence",
+    ],
+    "fact_sorting": ["list_evidence", "search_evidence", "parse_evidence", "list_facts", "write_fact_node", "cite_evidence", "post_war_room"],
+    "evidence_analysis": ["list_evidence", "search_evidence", "parse_evidence", "list_facts", "cite_evidence", "post_war_room"],
+    "legal_research": ["search_statutes", "save_citation", "record_unverified", "list_facts", "list_evidence", "post_war_room", "cite_evidence"],
+    "adversarial": ["list_facts", "list_evidence", "search_evidence", "list_citations", "list_challenges", "post_war_room", "cite_evidence"],
+    "review": ["list_facts", "list_evidence", "search_evidence", "list_citations", "list_challenges", "post_war_room", "cite_evidence"],
+}
+
+_PARAMETERS: dict[str, dict] = {
+    "list_evidence": {"type": "object", "properties": {}},
+    "search_evidence": {
+        "type": "object",
+        "properties": {
+            "query": {"type": "string", "description": "检索关键词（支持空格分隔多关键词）"},
+            "limit": {"type": "integer"},
+        },
+        "required": ["query"],
+    },
+    "parse_evidence": {"type": "object", "properties": {}},
+    "list_facts": {"type": "object", "properties": {}},
+    "list_citations": {"type": "object", "properties": {}},
+    "list_challenges": {"type": "object", "properties": {}},
+    "write_fact_node": {
+        "type": "object",
+        "properties": {
+            "kind": {"type": "string", "enum": ["confirmed_fact", "user_claim", "unverified_inference"]},
+            "content": {"type": "string"},
+            "evidence_ids": {"type": "array", "items": {"type": "string"}},
+            "event_time": {"type": "string"},
+        },
+        "required": ["kind", "content"],
+    },
+    "search_statutes": {
+        "type": "object",
+        "properties": {
+            "query": {"type": "string"},
+            "topics": {"type": "array", "items": {"type": "string"}},
+            "article": {"type": "string"},
+            "statute": {"type": "string"},
+            "limit": {"type": "integer"},
+        },
+    },
+    "save_citation": {
+        "type": "object",
+        "properties": {
+            "kb_id": {"type": "string", "description": "知识库编号。法条原文以该编号为准，不要在参数里重抄全文。"},
+            "conclusion": {"type": "string", "description": "一句短结论，不要粘贴条文。"},
+            "needs_verification": {"type": "boolean"},
+        },
+        "required": ["kb_id", "conclusion"],
+    },
+    "record_unverified": {
+        "type": "object",
+        "properties": {"topic": {"type": "string"}, "reason": {"type": "string"}},
+        "required": ["reason"],
+    },
+    "post_war_room": {
+        "type": "object",
+        "properties": {
+            "body": {"type": "string"},
+            "disagreement": {"type": "boolean"},
+            "disagreement_tag": {"type": "string"},
+            "addresses_message_id": {"type": "string", "description": "撤回或限缩单条质疑时填写 list_challenges 返回的完整消息 id"},
+            "addresses_message_ids": {
+                "type": "array",
+                "items": {"type": "string"},
+                "description": "一次撤回或限缩多条已有质疑时，填入 list_challenges 返回的完整消息 id 列表",
+            },
+        },
+        "required": ["body"],
+    },
+    "cite_evidence": {
+        "type": "object",
+        "properties": {"evidence_id": {"type": "string"}, "needle": {"type": "string"}},
+        "required": ["evidence_id"],
+    },
+    "reply_user": {"type": "object", "properties": {"body": {"type": "string"}}, "required": ["body"]},
+    "notify_user": {
+        "type": "object",
+        "properties": {"body": {"type": "string"}, "dedupe_key": {"type": "string"}, "related_action_id": {"type": "string"}},
+        "required": ["body"],
+    },
+    "set_case_status": {
+        "type": "object",
+        "properties": {"status": {"type": "string"}, "lifecycle_stage": {"type": "string"}, "summary": {"type": "string"}},
+        "required": ["status"],
+    },
+    "spawn_agent": {
+        "type": "object",
+        "properties": {
+            "name": {"type": "string"},
+            "role": {"type": "string"},
+            "mandate": {"type": "string"},
+            "tool_allowlist": {"type": "array", "items": {"type": "string"}},
+        },
+        "required": ["name", "role", "mandate", "tool_allowlist"],
+    },
+    "disable_agent": {"type": "object", "properties": {"agent_id": {"type": "string"}}, "required": ["agent_id"]},
+    "dispatch_task": {
+        "type": "object",
+        "properties": {
+            "target_slug": {"type": "string", "description": "本案启用编制中的精确 slug（如 spawn_agent 返回的 slug）"},
+            "mandate": {"type": "string"},
+            "task_kind": {"type": "string", "description": "增补专员任务固定填 specialist_work"},
+        },
+        "required": ["target_slug", "mandate", "task_kind"],
+    },
+    "dispatch_pipeline": {
+        "type": "object",
+        "properties": {"wave": {"type": "string", "enum": ["first"], "description": "固定填 first，用于启动首轮标准流水线"}},
+        "required": ["wave"],
+    },
+    "create_action_item": {
+        "type": "object",
+        "properties": {
+            "action_kind": {
+                "type": "string",
+                "description": "该待办的唯一短编码（如 missing_pay_record、no_attendance、no_management；每条不同待办必须不同，切勿填 file/text/confirm）",
+            },
+            "title": {"type": "string"},
+            "detail": {"type": "string"},
+            "required_kind": {
+                "type": "string",
+                "enum": ["file", "confirm", "text"],
+                "description": "用户提交方式：file（上传文件）、text（文字说明）、confirm（确认）",
+            },
+        },
+        "required": ["action_kind", "title", "detail"],
+    },
+}
+
+
+def _object(properties: dict, required: list[str]) -> dict:
+    return {
+        "type": "object",
+        "additionalProperties": False,
+        "properties": properties,
+        "required": required,
+    }
+
+
+_GAP = _object(
+    {
+        "code": {"type": "string"},
+        "severity": {"type": "string"},
+        "detail": {"type": "string"},
+    },
+    ["code", "severity", "detail"],
+)
+
+JSON_SCHEMAS = {
+    "fact_sorting": _object(
+        {
+            "written": {"type": "integer"},
+            "counts": _object(
+                {
+                    "confirmed_fact": {"type": "integer"},
+                    "user_claim": {"type": "integer"},
+                    "unverified_inference": {"type": "integer"},
+                },
+                ["confirmed_fact", "user_claim", "unverified_inference"],
+            ),
+        },
+        ["written", "counts"],
+    ),
+    "evidence_analysis": _object({"gaps": {"type": "array", "items": _GAP}}, ["gaps"]),
+    "legal_research": _object({"sources": {"type": "array", "items": {"type": "string"}}}, ["sources"]),
+    "adversarial": _object(
+        {
+            "raised": {"type": "integer"},
+            "addressed": {"type": "integer"},
+            "desired": {"type": "array", "items": {"type": "string"}},
+        },
+        ["raised", "addressed", "desired"],
+    ),
+    "review": _object(
+        {
+            "passed": {"type": "boolean"},
+            "reasons": {"type": "array", "items": {"type": "string"}},
+            "gaps": {"type": "array", "items": _GAP},
+        },
+        ["passed", "reasons", "gaps"],
+    ),
+    "efango_intake": _object(
+        {"next_task": {"type": "string"}, "start_team": {"type": "boolean"}},
+        ["next_task", "start_team"],
+    ),
+    "efango_gate": _object(
+        {
+            "passed": {"type": "boolean"},
+            "needs_user": {"type": "boolean"},
+            "specialist_task": {"type": ["string", "null"]},
+            "plan_markdown": {"type": "string"},
+            "application_markdown": {"type": "string"},
+        },
+        ["passed", "needs_user", "specialist_task", "plan_markdown", "application_markdown"],
+    ),
+    "efango_close": _object({"actions": {"type": "array", "items": {"type": "string"}}}, ["actions"]),
+    "specialist_work": _object(
+        {"statute_ids": {"type": "array", "items": {"type": "string"}}, "mandate": {"type": "string"}},
+        ["statute_ids", "mandate"],
+    ),
+    "user_reply": _object(
+        {"replied": {"type": "boolean"}, "answer": {"type": "string"}},
+        ["replied", "answer"],
+    ),
+}
+
+
+def response_format_for(kind: str) -> dict:
+    """Ask for a JSON object. DeepSeek Chat Completions rejects json_schema.
+
+    Official response_format is only text or json_object. The shape for ``kind``
+    stays in the system prompt (the ``_SCHEMAS`` example, which already says to
+    return only a JSON object) and is checked locally by ``parse_json_object``
+    and ``output_acceptable``. Send json_object on the first close request.
+    HTTP 400 fails the call; the same payload is not retried.
+    """
+    # kind selects the prompt example, not a json_schema payload.
+    del kind
+    return {"type": "json_object"}
+
+
+def tool_schemas(ctx: RunContext, payload: dict | None = None) -> list[dict]:
+    names = list(ctx.tools.allowlist)
+    if ctx.definition.slug != "efango":
+        names = [name for name in names if name not in NON_DELEGABLE_TOOLS]
+    kind = ctx.task.task_kind or ""
+    if kind == "efango_gate":
+        if isinstance(payload, dict) and payload.get("review_passed") is True:
+            allowed = {"list_evidence", "search_evidence", "list_facts", "list_citations", "post_war_room"}
+        else:
+            allowed = {
+                "list_evidence",
+                "search_evidence",
+                "list_facts",
+                "list_citations",
+                "list_challenges",
+                "post_war_room",
+                "spawn_agent",
+                "dispatch_task",
+            }
+        names = [name for name in names if name in allowed]
+    elif kind.endswith("user_reply"):
+        allowed = {"list_evidence", "search_evidence", "list_facts", "list_citations", "list_challenges", "cite_evidence", "reply_user"}
+        names = [name for name in names if name in allowed]
+    elif kind in _TASK_TOOL_SUBSETS:
+        allowed = set(_TASK_TOOL_SUBSETS[kind])
+        names = [name for name in names if name in allowed]
+    schemas = []
+    for name in names:
+        schemas.append(
+            {
+                "type": "function",
+                "function": {
+                    "name": name,
+                    "description": _TOOL_DESCRIPTIONS.get(name, name),
+                    "parameters": _PARAMETERS.get(name, {"type": "object", "properties": {}}),
+                },
+            }
+        )
+    return schemas
+
+
+def parse_json_object(text: str) -> dict:
+    raw = (text or "").strip()
+    fenced = re.search(r"```(?:json)?\s*(\{.*\})\s*```", raw, re.DOTALL)
+    if fenced:
+        raw = fenced.group(1)
+    start = raw.find("{")
+    end = raw.rfind("}")
+    if start < 0 or end < start:
+        raise LLMError("模型没有返回 JSON 对象")
+    try:
+        payload = json.loads(raw[start : end + 1])
+    except json.JSONDecodeError as exc:
+        raise LLMError("模型返回的 JSON 无法解析") from exc
+    if not isinstance(payload, dict):
+        raise LLMError("模型返回的 JSON 不是对象")
+    return payload
+
+
+async def run_model_loop(ctx: RunContext, payload: dict) -> dict:
+    """Stop the task if the model is missing or fails. Do not invent the decision."""
+    params = llm_call_params(ctx.definition.slug)
+    kind = ctx.task.task_kind
+    schema = _SCHEMAS.get(kind, "{}")
+    upstream = []
+    for task_id in ctx.task.context_task_ids or []:
+        earlier = ctx.session.get(type(ctx.task), task_id)
+        if earlier is None or not earlier.output_ref:
+            continue
+        try:
+            parsed_output = json.loads(earlier.output_ref)
+        except json.JSONDecodeError:
+            parsed_output = {"raw": earlier.output_ref[:2000]}
+        upstream.append({"task_kind": earlier.task_kind, "output": parsed_output})
+    body = {
+        "task_kind": kind,
+        "expected_output": ctx.task.expected_output,
+        "case_id": ctx.case.id,
+        "upstream_outputs": upstream,
+        **wrap_for_model(payload),
+    }
+    verified_rules = active_verified_rules(ctx.session, limit=5)
+    if verified_rules:
+        body["verified_strategy_rules"] = [
+            {"id": rule["id"], "title": rule["title"], "body": rule["body"]}
+            for rule in verified_rules
+        ]
+        body["verified_strategy_note"] = (
+            "以下为人工审核通过的本所办案经验参考；若与当前案卷证据或本地知识库法条冲突，必须以案卷证据和法条为准，且不得自动修改策略状态。"
+        )
+        write_audit(
+            ctx.session,
+            case_id=ctx.case.id,
+            actor=ctx.definition.slug,
+            action="strategy_rules_applied",
+            payload={"task_kind": kind, "rule_ids": [rule["id"] for rule in verified_rules]},
+        )
+    messages: list[dict] = [
+        {
+            "role": "system",
+            "content": (
+                ctx.definition.system_prompt
+                + "\n\n"
+                + POLICY
+                + "\n你只能通过本轮提供的 tools 调用工具。不要声称已经调用了未出现在 tools 里的工具。"
+                + f"\n结束时只返回一个 JSON 对象，形状类似：{schema}。不要在最终 JSON 之外再写决定。"
+            ),
+        },
+        {"role": "user", "content": json.dumps(body, ensure_ascii=False)[:12000]},
+    ]
+    tools = tool_schemas(ctx, payload)
+    tools.append(
+        {
+            "type": "function",
+            "function": {
+                "name": "submit_result",
+                "description": "提交本任务的最终 JSON 并结束。参数就是该结果对象。",
+                "parameters": JSON_SCHEMAS.get(kind, {"type": "object", "properties": {}}),
+            },
+        }
+    )
+    client = LLMClient()
+    min_budget = 6144 if kind == "efango_gate" else 4096
+    tool_budget = max(params["max_tokens"], min_budget)
+    try:
+        for index in range(MAX_MODEL_ROUNDS):
+            closing = index == MAX_MODEL_ROUNDS - 1
+            if closing:
+                # Same floor as tool rounds. efango_gate packs two Markdown
+                # documents into one JSON object, and 1200 tokens finishes short.
+                # json_object is sent once. A 400 or a blank close is not retried.
+                closing_messages = messages + [
+                    {
+                        "role": "user",
+                        "content": f"工具阶段已结束，现在禁止调用工具。请直接且只返回一个 JSON 对象，形状类似：{schema}",
+                    }
+                ]
+                turn = await client.complete_with_tools(
+                    closing_messages,
+                    temperature=params["temperature"],
+                    max_tokens=tool_budget,
+                    model=params["model"],
+                    tools=None,
+                    tool_choice="none",
+                    response_format=response_format_for(kind),
+                )
+                # JSON mode may replace unrecognized output with a single space
+                # while finish_reason is still "stop". Whitespace is a failed close.
+                if not (turn.content or "").strip():
+                    raise LLMError("收束轮没有返回 JSON")
+                return parse_json_object(turn.content)
+            turn = await client.complete_with_tools(
+                messages,
+                temperature=params["temperature"],
+                max_tokens=tool_budget,
+                model=params["model"],
+                tools=tools,
+                tool_choice="auto",
+            )
+            submits = [call for call in turn.tool_calls if call.name == "submit_result"]
+            others = [call for call in turn.tool_calls if call.name != "submit_result"]
+            if others or submits:
+                messages.append(
+                    {
+                        "role": "assistant",
+                        "content": turn.content or "",
+                        "tool_calls": [
+                            {
+                                "id": call.id,
+                                "type": "function",
+                                "function": {"name": call.name, "arguments": json.dumps(call.arguments, ensure_ascii=False)},
+                            }
+                            for call in turn.tool_calls
+                        ],
+                    }
+                )
+                for call in others:
+                    if not call.name:
+                        raise LLMError("模型返回了没有名称的工具调用")
+                    result = ctx.tools.call(call.name, **call.arguments)
+                    messages.append(
+                        {
+                            "role": "tool",
+                            "tool_call_id": call.id,
+                            "content": json.dumps(result, ensure_ascii=False)[:8000],
+                        }
+                    )
+                for call in submits:
+                    messages.append(
+                        {
+                            "role": "tool",
+                            "tool_call_id": call.id,
+                            "content": json.dumps({"ok": True}, ensure_ascii=False),
+                        }
+                    )
+                if submits:
+                    submitted = submits[-1].arguments
+                    if not isinstance(submitted, dict):
+                        raise LLMError("submit_result 没有给出结果对象")
+                    return submitted
+                continue
+            if not turn.content:
+                raise LLMError("模型没有返回结构化结果")
+            return parse_json_object(turn.content)
+        raise LLMError("模型在轮次上限内没有完成结构化输出")
+    except LLMError as exc:
+        reason = str(exc)
+        write_audit(
+            ctx.session,
+            case_id=ctx.case.id,
+            actor=ctx.definition.slug,
+            action="llm_call_failed",
+            payload={"error": reason, "task_kind": kind},
+        )
+        _record_model_stop(ctx.session, ctx.case, ctx.definition.slug, kind, reason)
+        raise
