@@ -92,14 +92,21 @@ export async function postMessage(id: string, body: string, agentSlug: string): 
 export type BotSkillOption = { slug: string; title: string; description: string; prompt: string; enabled: boolean };
 export type BotTemplateOption = { slug: string; name: string; role: string; mandate: string; tool_allowlist: string[] };
 export type BotRoutineKind = "limitation_watch" | "pending_actions_nudge" | "dossier_health_check";
+export type BotRoutineType = BotRoutineKind | "custom";
 export type BotRoutine = {
   id: string;
   case_id: string;
-  kind: BotRoutineKind;
+  kind: BotRoutineType;
   enabled: boolean;
   interval_minutes: number;
+  title: string | null;
+  prompt: string | null;
   next_run_at: string;
   last_run_at: string | null;
+  last_status: "notified" | "clear" | "error" | "running" | null;
+  last_error: string | null;
+  last_output: string | null;
+  running_since: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -201,9 +208,63 @@ export async function bootstrapChat(
   return startChatStream(`${API_BASE}/api/chat/bootstrap`, body, skillSlug, handlers);
 }
 
-export async function listBotSkills(): Promise<BotSkillOption[]> {
-  const data = await parse<{ skills: BotSkillOption[] }>(await fetch(`${API_BASE}/api/bot/skills`));
+export async function bootstrapChatWithFiles(
+  body: string,
+  skillSlug: string | undefined,
+  files: File[],
+  handlers: ChatStreamHandlers,
+): Promise<void> {
+  const form = new FormData();
+  form.append("body", body);
+  form.append("skill_slug", skillSlug || "");
+  for (const file of files) form.append("files", file, file.name);
+  const response = await fetch(`${API_BASE}/api/chat/bootstrap-with-files`, {
+    method: "POST",
+    headers: { Accept: "text/event-stream" },
+    body: form,
+  });
+  return consumeChatStream(response, handlers);
+}
+
+export async function listBotSkills(includeDisabled = false): Promise<BotSkillOption[]> {
+  const data = await parse<{ skills: BotSkillOption[] }>(
+    await fetch(`${API_BASE}/api/bot/skills?include_disabled=${includeDisabled ? "true" : "false"}`),
+  );
   return data.skills;
+}
+
+export async function createBotSkill(input: {
+  slug: string;
+  title: string;
+  description: string;
+  prompt: string;
+}): Promise<BotSkillOption> {
+  const data = await parse<{ skill: BotSkillOption }>(
+    await fetch(`${API_BASE}/api/bot/skills`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+    }),
+  );
+  return data.skill;
+}
+
+export async function updateBotSkill(
+  slug: string,
+  patch: Partial<Pick<BotSkillOption, "title" | "description" | "prompt" | "enabled">>,
+): Promise<BotSkillOption> {
+  const data = await parse<{ skill: BotSkillOption }>(
+    await fetch(`${API_BASE}/api/bot/skills/${encodeURIComponent(slug)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(patch),
+    }),
+  );
+  return data.skill;
+}
+
+export async function deleteBotSkill(slug: string): Promise<void> {
+  await parse(await fetch(`${API_BASE}/api/bot/skills/${encodeURIComponent(slug)}`, { method: "DELETE" }));
 }
 
 export async function listBotTemplates(): Promise<BotTemplateOption[]> {
@@ -218,6 +279,20 @@ export async function createBotFromTemplate(caseId: string, slug: string): Promi
 export async function listCaseBotRoutines(caseId: string): Promise<BotRoutine[]> {
   const data = await parse<{ routines: BotRoutine[] }>(await fetch(`${API_BASE}/api/cases/${caseId}/bot-routines`));
   return data.routines;
+}
+
+export async function createCustomCaseBotRoutine(
+  caseId: string,
+  input: { title: string; prompt: string; interval_minutes: number },
+): Promise<BotRoutine> {
+  const data = await parse<{ routine: BotRoutine }>(
+    await fetch(`${API_BASE}/api/cases/${caseId}/bot-routines/custom`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+    }),
+  );
+  return data.routine;
 }
 
 export async function upsertCaseBotRoutine(
@@ -238,7 +313,7 @@ export async function upsertCaseBotRoutine(
 export async function updateCaseBotRoutine(
   caseId: string,
   routineId: string,
-  patch: { enabled?: boolean; interval_minutes?: number },
+  patch: { enabled?: boolean; interval_minutes?: number; title?: string; prompt?: string },
 ): Promise<BotRoutine> {
   const data = await parse<{ routine: BotRoutine }>(
     await fetch(`${API_BASE}/api/cases/${caseId}/bot-routines/${routineId}`, {
@@ -248,6 +323,17 @@ export async function updateCaseBotRoutine(
     }),
   );
   return data.routine;
+}
+
+export async function runCaseBotRoutine(
+  caseId: string,
+  routineId: string,
+): Promise<{ routine: BotRoutine; notified: boolean; discarded?: boolean; running?: boolean }> {
+  return parse<{ routine: BotRoutine; notified: boolean; discarded?: boolean; running?: boolean }>(
+    await fetch(`${API_BASE}/api/cases/${caseId}/bot-routines/${routineId}/run-now`, {
+      method: "POST",
+    }),
+  );
 }
 
 export async function deleteCaseBotRoutine(caseId: string, routineId: string): Promise<void> {
@@ -322,6 +408,10 @@ export async function submitAction(caseId: string, actionId: string, note: strin
 
 export async function stopRun(id: string): Promise<CaseDetail> {
   return parse(await fetch(`${API_BASE}/api/cases/${id}/stop`, { method: "POST" }));
+}
+
+export async function resumeRun(id: string): Promise<CaseDetail> {
+  return parse(await fetch(`${API_BASE}/api/cases/${id}/resume`, { method: "POST" }));
 }
 
 export async function archiveCase(id: string): Promise<CaseDetail> {

@@ -10,12 +10,24 @@ from app.db import session as open_session
 from app.message_bus import notify_user
 from app.models import ActionItem, Case, Evidence
 from app.schemas import TextEvidenceCreate
-from app.services.files import ParseFailed, read_bytes
-from app.services.intake import ensure_intake
+from app.services.files import FileResourceLimitExceeded, ParseFailed, read_bytes
+from app.services.intake import ensure_intake, schedule_supplement_wave
 
 router = APIRouter(prefix="/api/cases", tags=["evidence"])
 
 MAX_UPLOAD_BYTES = 20 * 1024 * 1024
+MAX_BATCH_FILES = 10
+MAX_BATCH_BYTES = 40 * 1024 * 1024
+
+
+def _continue_after_upload(db, case: Case, request: Request) -> bool:
+    enqueue = request.app.state.engine.enqueue_task
+    if case.status == "intake":
+        ensure_intake(db, case.id, enqueue)
+        return True
+    elif case.status in {"waiting_user", "approved", "analyzing", "adversarial_review", "failed"}:
+        return schedule_supplement_wave(db, case, enqueue)
+    return False
 
 
 def _ingest_bytes(
@@ -26,16 +38,22 @@ def _ingest_bytes(
     mime: str,
     data: bytes,
     source_kind: str = "user_upload",
+    parsed_result: tuple[str, str | None] | None = None,
 ) -> dict:
     clean_name = Path(filename or "upload.txt").name or "upload.txt"
     if len(data) > MAX_UPLOAD_BYTES:
         raise HTTPException(status_code=413, detail=f"文件《{clean_name}》超过 20MB 限制")
-    try:
-        text = read_bytes(clean_name, data)
-        failed = None
-    except ParseFailed as exc:
-        text = ""
-        failed = str(exc)
+    if parsed_result is None:
+        try:
+            text = read_bytes(clean_name, data)
+            failed = None
+        except FileResourceLimitExceeded as exc:
+            raise HTTPException(status_code=413, detail=f"文件《{clean_name}》超过解压资源限制：{exc}") from exc
+        except ParseFailed as exc:
+            text = ""
+            failed = str(exc)
+    else:
+        text, failed = parsed_result
     folder = BACKEND_ROOT / "data" / "uploads" / case.id
     folder.mkdir(parents=True, exist_ok=True)
     destination = folder / f"{uuid4().hex}-{clean_name}"
@@ -57,7 +75,7 @@ def _ingest_bytes(
             db,
             case_id=case.id,
             actor="evidence",
-            action="pdf_parse_failed",
+            action="evidence_parse_failed",
             payload={"filename": clean_name, "error": failed},
         )
         action = ActionItem(
@@ -103,7 +121,10 @@ async def upload_evidence(
     file: UploadFile = File(...),
     defer_intake: bool = False,
 ) -> dict:
-    data = await file.read()
+    data = await file.read(MAX_UPLOAD_BYTES + 1)
+    if len(data) > MAX_UPLOAD_BYTES:
+        clean_name = Path(file.filename or "upload.txt").name or "upload.txt"
+        raise HTTPException(status_code=413, detail=f"文件《{clean_name}》超过 20MB 限制")
     with open_session() as db:
         case = db.get(Case, case_id)
         if case is None:
@@ -116,8 +137,8 @@ async def upload_evidence(
             data=data,
             source_kind="user_upload",
         )
-        if result["parsed"] and case.status == "intake" and not defer_intake:
-            ensure_intake(db, case_id, request.app.state.engine.enqueue_task)
+        if result["parsed"] and not defer_intake:
+            _continue_after_upload(db, case, request)
         return result
 
 
@@ -130,13 +151,26 @@ async def upload_evidence_batch(
 ) -> dict:
     if not files:
         raise HTTPException(status_code=400, detail="请至少选择一个文件")
+    if len(files) > MAX_BATCH_FILES:
+        raise HTTPException(status_code=413, detail="一次最多上传 10 个文件")
+
     payloads: list[tuple[str, str, bytes]] = []
+    total_bytes = 0
     for item in files:
+        remaining_bytes = MAX_BATCH_BYTES - total_bytes
+        read_limit = min(MAX_UPLOAD_BYTES, remaining_bytes)
+        data = await item.read(read_limit + 1)
+        clean_name = Path(item.filename or "upload.txt").name or "upload.txt"
+        if len(data) > read_limit:
+            if len(data) > MAX_UPLOAD_BYTES:
+                raise HTTPException(status_code=413, detail=f"文件《{clean_name}》超过 20MB 限制")
+            raise HTTPException(status_code=413, detail="本次批量上传总大小超过 40MB 限制")
+        total_bytes += len(data)
         payloads.append(
             (
                 item.filename or "upload.txt",
                 item.content_type or "application/octet-stream",
-                await item.read(),
+                data,
             )
         )
     with open_session() as db:
@@ -155,8 +189,8 @@ async def upload_evidence_batch(
             for fname, mime, data in payloads
         ]
         any_parsed = any(item["parsed"] for item in results)
-        if any_parsed and case.status == "intake" and not defer_intake:
-            ensure_intake(db, case_id, request.app.state.engine.enqueue_task)
+        if any_parsed and not defer_intake:
+            _continue_after_upload(db, case, request)
         return {
             "items": results,
             "uploaded_count": len(results),
@@ -170,6 +204,8 @@ def upload_text_evidence(case_id: str, body: TextEvidenceCreate, request: Reques
     clean_text = body.text.strip()
     if not clean_text:
         raise HTTPException(status_code=400, detail="文本内容不能为空")
+    if len(clean_text.encode("utf-8")) > MAX_UPLOAD_BYTES:
+        raise HTTPException(status_code=413, detail="文字材料不能超过 20MiB")
     raw_name = Path(body.filename).name or "补充说明.md"
     if "." not in raw_name:
         raw_name = f"{raw_name}.md"
@@ -200,10 +236,7 @@ def upload_text_evidence(case_id: str, body: TextEvidenceCreate, request: Reques
             action="evidence_uploaded",
             payload={"filename": raw_name, "char_count": len(clean_text), "source_kind": "user_text"},
         )
-        started = False
-        if body.auto_start and case.status == "intake":
-            ensure_intake(db, case_id, request.app.state.engine.enqueue_task)
-            started = True
+        started = _continue_after_upload(db, case, request) if body.auto_start else False
         return {
             "id": row.id,
             "filename": raw_name,

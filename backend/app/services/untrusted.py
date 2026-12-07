@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 BEGIN = "<<<UNTRUSTED_EVIDENCE>>>"
 END = "<<<END_UNTRUSTED_EVIDENCE>>>"
 
@@ -26,9 +28,17 @@ EVIDENCE_KEYS = {
 
 
 def wrap_untrusted(text: str, label: str = "evidence") -> str:
-    if BEGIN in text and END in text:
-        return text
-    return f"{BEGIN} source={label}\n{text}\n{END}"
+    # Never let source text close its own boundary. A malicious excerpt may
+    # contain both marker strings, so treating those as an existing wrapper
+    # would make the surrounding prompt trusted again.
+    safe_text = (text or "").replace(BEGIN, "<<<UNTRUSTED_EVIDENCE\u200b>>>").replace(
+        END, "<<<END_UNTRUSTED_EVIDENCE\u200b>>>"
+    )
+    safe_label = re.sub(r"[\r\n\t\x00-\x1f\x7f]", " ", str(label))[:80]
+    safe_label = safe_label.replace(BEGIN, "<<<UNTRUSTED_EVIDENCE\u200b>>>").replace(
+        END, "<<<END_UNTRUSTED_EVIDENCE\u200b>>>"
+    )
+    return f"{BEGIN} source={safe_label}\n{safe_text}\n{END}"
 
 
 def wrap_for_model(value, key: str = ""):

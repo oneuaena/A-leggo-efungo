@@ -10,7 +10,7 @@ from app.services.dossier import load_parsed
 def _fact_sorting_instruction(case_type: str) -> str:
     if case_type == "wage_arrears":
         return (
-            "evidence_blocks 已包含本案全部材料的完整文本（无需重复调 list_evidence）。"
+            "evidence_blocks 仅包含每份材料开头最多 2000 字符，不是完整文本。遇到长材料或需核实的关键细节时，必须调用 search_evidence 定位并确认原文；不得仅凭首段判断。"
             "注意：source_kind='user_upload' 仅表示上传渠道（本工作台所有补件均为用户上传的文本/Markdown），不代表当事人单方自述，必须按标题与正文实际性质分类。\n"
             "请调用 write_fact_node 梳理简明、不重复的事实节点，并严格区分为三类：\n"
             "1) confirmed_fact：第三方、用人单位或工作场所记录的文本件（如双方签章书面合同、银行流水或公司对公工资回单、门店考勤导出如含“签到/签退”或“上班打卡”、门店店长/主管工作群排班与派工聊天记录）；\n"
@@ -19,7 +19,7 @@ def _fact_sorting_instruction(case_type: str) -> str:
             "合并同类条目控制节点数量，完成后发一条 post_war_room 简要汇报，再返回结构化 JSON。"
         )
     return (
-        f"本案争议类型为 {case_type}。evidence_blocks 已包含本案全部材料的完整文本（可使用 search_evidence 精准定位关键句段，无需重复调 list_evidence）。"
+        f"本案争议类型为 {case_type}。evidence_blocks 仅包含每份材料开头最多 2000 字符，不是完整文本。遇到长材料或需核实的关键细节时，必须调用 search_evidence 定位并确认原文；不得仅凭首段判断。"
         "注意：source_kind='user_upload' / 'user_text' 仅表示上传渠道，需依据标题、署名、对公账户/公司落款、第三方机构印章或微信对话对象判断真实属性。\n"
         "请调用 write_fact_node 梳理简明、不重复的事实节点（劳动关系起止、岗位及月薪、核心争议触发事件、工资流水、程序性通知/考勤排班），并严格区分为三类：\n"
         "1) confirmed_fact：书面合同/Offer、单位加盖印章或人事发出之解除通知书、银行工资流水回单、公司考勤/门禁导出、主管/HR 明确对话记录或绩效评级邮件；\n"

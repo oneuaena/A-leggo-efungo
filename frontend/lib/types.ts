@@ -288,6 +288,7 @@ export const STATUS_LABEL: Record<string, string> = {
   intake: "接受委托",
   analyzing: "分析中",
   adversarial_review: "对抗审查",
+  failed: "处理未完成",
   waiting_user: "等待你补件",
   pending_verification: "待核验",
   approved: "审查通过",

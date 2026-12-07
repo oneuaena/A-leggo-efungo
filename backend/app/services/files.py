@@ -17,6 +17,70 @@ class ParseFailed(Exception):
     pass
 
 
+class FileResourceLimitExceeded(ParseFailed):
+    """An upload exceeds a bounded decompression resource limit."""
+
+
+MAX_ZIP_ENTRIES = 2048
+MAX_ZIP_UNCOMPRESSED_BYTES = 64 * 1024 * 1024
+_ZIP_READ_CHUNK_BYTES = 64 * 1024
+
+
+class _ZipReadBudget:
+    """Validate Office ZIP containers and bound actual bytes read from members."""
+
+    def __init__(self, archive: zipfile.ZipFile) -> None:
+        self.archive = archive
+        self.bytes_read = 0
+        entries = archive.infolist()
+        if len(entries) > MAX_ZIP_ENTRIES:
+            raise FileResourceLimitExceeded(
+                f"压缩包文件数超过 {MAX_ZIP_ENTRIES} 项限制。"
+            )
+        total_uncompressed = 0
+        for entry in entries:
+            if entry.file_size < 0:
+                raise ParseFailed("压缩包包含无效的解压大小信息。")
+            total_uncompressed += entry.file_size
+            if total_uncompressed > MAX_ZIP_UNCOMPRESSED_BYTES:
+                raise FileResourceLimitExceeded(
+                    "压缩包解压后总大小超过 64MB 限制。"
+                )
+
+    def read(self, name: str) -> bytes:
+        try:
+            info = self.archive.getinfo(name)
+        except KeyError as exc:
+            raise ParseFailed(f"压缩包缺少必要文件：{name}") from exc
+
+        remaining_total = MAX_ZIP_UNCOMPRESSED_BYTES - self.bytes_read
+        if info.file_size > remaining_total:
+            raise FileResourceLimitExceeded("压缩包解压后总大小超过 64MB 限制。")
+
+        output = bytearray()
+        try:
+            with self.archive.open(info) as source:
+                while True:
+                    remaining_total = MAX_ZIP_UNCOMPRESSED_BYTES - self.bytes_read - len(output)
+                    # Read one byte beyond the remaining budget so understated ZIP
+                    # metadata cannot make an oversized deflate stream pass.
+                    chunk = source.read(min(_ZIP_READ_CHUNK_BYTES, remaining_total + 1))
+                    if not chunk:
+                        break
+                    output.extend(chunk)
+                    if len(output) > MAX_ZIP_UNCOMPRESSED_BYTES - self.bytes_read:
+                        raise FileResourceLimitExceeded(
+                            "压缩包实际解压后总大小超过 64MB 限制。"
+                        )
+        except FileResourceLimitExceeded:
+            raise
+        except Exception as exc:  # noqa: BLE001 — converted to a readable parse error
+            raise ParseFailed(f"压缩包成员无法解压：{name}") from exc
+
+        self.bytes_read += len(output)
+        return bytes(output)
+
+
 def _decode_text(data: bytes) -> str:
     for encoding in ("utf-8-sig", "utf-8", "gb18030", "gbk"):
         try:
@@ -34,10 +98,23 @@ def read_bytes(filename: str, data: bytes) -> str:
         return _read_docx(data)
     if suffix == ".xlsx":
         return _read_xlsx(data)
+    if suffix == ".zip":
+        try:
+            with zipfile.ZipFile(BytesIO(data)) as archive:
+                _ZipReadBudget(archive)
+        except FileResourceLimitExceeded:
+            raise
+        except Exception as exc:  # noqa: BLE001 — surfaced as a parse failure
+            raise ParseFailed(f"ZIP 压缩包无法解析：{exc}") from exc
+        raise ParseFailed("暂不支持直接解析 ZIP 压缩包，请解压后逐项上传受支持的文件。")
     if suffix in {".csv", ".tsv"}:
         return _read_delimited(data, delimiter="\t" if suffix == ".tsv" else ",")
     if suffix in {".doc", ".xls"}:
         raise ParseFailed(f"暂不支持旧版二进制格式 {suffix}，请另存为 .docx / .xlsx / .pdf 或文本上传。")
+    if suffix and suffix not in SUPPORTED_EXTENSIONS:
+        raise ParseFailed(
+            f"暂不支持 {suffix} 格式，请上传 Markdown、文本、PDF、Word、Excel、CSV 或 TSV 文件。"
+        )
     text = _decode_text(data)
     if not text.strip():
         raise ParseFailed("文件内容为空。")
@@ -67,9 +144,10 @@ def _local_tag(tag: str) -> str:
 def _read_docx(data: bytes) -> str:
     try:
         with zipfile.ZipFile(BytesIO(data)) as zf:
+            budget = _ZipReadBudget(zf)
             if "word/document.xml" not in zf.namelist():
                 raise ParseFailed("Word 文档缺少正文结构（word/document.xml）。")
-            xml_bytes = zf.read("word/document.xml")
+            xml_bytes = budget.read("word/document.xml")
             root = ET.fromstring(xml_bytes)
     except ParseFailed:
         raise
@@ -147,10 +225,11 @@ def _col_index(ref: str) -> int:
 def _read_xlsx(data: bytes) -> str:
     try:
         with zipfile.ZipFile(BytesIO(data)) as zf:
+            budget = _ZipReadBudget(zf)
             names = set(zf.namelist())
             shared_strings: list[str] = []
             if "xl/sharedStrings.xml" in names:
-                ss_root = ET.fromstring(zf.read("xl/sharedStrings.xml"))
+                ss_root = ET.fromstring(budget.read("xl/sharedStrings.xml"))
                 for si in ss_root:
                     if _local_tag(si.tag) != "si":
                         continue
@@ -159,7 +238,7 @@ def _read_xlsx(data: bytes) -> str:
 
             rels_map: dict[str, str] = {}
             if "xl/_rels/workbook.xml.rels" in names:
-                rels_root = ET.fromstring(zf.read("xl/_rels/workbook.xml.rels"))
+                rels_root = ET.fromstring(budget.read("xl/_rels/workbook.xml.rels"))
                 for rel in rels_root:
                     rid = rel.attrib.get("Id")
                     target = rel.attrib.get("Target") or ""
@@ -171,7 +250,7 @@ def _read_xlsx(data: bytes) -> str:
 
             sheets_meta: list[tuple[str, str]] = []
             if "xl/workbook.xml" in names:
-                wb_root = ET.fromstring(zf.read("xl/workbook.xml"))
+                wb_root = ET.fromstring(budget.read("xl/workbook.xml"))
                 for elem in wb_root.iter():
                     if _local_tag(elem.tag) == "sheet":
                         name = elem.attrib.get("name") or "Sheet"
@@ -193,7 +272,7 @@ def _read_xlsx(data: bytes) -> str:
 
             sections: list[str] = []
             for sheet_name, sheet_path in sheets_meta:
-                s_root = ET.fromstring(zf.read(sheet_path))
+                s_root = ET.fromstring(budget.read(sheet_path))
                 rows: list[list[str]] = []
                 max_cols = 0
                 for row_el in s_root.iter():

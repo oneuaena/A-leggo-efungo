@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
-import type { ChatMessage } from "@/lib/types";
+import { BARS, STATUS_LABEL, type CaseSummary, type ChatMessage } from "@/lib/types";
 import { MarkdownDoc } from "./MarkdownDoc";
 import { LocalFileRelay } from "./LocalFileRelay";
 
@@ -10,6 +10,8 @@ export type GrokBotAgentOption = {
   slug: string;
   displayName: string;
   role?: string;
+  runtime?: string;
+  progress?: number;
 };
 
 export type GrokBotSkillOption = {
@@ -26,6 +28,10 @@ export type GrokBotTemplateOption = {
 
 export type GrokBotViewProps = {
   caseTitle?: string;
+  recentCases: CaseSummary[];
+  selectedCaseId: string | null;
+  onSelectCase: (caseId: string) => void;
+  onNewChat: () => void;
   messages: ChatMessage[];
   draft: string;
   setDraft: (value: string) => void;
@@ -36,14 +42,27 @@ export type GrokBotViewProps = {
   agents: GrokBotAgentOption[];
   skills: GrokBotSkillOption[];
   onFiles: (files: File[]) => void | Promise<void>;
+  stagedFiles: File[];
+  onRemoveStagedFile: (index: number) => void;
+  onClearStagedFiles: () => void;
   fileUploadStatus?: string;
   routineSummary?: string;
   templates: GrokBotTemplateOption[];
   hasCase?: boolean;
   modelReady?: boolean;
+  caseStatus?: string;
+  lifecycleStage?: string;
+  caseProgress?: Record<string, number>;
+  halted?: boolean;
+  deliverablesReady?: boolean;
+  taskActionPending?: boolean;
+  onStopTask: () => void;
+  onResumeTask: () => void;
+  onOpenDeliverables: () => void;
   streamingAgentName?: string;
   onCreateBot: (slug: string) => void | Promise<void>;
   onManageRoutines: () => void;
+  onManageSkills: () => void;
   onOpenWorkbench: () => void;
 };
 
@@ -75,8 +94,29 @@ function formatTime(value: string): string {
     : date.toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" });
 }
 
+function formatCaseDate(value: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  const today = new Date();
+  const yesterday = new Date(today);
+  yesterday.setDate(today.getDate() - 1);
+  if (date.toDateString() === today.toDateString()) return "今天";
+  if (date.toDateString() === yesterday.toDateString()) return "昨天";
+  return date.toLocaleDateString("zh-CN", { month: "numeric", day: "numeric" });
+}
+
+function formatFileSize(value: number): string {
+  if (value < 1024) return `${value} B`;
+  if (value < 1024 * 1024) return `${(value / 1024).toFixed(0)} KB`;
+  return `${(value / (1024 * 1024)).toFixed(1)} MB`;
+}
+
 export function GrokBotView({
   caseTitle,
+  recentCases,
+  selectedCaseId,
+  onSelectCase,
+  onNewChat,
   messages,
   draft,
   setDraft,
@@ -87,14 +127,27 @@ export function GrokBotView({
   agents,
   skills,
   onFiles,
+  stagedFiles,
+  onRemoveStagedFile,
+  onClearStagedFiles,
   fileUploadStatus,
   routineSummary,
   templates,
   hasCase = false,
   modelReady = true,
+  caseStatus,
+  lifecycleStage,
+  caseProgress = {},
+  halted = false,
+  deliverablesReady = false,
+  taskActionPending = false,
+  onStopTask,
+  onResumeTask,
+  onOpenDeliverables,
   streamingAgentName = "Efango",
   onCreateBot,
   onManageRoutines,
+  onManageSkills,
   onOpenWorkbench,
 }: GrokBotViewProps) {
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -103,8 +156,31 @@ export function GrokBotView({
   const [cursor, setCursor] = useState(draft.length);
   const [dragging, setDragging] = useState(false);
   const [fileError, setFileError] = useState("");
+  const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
   const completion = useMemo(() => findCompletion(draft, cursor), [draft, cursor]);
-
+  const waitingForUser = caseStatus === "waiting_user";
+  const activeAgents = agents.filter((agent) => ["running", "queued", "waiting_dep"].includes(agent.runtime || ""));
+  const workflowRunning = !halted && (
+    ["analyzing", "adversarial_review"].includes(caseStatus || "") || activeAgents.length > 0
+  );
+  const canResumeTask = !!halted && ["intake", "analyzing", "adversarial_review", "failed"].includes(caseStatus || "");
+  const showProgress = ["analyzing", "adversarial_review"].includes(caseStatus || "");
+  const statusText = deliverablesReady
+    ? "交付件已就绪"
+    : halted
+      ? "任务已暂停"
+      : waitingForUser
+        ? "等待你补件"
+        : workflowRunning
+          ? "正在处理"
+          : STATUS_LABEL[caseStatus || ""] || caseStatus || "案卷已建立";
+  const statusClass = deliverablesReady
+    ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+    : halted || waitingForUser
+      ? "border-amber-200 bg-amber-50 text-amber-900"
+      : workflowRunning
+        ? "border-blue-200 bg-blue-50 text-blue-800"
+        : "border-slate-200 bg-slate-100 text-slate-700";
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [messages.length, streamingText, pending]);
@@ -161,6 +237,18 @@ export function GrokBotView({
     onSubmit();
   }
 
+  function chooseCase(caseId: string) {
+    if (pending) return;
+    onSelectCase(caseId);
+    setMobileSheetOpen(false);
+  }
+
+  function startNewChat() {
+    if (pending) return;
+    onNewChat();
+    setMobileSheetOpen(false);
+  }
+
   function handleKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
     if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
       event.preventDefault();
@@ -190,6 +278,17 @@ export function GrokBotView({
         <div className="flex shrink-0 items-center gap-2">
           <button
             type="button"
+            onClick={() => setMobileSheetOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-full border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 shadow-sm transition hover:border-slate-400 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-[#7894b7]/40"
+            aria-label="打开最近案件和 Bot 工具"
+            aria-expanded={mobileSheetOpen}
+          >
+            <span aria-hidden="true">☰</span>
+            <span className="hidden sm:inline">历史 / 工具</span>
+            <span className="sm:hidden">历史</span>
+          </button>
+          <button
+            type="button"
             onClick={onManageRoutines}
             className="inline-flex items-center gap-1.5 rounded-full border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 shadow-sm transition hover:border-slate-400 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-[#7894b7]/40"
             title="管理定时巡检"
@@ -208,6 +307,248 @@ export function GrokBotView({
           </button>
         </div>
       </header>
+
+      {hasCase && (
+        <section className="shrink-0 border-b border-slate-200 bg-white px-4 py-2.5 sm:px-7" aria-label="案件任务状态">
+          <div className="mx-auto max-w-[1480px]">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex min-w-0 items-center gap-2">
+                <span className={`shrink-0 rounded-full border px-2.5 py-1 text-[10px] font-semibold ${statusClass}`}>
+                  {statusText}
+                </span>
+                <span className="truncate text-[11px] text-slate-500">
+                  当前阶段：{lifecycleStage || STATUS_LABEL[caseStatus || ""] || "建立案卷"}
+                </span>
+              </div>
+              <div className="flex shrink-0 items-center gap-1.5">
+                {deliverablesReady ? (
+                  <button
+                    type="button"
+                    onClick={onOpenDeliverables}
+                    className="rounded-full bg-emerald-700 px-3 py-1.5 text-[10px] font-semibold text-white transition hover:bg-emerald-800"
+                  >
+                    查看并下载交付件
+                  </button>
+                ) : canResumeTask && !waitingForUser ? (
+                  <button
+                    type="button"
+                    onClick={onResumeTask}
+                    disabled={taskActionPending}
+                    className="rounded-full bg-[#172b48] px-3 py-1.5 text-[10px] font-semibold text-white transition hover:bg-[#243f62] disabled:opacity-50"
+                  >
+                    {taskActionPending ? "正在恢复…" : "恢复任务"}
+                  </button>
+                ) : halted || waitingForUser ? (
+                  <button
+                    type="button"
+                    onClick={onOpenWorkbench}
+                    className="rounded-full border border-amber-300 bg-white px-3 py-1.5 text-[10px] font-semibold text-amber-900 transition hover:bg-amber-50"
+                  >
+                    去工作台补件
+                  </button>
+                ) : workflowRunning ? (
+                  <button
+                    type="button"
+                    onClick={onStopTask}
+                    disabled={taskActionPending}
+                    className="rounded-full border border-slate-300 bg-white px-3 py-1.5 text-[10px] font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
+                  >
+                    {taskActionPending ? "正在停止…" : "停止任务"}
+                  </button>
+                ) : null}
+              </div>
+            </div>
+            {showProgress && (
+              <div className="mt-2 grid grid-cols-5 gap-1.5" aria-label="各阶段进度">
+                {BARS.map((label) => {
+                  const percent = Math.max(0, Math.min(100, caseProgress[label] ?? 0));
+                  return (
+                    <div key={label} title={`${label}：${percent}%`}>
+                      <div className="h-1 overflow-hidden rounded-full bg-slate-100">
+                        <div
+                          className={`h-full rounded-full ${percent >= 100 ? "bg-emerald-500" : "bg-[#526c8d]"}`}
+                          style={{ width: `${percent}%` }}
+                        />
+                      </div>
+                      <span className="sr-only">{label}：{percent}%</span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+            {activeAgents.length > 0 && (
+              <p className="mt-1.5 truncate text-[10px] text-slate-500" aria-live="polite">
+                协作专员：{activeAgents.map((agent) => `${agent.displayName}${agent.runtime === "running" ? "处理中" : "排队中"}`).join("、")}
+              </p>
+            )}
+            {waitingForUser && (
+              <p className="mt-1.5 text-[10px] leading-4 text-amber-900">
+                {halted
+                  ? "案卷正在等待补充材料，不能直接恢复。请先在工作台提交待办材料，系统会继续处理。"
+                  : "请先在工作台提交待办材料，系统会继续处理。"}
+              </p>
+            )}
+            {halted && !waitingForUser && (
+              <p className="mt-1.5 text-[10px] leading-4 text-amber-900">
+                {canResumeTask
+                  ? "当前任务已暂停，可恢复任务继续处理；也可以进入专业工作台查看案卷。"
+                  : "当前任务已暂停，请进入专业工作台查看案卷状态和可用操作。"}
+              </p>
+            )}
+          </div>
+        </section>
+      )}
+
+      {mobileSheetOpen && (
+        <div className="fixed inset-0 z-50 lg:hidden" role="presentation">
+          <button
+            type="button"
+            className="absolute inset-0 h-full w-full bg-slate-950/40"
+            aria-label="关闭最近案件和 Bot 工具"
+            onClick={() => setMobileSheetOpen(false)}
+          />
+          <section
+            className="absolute inset-y-0 left-0 flex w-[min(92vw,420px)] flex-col overflow-y-auto bg-white p-4 shadow-2xl"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="bot-mobile-menu-title"
+          >
+            <div className="flex items-center justify-between gap-3 border-b border-slate-100 pb-3">
+              <div>
+                <h2 id="bot-mobile-menu-title" className="text-sm font-semibold text-slate-900">最近案件与 Bot 工具</h2>
+                <p className="mt-1 text-[11px] text-slate-500">切换历史对话，或管理协作团队。</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMobileSheetOpen(false)}
+                className="rounded-lg px-2.5 py-1.5 text-sm text-slate-500 hover:bg-slate-100"
+                aria-label="关闭菜单"
+              >
+                ✕
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={startNewChat}
+              disabled={pending}
+              className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-[#172b48] px-4 py-3 text-xs font-semibold text-white transition hover:bg-[#243f62] disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <span aria-hidden="true">＋</span> 开始新对话
+            </button>
+
+            <div className="mt-5">
+              <div className="mb-2 flex items-center justify-between">
+                <h3 className="text-xs font-semibold text-slate-800">最近案件</h3>
+                <span className="text-[10px] text-slate-400">{recentCases.length} 条</span>
+              </div>
+              <div className="space-y-1.5">
+                {recentCases.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => chooseCase(item.id)}
+                    disabled={pending}
+                    aria-current={selectedCaseId === item.id ? "page" : undefined}
+                    className={`w-full rounded-xl border px-3 py-2.5 text-left transition disabled:cursor-not-allowed disabled:opacity-50 ${
+                      selectedCaseId === item.id
+                        ? "border-[#526c8d]/40 bg-[#f1f4f8]"
+                        : "border-slate-200 bg-white hover:bg-slate-50"
+                    }`}
+                  >
+                    <span className="flex items-start justify-between gap-3">
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-xs font-semibold text-slate-800">{item.title}</span>
+                        <span className="mt-1 block truncate text-[10px] text-slate-500">
+                          {item.lifecycle_stage || item.status}
+                          {item.unread_count > 0 ? ` · ${item.unread_count} 条未读` : ""}
+                        </span>
+                      </span>
+                      <span className="shrink-0 pt-0.5 text-[10px] text-slate-400">{formatCaseDate(item.updated_at || item.created_at)}</span>
+                    </span>
+                  </button>
+                ))}
+                {recentCases.length === 0 && (
+                  <p className="rounded-xl border border-dashed border-slate-200 px-3 py-4 text-center text-xs text-slate-400">还没有历史案件。发送第一句话即可开始。</p>
+                )}
+              </div>
+            </div>
+
+            <div className="mt-5 border-t border-slate-100 pt-4">
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <h3 className="text-xs font-semibold text-slate-800">Bot 模板</h3>
+                <span className="text-[10px] text-slate-400">{templates.length} 个</span>
+              </div>
+              <div className="space-y-1.5">
+                {templates.map((template) => (
+                  <button
+                    key={template.slug}
+                    type="button"
+                    disabled={!hasCase || pending}
+                    onClick={() => {
+                      setMobileSheetOpen(false);
+                      void onCreateBot(template.slug);
+                    }}
+                    className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-left transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <span className="block text-xs font-semibold text-slate-800">{template.name}</span>
+                    <span className="mt-1 block text-[10px] leading-4 text-slate-500">{template.role}</span>
+                  </button>
+                ))}
+                {!hasCase && <p className="text-[10px] text-slate-400">发送第一句话创建案卷后即可添加。</p>}
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileSheetOpen(false);
+                  onManageSkills();
+                }}
+                className="mt-3 flex min-h-11 w-full items-center justify-between rounded-xl border border-slate-200 px-3 py-2.5 text-left text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+              >
+                <span>管理快捷技能</span>
+                <span className="text-[10px] font-normal text-slate-500">创建 / 编辑 / 停用　›</span>
+              </button>
+            </div>
+
+            <div className="mt-5 grid gap-2 border-t border-slate-100 pt-4">
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileSheetOpen(false);
+                  onManageRoutines();
+                }}
+                className="flex w-full items-center justify-between rounded-xl border border-slate-200 px-3 py-3 text-left text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+              >
+                <span>定时巡检</span>
+                <span className="text-[10px] font-normal text-slate-500">{routineSummary || "查看或设置"}　›</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileSheetOpen(false);
+                  onOpenWorkbench();
+                }}
+                className="flex w-full items-center justify-between rounded-xl border border-slate-200 px-3 py-3 text-left text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+              >
+                <span>专业工作台</span>
+                <span aria-hidden="true" className="text-slate-400">›</span>
+              </button>
+            </div>
+
+            <div className="mt-auto pt-5">
+              <LocalFileRelay
+                onFiles={async (files) => {
+                  await onFiles(files);
+                  setMobileSheetOpen(false);
+                }}
+                disabled={pending}
+                willUploadOnFirstMessage={!hasCase}
+                status={stagedFiles.length ? `已暂存 ${stagedFiles.length} 份材料` : fileUploadStatus}
+              />
+            </div>
+          </section>
+        </div>
+      )}
 
       <div className="mx-auto grid min-h-0 w-full max-w-[1480px] flex-1 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_280px]">
         <main className="flex min-h-0 min-w-0 flex-col">
@@ -377,7 +718,44 @@ export function GrokBotView({
                 </div>
               )}
 
-              {(error || fileError || fileUploadStatus) && (
+              {stagedFiles.length > 0 && (
+                <section className="mb-2 rounded-xl border border-indigo-100 bg-indigo-50/70 px-3 py-2.5" aria-label="首条消息待上传材料">
+                  <div className="mb-2 flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-semibold text-indigo-950">已暂存 {stagedFiles.length} 份材料</p>
+                      <p className="mt-0.5 text-[10px] text-indigo-800">创建新案卷时会随首条消息一并上传</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={onClearStagedFiles}
+                      disabled={pending}
+                      className="shrink-0 rounded-lg px-2 py-1 text-[10px] font-medium text-indigo-800 underline disabled:opacity-50"
+                    >
+                      全部移除
+                    </button>
+                  </div>
+                  <ul className="max-h-24 space-y-1 overflow-y-auto">
+                    {stagedFiles.map((file, index) => (
+                      <li key={`${file.name}-${file.size}-${file.lastModified}-${index}`} className="flex items-center gap-2 rounded-lg bg-white/80 px-2.5 py-1.5 text-[10px] text-slate-700">
+                        <span aria-hidden="true" className="text-indigo-600">▤</span>
+                        <span className="min-w-0 flex-1 truncate" title={file.name}>{file.name}</span>
+                        <span className="shrink-0 text-slate-400">{formatFileSize(file.size)}</span>
+                        <button
+                          type="button"
+                          onClick={() => onRemoveStagedFile(index)}
+                          disabled={pending}
+                          aria-label={`移除 ${file.name}`}
+                          title={`移除 ${file.name}`}
+                          className="ml-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-sm text-slate-500 hover:bg-rose-50 hover:text-rose-700 disabled:opacity-50"
+                        >
+                          ×
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+              {(error || fileError || (fileUploadStatus && stagedFiles.length === 0)) && (
                 <div className={`mb-2 rounded-xl border px-3 py-2 text-xs ${error || fileError ? "border-rose-200 bg-rose-50 text-rose-800" : "border-slate-200 bg-white text-slate-600"}`} role="status">
                   {error || fileError || fileUploadStatus}
                 </div>
@@ -418,7 +796,7 @@ export function GrokBotView({
                       onClick={() => fileRef.current?.click()}
                       disabled={pending}
                       className="inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-xs font-medium text-slate-600 transition hover:bg-slate-100 disabled:opacity-40"
-                      title="从你的电脑选择文件并上传到当前案卷"
+                      title={hasCase ? "从你的电脑选择文件并上传到当前案卷" : "选择文件，在发送首条消息时一起上传"}
                     >
                       <span className="text-base leading-none" aria-hidden="true">＋</span>
                       <span>添加文件</span>
@@ -463,6 +841,25 @@ export function GrokBotView({
 
           <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
             <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-semibold text-slate-800">快捷技能</p>
+              <button
+                type="button"
+                onClick={onManageSkills}
+                className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-[10px] font-semibold text-slate-700 transition hover:bg-slate-50"
+              >
+                管理技能
+              </button>
+            </div>
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {skills.slice(0, 8).map((skill) => (
+                <span key={skill.slug} className="rounded-full border border-indigo-100 bg-indigo-50 px-2 py-1 text-[10px] text-indigo-800">/{skill.slug}</span>
+              ))}
+              {skills.length === 0 && <span className="text-[10px] text-slate-400">尚未启用技能</span>}
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+            <div className="flex items-center justify-between gap-2">
               <p className="text-xs font-semibold text-slate-800">协作专员</p>
               <span className="text-[10px] text-slate-400">{agents.length} 位</span>
             </div>
@@ -474,7 +871,10 @@ export function GrokBotView({
                     <span className="block truncate text-[11px] font-medium text-slate-700">{agent.displayName}</span>
                     <span className="block truncate text-[10px] text-slate-400">@{agent.slug}</span>
                   </span>
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" title="可用" />
+                  <span
+                    className={`h-1.5 w-1.5 rounded-full ${agent.runtime === "running" ? "bg-blue-500" : "bg-emerald-500"}`}
+                    title={agent.runtime === "running" ? "正在处理" : ["queued", "waiting_dep"].includes(agent.runtime || "") ? "任务排队中" : "可用"}
+                  />
                 </div>
               ))}
               {agents.length === 0 && <p className="py-2 text-xs text-slate-400">选择案件后显示可用专员。</p>}
@@ -515,7 +915,12 @@ export function GrokBotView({
               文件由浏览器在你的电脑和本案之间中转。只有你选取的材料会上传，Bot 不会自行浏览本地文件。
             </p>
             <div className="mt-3">
-              <LocalFileRelay onFiles={onFiles} disabled={pending || !hasCase} status={fileUploadStatus} />
+              <LocalFileRelay
+                onFiles={onFiles}
+                disabled={pending}
+                willUploadOnFirstMessage={!hasCase}
+                status={stagedFiles.length ? `已暂存 ${stagedFiles.length} 份材料` : fileUploadStatus}
+              />
             </div>
           </div>
         </aside>

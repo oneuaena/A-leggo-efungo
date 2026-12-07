@@ -13,7 +13,7 @@ class CaseCreate(BaseModel):
 
 class TextEvidenceCreate(BaseModel):
     filename: str = Field(default="补充说明.md", min_length=1, max_length=120)
-    text: str = Field(min_length=1)
+    text: str = Field(min_length=1, max_length=5_242_880)
     auto_start: bool = False
 
 

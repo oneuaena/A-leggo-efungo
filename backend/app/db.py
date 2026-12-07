@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from sqlalchemy import inspect
 from sqlalchemy.engine import Engine
 from sqlmodel import SQLModel, Session, create_engine
 
@@ -17,7 +18,9 @@ def get_engine() -> Engine:
     if _engine is None or _engine_url != url:
         if _engine is not None:
             _engine.dispose()
-        connect_args = {"check_same_thread": False} if url.startswith("sqlite") else {}
+        # Concurrent specialist workers share SQLite in local installs. Give short
+        # write transactions time to serialize instead of failing immediately.
+        connect_args = {"check_same_thread": False, "timeout": 30} if url.startswith("sqlite") else {}
         _engine = create_engine(url, connect_args=connect_args)
         _engine_url = url
     return _engine
@@ -44,9 +47,12 @@ def init_db() -> None:
             os.makedirs(parent, exist_ok=True)
     SQLModel.metadata.create_all(get_engine())
     _ensure_sqlite_columns()
+    _ensure_model_columns()
 
 
 def _ensure_sqlite_columns() -> None:
+    from app.models import BotRoutine
+
     engine = get_engine()
     if not str(engine.url).startswith("sqlite"):
         return
@@ -59,6 +65,54 @@ def _ensure_sqlite_columns() -> None:
             conn.exec_driver_sql("ALTER TABLE \"case\" ADD COLUMN wait_batch_id VARCHAR NOT NULL DEFAULT ''")
         if "case_type" not in columns:
             conn.exec_driver_sql("ALTER TABLE \"case\" ADD COLUMN case_type VARCHAR NOT NULL DEFAULT 'wage_arrears'")
+        routine_table = BotRoutine.__tablename__
+        if routine_table in tables:
+            routine_columns = {
+                row[1]
+                for row in conn.exec_driver_sql(f'PRAGMA table_info("{routine_table}")')
+            }
+            if "last_status" not in routine_columns:
+                conn.exec_driver_sql(f'ALTER TABLE "{routine_table}" ADD COLUMN last_status VARCHAR')
+            if "last_error" not in routine_columns:
+                conn.exec_driver_sql(f'ALTER TABLE "{routine_table}" ADD COLUMN last_error VARCHAR')
+            if "title" not in routine_columns:
+                conn.exec_driver_sql(f'ALTER TABLE "{routine_table}" ADD COLUMN title VARCHAR')
+            if "prompt" not in routine_columns:
+                conn.exec_driver_sql(f'ALTER TABLE "{routine_table}" ADD COLUMN prompt VARCHAR')
+            if "last_output" not in routine_columns:
+                conn.exec_driver_sql(f'ALTER TABLE "{routine_table}" ADD COLUMN last_output VARCHAR')
+            if "running_since" not in routine_columns:
+                conn.exec_driver_sql(f'ALTER TABLE "{routine_table}" ADD COLUMN running_since VARCHAR')
+            if "run_claim_token" not in routine_columns:
+                conn.exec_driver_sql(f'ALTER TABLE "{routine_table}" ADD COLUMN run_claim_token VARCHAR')
+
+
+def _ensure_model_columns() -> None:
+    """Add nullable BotRoutine custom-workflow and status fields to an existing table."""
+    from app.models import BotRoutine
+
+    engine = get_engine()
+    if engine.dialect.name == "sqlite":
+        return
+    table = BotRoutine.__tablename__
+    if table not in inspect(engine).get_table_names():
+        return
+    columns = {item["name"] for item in inspect(engine).get_columns(table)}
+    with engine.begin() as conn:
+        if "last_status" not in columns:
+            conn.exec_driver_sql(f'ALTER TABLE "{table}" ADD COLUMN last_status VARCHAR')
+        if "last_error" not in columns:
+            conn.exec_driver_sql(f'ALTER TABLE "{table}" ADD COLUMN last_error VARCHAR')
+        if "title" not in columns:
+            conn.exec_driver_sql(f'ALTER TABLE "{table}" ADD COLUMN title VARCHAR')
+        if "prompt" not in columns:
+            conn.exec_driver_sql(f'ALTER TABLE "{table}" ADD COLUMN prompt VARCHAR')
+        if "last_output" not in columns:
+            conn.exec_driver_sql(f'ALTER TABLE "{table}" ADD COLUMN last_output VARCHAR')
+        if "running_since" not in columns:
+            conn.exec_driver_sql(f'ALTER TABLE "{table}" ADD COLUMN running_since VARCHAR')
+        if "run_claim_token" not in columns:
+            conn.exec_driver_sql(f'ALTER TABLE "{table}" ADD COLUMN run_claim_token VARCHAR')
 
 
 def session() -> Session:

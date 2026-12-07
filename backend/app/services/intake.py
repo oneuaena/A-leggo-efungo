@@ -9,10 +9,26 @@ from app.message_bus import notify_user
 from app.models import AgentTask, Case
 from app.services.tasks import add_task
 
+SUPPLEMENT_TASK_MARKER = "supplement_wave:"
 
-def active_tasks(session: Session, case_id: str) -> list[AgentTask]:
+
+def is_supplement_root(task: AgentTask) -> bool:
+    return task.task_kind == "fact_sorting" and (task.input_ref or "").startswith(SUPPLEMENT_TASK_MARKER)
+
+
+def active_tasks(
+    session: Session,
+    case_id: str,
+    *,
+    include_user_replies: bool = True,
+) -> list[AgentTask]:
     rows = session.exec(select(AgentTask).where(AgentTask.case_id == case_id)).all()
-    return [row for row in rows if row.status in {"queued", "running", "waiting_dep"}]
+    return [
+        row
+        for row in rows
+        if row.status in {"queued", "running", "waiting_dep"}
+        and (include_user_replies or not row.task_kind.endswith("user_reply"))
+    ]
 
 
 def ensure_intake(session: Session, case_id: str, enqueue) -> AgentTask:
@@ -20,6 +36,18 @@ def ensure_intake(session: Session, case_id: str, enqueue) -> AgentTask:
         select(AgentTask).where(AgentTask.case_id == case_id, AgentTask.task_kind == "efango_intake")
     ).first()
     if existing is not None:
+        if existing.status in {"failed", "suspended"}:
+            existing.status = "queued"
+            existing.progress = 0
+            existing.updated_at = now_iso()
+            case = session.get(Case, case_id)
+            if case is not None:
+                case.halted = False
+                case.updated_at = now_iso()
+                session.add(case)
+            session.add(existing)
+            session.commit()
+            enqueue(existing.id)
         return existing
     task = add_task(
         session,
@@ -32,16 +60,23 @@ def ensure_intake(session: Session, case_id: str, enqueue) -> AgentTask:
     return task
 
 
-def schedule_first_wave(session: Session, case_id: str, *, after_task_id: str | None = None) -> str:
+def schedule_first_wave(
+    session: Session,
+    case_id: str,
+    *,
+    after_task_id: str | None = None,
+    force: bool = False,
+) -> str:
     existing = session.exec(
         select(AgentTask).where(
             AgentTask.case_id == case_id,
             AgentTask.task_kind == "fact_sorting",
         )
     ).all()
-    for row in existing:
-        if row.status in {"queued", "running", "waiting_dep", "done"}:
-            return row.id
+    if not force:
+        for row in existing:
+            if row.status in {"queued", "running", "waiting_dep", "done"}:
+                return row.id
     fact = add_task(
         session,
         case_id=case_id,
@@ -66,16 +101,16 @@ def schedule_first_wave(session: Session, case_id: str, *, after_task_id: str | 
         case_id=case_id,
         agent_id="research",
         task_kind="legal_research",
-        depends_on=[analysis.id],
+        depends_on=[fact.id],
         expected_output="只写入与知识库原文一致的法条引用编号。",
-        context_task_ids=[analysis.id],
+        context_task_ids=[fact.id],
     )
     adversarial = add_task(
         session,
         case_id=case_id,
         agent_id="adversarial",
         task_kind="adversarial",
-        depends_on=[research.id],
+        depends_on=[analysis.id, research.id],
         expected_output="列出仍成立的主要质疑，或指出哪些质疑已被补证回应。",
         context_task_ids=[analysis.id, research.id],
     )
@@ -100,36 +135,78 @@ def schedule_first_wave(session: Session, case_id: str, *, after_task_id: str | 
     return fact.id
 
 
-def schedule_supplement_wave(session: Session, case: Case, enqueue) -> None:
+def schedule_user_workflow(session: Session, case: Case, enqueue) -> str | None:
+    """Start a fresh coordinated specialist wave for an explicit chat task."""
     if active_tasks(session, case.id):
-        return
-    from sqlmodel import select
-
-    from app.models import Evidence
-
-    evidence_rows = session.exec(select(Evidence).where(Evidence.case_id == case.id)).all()
-    fresh = [row for row in evidence_rows if row.source_kind in {"supplement", "user_upload"}]
-    latest = max(fresh, key=lambda row: row.created_at, default=None)
-    resume_token = latest.id if latest is not None else "none"
+        return None
     case.status = "analyzing"
     case.lifecycle_stage = "研究与证据分析"
     case.halted = False
     case.updated_at = now_iso()
     session.add(case)
     session.commit()
-    notify_user(
-        session,
-        case.id,
-        "补充材料我已经收下，证据复核、对抗复查和独立审查会从这里继续。"
-        "已经完成的法规检索先保留，除非审查明确要求重审，否则不覆盖原来的结论。",
-        dedupe_key=f"resume:{case.id}:{resume_token}",
+    fact_id = schedule_first_wave(session, case.id, force=True)
+    enqueue(fact_id)
+    return fact_id
+
+
+def schedule_supplement_wave(session: Session, case: Case, enqueue) -> bool:
+    from sqlmodel import select
+
+    from app.models import Evidence
+    from app.services.tasks import enqueue_ready
+
+    evidence_rows = session.exec(select(Evidence).where(Evidence.case_id == case.id)).all()
+    fresh = [row for row in evidence_rows if row.source_kind in {"supplement", "user_upload", "user_text"}]
+    latest = max(
+        (row for row in fresh if (row.raw_text or "").strip()),
+        key=lambda row: row.created_at,
+        default=None,
     )
+    resume_token = latest.id if latest is not None else "none"
+
+    # Coalesce uploads that arrive before an already queued supplement wave starts.
+    rows = session.exec(select(AgentTask).where(AgentTask.case_id == case.id)).all()
+    pending = max(
+        (row for row in rows if is_supplement_root(row) and row.status in {"waiting_dep", "queued"}),
+        key=lambda row: row.created_at,
+        default=None,
+    )
+    if pending is not None:
+        pending.input_ref = f"{SUPPLEMENT_TASK_MARKER}{resume_token}"
+        pending.updated_at = now_iso()
+        session.add(pending)
+        session.commit()
+        case.status = "analyzing"
+        case.lifecycle_stage = "研究与证据分析"
+        case.halted = False
+        case.updated_at = now_iso()
+        session.add(case)
+        session.commit()
+        notify_user(
+            session,
+            case.id,
+            "补充材料已收下，并会并入已经排队的补件复核；复核开始时会读取案卷中的全部材料。",
+            dedupe_key=f"resume:{case.id}:{resume_token}",
+        )
+        enqueue_ready(session, case.id, enqueue)
+        return True
+
+    dependencies = active_tasks(session, case.id, include_user_replies=False)
+    case.status = "analyzing"
+    case.lifecycle_stage = "研究与证据分析"
+    case.halted = False
+    case.updated_at = now_iso()
+    session.add(case)
+    session.commit()
     fact = add_task(
         session,
         case_id=case.id,
         agent_id="evidence",
         task_kind="fact_sorting",
-        status="queued",
+        input_ref=f"{SUPPLEMENT_TASK_MARKER}{resume_token}",
+        depends_on=[row.id for row in dependencies],
+        status="waiting_dep" if dependencies else "queued",
         expected_output="只为新证据补充事实节点，不覆盖已有节点。",
         context_task_ids=[],
     )
@@ -169,4 +246,27 @@ def schedule_supplement_wave(session: Session, case: Case, enqueue) -> None:
         expected_output="验收后决定出具交付件或继续挂起。",
         context_task_ids=[review.id],
     )
-    enqueue(fact.id)
+    if dependencies:
+        # Task completion refreshes this barrier with any downstream tasks that
+        # the current wave creates while it is running.
+        enqueue_ready(session, case.id, enqueue)
+        stage = "当前任务和它们派生的工作完成后"
+    else:
+        enqueue(fact.id)
+        stage = "现在"
+    notify_user(
+        session,
+        case.id,
+        (
+            f"补充材料《{latest.filename}》已收下。当前轮次可能已经读取旧案卷，"
+            f"我已安排在{stage}单独重做事实梳理、证据复核和独立审查；不会把它算作当前轮已审。"
+            if dependencies and latest is not None
+            else (
+                f"补充材料《{latest.filename}》已收下，我现在开始单独复核事实、证据和审查。"
+                if latest is not None
+                else "我已安排补件复核，重新检查事实、证据和审查。"
+            )
+        ),
+        dedupe_key=f"resume:{case.id}:{resume_token}",
+    )
+    return True

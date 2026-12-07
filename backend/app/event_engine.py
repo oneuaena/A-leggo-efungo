@@ -1,4 +1,4 @@
-"""Single worker. A case does not run two writers for the same step at once."""
+"""Bounded worker pool; DAG dependencies keep dependent case writes ordered."""
 
 from __future__ import annotations
 
@@ -23,6 +23,7 @@ from app.limits import max_war_room_messages, task_timeout_seconds
 from app.message_bus import emit, notify_user
 from app.models import AgentTask, Case, Message
 from app.services.acceptance import output_acceptable
+from app.services.intake import is_supplement_root
 from app.services.roster import ensure_builtins, resolve_definition, resubscribe_active
 from app.services.tasks import deps_satisfied, enqueue_ready
 
@@ -99,6 +100,82 @@ def _handle_dependents_on_failure(db, case_id: str, failed_task: AgentTask, enqu
     if unblocked_ids:
         enqueue_ready(db, case_id, enqueue, failed_task.id)
 
+
+_PIPELINE_TASK_KINDS = {
+    "efango_intake",
+    "fact_sorting",
+    "evidence_analysis",
+    "legal_research",
+    "adversarial",
+    "review",
+    "efango_gate",
+    "efango_close",
+}
+
+
+def _mark_pipeline_failed(db, case_id: str, failed_task_id: str) -> bool:
+    """Expose fatal pipeline failures as resumable case state and stop sibling work."""
+    failed_task = db.get(AgentTask, failed_task_id)
+    if failed_task is None or failed_task.task_kind not in _PIPELINE_TASK_KINDS:
+        return False
+    case = db.get(Case, case_id)
+    if case is None:
+        return False
+    case.halted = True
+    case.status = "failed"
+    case.lifecycle_stage = "处理未完成"
+    case.updated_at = now_iso()
+    db.add(case)
+    rows = db.exec(select(AgentTask).where(AgentTask.case_id == case_id)).all()
+    for row in rows:
+        if row.id == failed_task_id or row.status not in {"queued", "running", "waiting_dep"}:
+            continue
+        row.status = "suspended"
+        row.updated_at = now_iso()
+        db.add(row)
+    db.commit()
+    return True
+
+
+def _extend_pending_supplement_barriers(db, case_id: str, *, finished_task_id: str) -> None:
+    """Keep a queued supplement wave behind work spawned by the current DAG."""
+    rows = db.exec(select(AgentTask).where(AgentTask.case_id == case_id)).all()
+    roots = [
+        row
+        for row in rows
+        if is_supplement_root(row) and row.status in {"waiting_dep", "queued"}
+    ]
+    if not roots:
+        return
+    active_ids = {
+        row.id
+        for row in rows
+        if row.id != finished_task_id
+        and row.status in {"queued", "running", "waiting_dep"}
+        and not row.task_kind.endswith("user_reply")
+    }
+    changed = False
+    for root in roots:
+        dependencies = list(root.depends_on or [])
+        wave_ids = {root.id}
+        expanded = True
+        while expanded:
+            expanded = False
+            for row in rows:
+                if row.id in wave_ids:
+                    continue
+                if any(dep_id in wave_ids for dep_id in (row.depends_on or [])):
+                    wave_ids.add(row.id)
+                    expanded = True
+        merged = list(dict.fromkeys([*dependencies, *sorted(active_ids - wave_ids)]))
+        if merged != dependencies:
+            root.depends_on = merged
+            root.updated_at = now_iso()
+            db.add(root)
+            changed = True
+    if changed:
+        db.commit()
+
 RUNNERS = {
     "efango": run_efango,
     "evidence": run_evidence,
@@ -109,10 +186,14 @@ RUNNERS = {
 
 
 class EventEngine:
+    WORKER_COUNT = 3
+
     def __init__(self) -> None:
         self.queue: asyncio.Queue = asyncio.Queue()
         self.inflight: set[str] = set()
-        self._task: asyncio.Task | None = None
+        self.running_cases: dict[str, str] = {}
+        self.running_handles: dict[str, asyncio.Task] = {}
+        self._workers: list[asyncio.Task] = []
         self._stop = False
 
     def enqueue_task(self, task_id: str) -> None:
@@ -121,18 +202,32 @@ class EventEngine:
         self.inflight.add(task_id)
         self.queue.put_nowait({"type": "run_task", "task_id": task_id})
 
+    def cancel_case(self, case_id: str, *, exclude_task_id: str | None = None) -> None:
+        """Interrupt active model/tool work for a user-stopped case."""
+        for task_id, active_case_id in tuple(self.running_cases.items()):
+            if active_case_id != case_id or task_id == exclude_task_id:
+                continue
+            handle = self.running_handles.get(task_id)
+            if handle is not None and not handle.done():
+                handle.cancel()
+
     async def start(self) -> None:
         self.recover()
-        self._task = asyncio.create_task(self._loop())
+        self._workers = [
+            asyncio.create_task(self._loop(run_reminders=(index == 0)), name=f"efango-worker-{index + 1}")
+            for index in range(self.WORKER_COUNT)
+        ]
 
     async def stop(self) -> None:
         self._stop = True
-        if self._task is not None:
-            self._task.cancel()
+        for worker in self._workers:
+            worker.cancel()
+        for worker in self._workers:
             try:
-                await self._task
+                await worker
             except asyncio.CancelledError:
                 pass
+        self._workers.clear()
 
     def recover(self) -> None:
         with open_session() as db:
@@ -145,7 +240,11 @@ class EventEngine:
                 case = db.get(Case, task.case_id)
                 if case is None:
                     continue
-                if case.halted or (case.status == "waiting_user" and not task.task_kind.endswith("user_reply")):
+                is_user_reply = task.task_kind.endswith("user_reply")
+                is_supplement = is_supplement_root(task)
+                if not is_user_reply and (
+                    case.halted or (case.status == "waiting_user" and not is_supplement)
+                ):
                     task.status = "suspended"
                     task.updated_at = now_iso()
                     db.add(task)
@@ -166,7 +265,13 @@ class EventEngine:
                 if task.status not in {"queued", "waiting_dep"}:
                     continue
                 case = db.get(Case, task.case_id)
-                if case is None or case.status == "waiting_user":
+                if case is None:
+                    continue
+                is_user_reply = task.task_kind.endswith("user_reply")
+                is_supplement = is_supplement_root(task)
+                if not is_user_reply and (
+                    case.halted or (case.status == "waiting_user" and not is_supplement)
+                ):
                     continue
                 if not deps_satisfied(db, task):
                     continue
@@ -175,21 +280,31 @@ class EventEngine:
                 db.commit()
                 self.enqueue_task(task.id)
 
-    async def _loop(self) -> None:
+    async def _loop(self, *, run_reminders: bool = False) -> None:
         while not self._stop:
             try:
                 event = await asyncio.wait_for(self.queue.get(), timeout=1.0)
             except asyncio.TimeoutError:
-                await self._reminders()
+                if run_reminders:
+                    await self._reminders()
                 continue
             except asyncio.CancelledError:
                 raise
             try:
                 if event.get("type") == "run_task":
-                    await self.run_task(event["task_id"])
+                    task_id = event["task_id"]
+                    handle = asyncio.create_task(self.run_task(task_id), name=f"efango-task-{task_id}")
+                    self.running_handles[task_id] = handle
+                    try:
+                        await handle
+                    except asyncio.CancelledError:
+                        if asyncio.current_task() and asyncio.current_task().cancelling():
+                            raise
             except Exception:
                 logger.exception("event failed")
             finally:
+                if event.get("type") == "run_task":
+                    self.running_handles.pop(event["task_id"], None)
                 self.queue.task_done()
 
     async def _reminders(self) -> None:
@@ -221,7 +336,7 @@ class EventEngine:
         db = open_session()
         try:
             task = db.get(AgentTask, task_id)
-            if task is None or task.status in {"done", "failed"}:
+            if task is None or task.status != "queued":
                 return
             case = db.get(Case, task.case_id)
             if case is None:
@@ -229,7 +344,12 @@ class EventEngine:
                 db.add(task)
                 db.commit()
                 return
-            if (case.halted or case.status == "waiting_user") and not task.task_kind.endswith("user_reply"):
+            self.running_cases[task_id] = case.id
+            is_user_reply = task.task_kind.endswith("user_reply")
+            is_supplement = is_supplement_root(task)
+            if not is_user_reply and (
+                case.halted or (case.status == "waiting_user" and not is_supplement)
+            ):
                 task.status = "suspended"
                 task.updated_at = now_iso()
                 db.add(task)
@@ -248,6 +368,7 @@ class EventEngine:
                     "budget_exhausted",
                     "讨论室消息已经达到本次运行上限，我停下来了。不会在后台继续空转。你可以停止后重新整理材料，或从待办继续。",
                 )
+                self.cancel_case(case.id, exclude_task_id=task.id)
                 return
             if not deps_satisfied(db, task):
                 task.status = "waiting_dep"
@@ -275,10 +396,17 @@ class EventEngine:
                 case.lifecycle_stage = "对抗审查"
                 case.updated_at = now_iso()
                 db.add(case)
+            elif is_supplement:
+                case.status = "analyzing"
+                case.lifecycle_stage = "研究与证据分析"
+                case.halted = False
+                case.updated_at = now_iso()
+                db.add(case)
             task.status = "running"
             task.progress = max(task.progress, 10)
             task.updated_at = now_iso()
             db.add(task)
+            db.commit()
             write_audit(
                 db,
                 case_id=case.id,
@@ -322,10 +450,11 @@ class EventEngine:
                     "task_timeout",
                     "这一步超过了单任务时限，我已经停止当前运行并记入审计。讨论室不会继续空转。",
                 )
+                self.cancel_case(case.id, exclude_task_id=task.id)
                 return
             db.refresh(case)
             task = db.get(AgentTask, task_id)
-            if case.halted:
+            if case.halted and task is not None and not task.task_kind.endswith("user_reply"):
                 if task is not None and task.status == "running":
                     task.status = "suspended"
                     task.updated_at = now_iso()
@@ -334,6 +463,18 @@ class EventEngine:
                 return
             if task is not None and task.status == "running":
                 ok, reason = output_acceptable(task)
+                if ok and task.task_kind.endswith("user_reply"):
+                    reply = db.exec(
+                        select(Message).where(
+                            Message.case_id == case.id,
+                            Message.channel == "user",
+                            Message.sender == task.agent_id,
+                            Message.created_at > task.created_at,
+                        )
+                    ).first()
+                    if reply is None or not (reply.body or "").strip():
+                        ok = False
+                        reason = "专员没有通过 reply_user 工具在用户信道发布回复"
                 if not ok:
                     task.attempts = int(task.attempts or 0) + 1
                     task.updated_at = now_iso()
@@ -365,6 +506,8 @@ class EventEngine:
                     )
                     db.commit()
                     _handle_dependents_on_failure(db, case.id, task, self.enqueue_task)
+                    if _mark_pipeline_failed(db, case.id, task.id):
+                        self.cancel_case(case.id, exclude_task_id=task.id)
                     notify_user(
                         db,
                         case.id,
@@ -372,6 +515,7 @@ class EventEngine:
                         dedupe_key=f"task-rejected:{task.id}",
                     )
                     return
+                _extend_pending_supplement_barriers(db, case.id, finished_task_id=task.id)
                 task.status = "done"
                 task.progress = 100
                 task.updated_at = now_iso()
@@ -415,6 +559,8 @@ class EventEngine:
                 )
                 db.commit()
                 _handle_dependents_on_failure(db, task.case_id, task, self.enqueue_task)
+                if _mark_pipeline_failed(db, task.case_id, task.id):
+                    self.cancel_case(task.case_id, exclude_task_id=task.id)
                 detail = str(exc).replace("\n", " ")[:240]
                 notify_user(
                     db,
@@ -423,5 +569,6 @@ class EventEngine:
                     dedupe_key=f"task-failed:{task.id}",
                 )
         finally:
+            self.running_cases.pop(task_id, None)
             self.inflight.discard(task_id)
             db.close()

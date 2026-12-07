@@ -188,7 +188,7 @@ class BotSkill(SQLModel, table=True):
 
 
 class BotRoutine(SQLModel, table=True):
-    """A case-scoped, deterministic reminder/check that runs on a schedule."""
+    """A case-scoped scheduled check-in, either preset or user-defined."""
 
     id: str = Field(primary_key=True)
     case_id: str = Field(index=True)
@@ -196,6 +196,13 @@ class BotRoutine(SQLModel, table=True):
     enabled: bool = Field(default=True, index=True)
     interval_minutes: int = 1440
     next_run_at: str = Field(index=True)
+    title: Optional[str] = None
+    prompt: Optional[str] = None
     last_run_at: Optional[str] = None
+    last_status: Optional[str] = None
+    last_error: Optional[str] = None
+    last_output: Optional[str] = None
+    running_since: Optional[str] = None
+    run_claim_token: Optional[str] = None
     created_at: str = Field(default_factory=now_iso)
     updated_at: str = Field(default_factory=now_iso)

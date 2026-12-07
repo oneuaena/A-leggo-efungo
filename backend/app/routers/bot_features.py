@@ -12,12 +12,14 @@ from app.db import session as open_session
 from app.models import BotRoutine, BotSkill, Case
 from app.services.bot_features import (
     create_or_update_routine,
+    create_custom_routine,
     get_bot_skill,
     instantiate_bot_template,
     list_bot_skills,
     list_bot_templates,
     list_case_routines,
     routine_payload,
+    run_case_routine_now,
     update_routine,
 )
 
@@ -47,6 +49,14 @@ class RoutineCreate(BaseModel):
 class RoutinePatch(BaseModel):
     enabled: bool | None = None
     interval_minutes: int | None = Field(default=None, ge=60, le=525_600)
+    title: str | None = Field(default=None, min_length=1, max_length=100)
+    prompt: str | None = Field(default=None, min_length=1, max_length=4000)
+
+
+class CustomRoutineCreate(BaseModel):
+    title: str = Field(min_length=1, max_length=100)
+    prompt: str = Field(min_length=1, max_length=4000)
+    interval_minutes: int = Field(default=1440, ge=60, le=525_600)
 
 
 def _skill_payload(row: BotSkill) -> dict:
@@ -158,7 +168,26 @@ def put_routine(case_id: str, body: RoutineCreate) -> dict:
     with open_session() as db:
         _case_or_404(db, case_id)
         try:
+            if body.kind == "custom":
+                raise ValueError("请使用自定义工作流接口创建多个巡检任务")
             row = create_or_update_routine(db, case_id, body.kind, body.interval_minutes)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        return {"routine": routine_payload(row)}
+
+
+@router.post("/api/cases/{case_id}/bot-routines/custom")
+def create_custom_case_routine(case_id: str, body: CustomRoutineCreate) -> dict:
+    with open_session() as db:
+        _case_or_404(db, case_id)
+        try:
+            row = create_custom_routine(
+                db,
+                case_id,
+                title=body.title,
+                prompt=body.prompt,
+                interval_minutes=body.interval_minutes,
+            )
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         return {"routine": routine_payload(row)}
@@ -172,10 +201,30 @@ def patch_routine(case_id: str, routine_id: str, body: RoutinePatch) -> dict:
         if row is None or row.case_id != case_id:
             raise HTTPException(status_code=404, detail="巡检任务不存在")
         try:
-            row = update_routine(db, row, enabled=body.enabled, interval_minutes=body.interval_minutes)
+            row = update_routine(
+                db,
+                row,
+                enabled=body.enabled,
+                interval_minutes=body.interval_minutes,
+                title=body.title,
+                prompt=body.prompt,
+            )
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         return {"routine": routine_payload(row)}
+
+
+@router.post("/api/cases/{case_id}/bot-routines/{routine_id}/run-now")
+def run_routine_now(case_id: str, routine_id: str) -> dict:
+    with open_session() as db:
+        _case_or_404(db, case_id)
+    try:
+        result = run_case_routine_now(case_id, routine_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    if result is None:
+        raise HTTPException(status_code=404, detail="巡检任务不存在")
+    return result
 
 
 @router.delete("/api/cases/{case_id}/bot-routines/{routine_id}")

@@ -4,8 +4,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   createCase,
   bootstrapChat,
+  bootstrapChatWithFiles,
   createBotFromTemplate,
-  deleteCaseBotRoutine,
   fetchCaseAnalytics,
   fetchMockHearing,
   getAudit,
@@ -23,6 +23,7 @@ import {
   loadDemo,
   markRead,
   postMessage,
+  resumeRun,
   streamChatMessage,
   retireBot,
   stopRun,
@@ -30,10 +31,7 @@ import {
   submitSupplement,
   uploadEvidence,
   uploadEvidenceBatch,
-  updateCaseBotRoutine,
-  upsertCaseBotRoutine,
   type BotRoutine,
-  type BotRoutineKind,
   type BotSkillOption,
   type BotTemplateOption,
 } from "@/lib/api";
@@ -61,26 +59,10 @@ import { MockHearingPanel } from "./MockHearingPanel";
 import { SearchPanel } from "./SearchPanel";
 import { StrategyAuditPanel } from "./StrategyAuditPanel";
 import { GrokBotView } from "./GrokBotView";
+import { BotRoutineManager } from "./BotRoutineManager";
+import { BotSkillManager } from "./BotSkillManager";
 
 type Tab = "chat" | "war" | "dossier" | "search" | "hearing" | "audit";
-
-const ROUTINE_OPTIONS: { kind: BotRoutineKind; title: string; description: string }[] = [
-  {
-    kind: "limitation_watch",
-    title: "仲裁时效提醒",
-    description: "按卷内日期做参考估算，提醒临近日期并说明需要进一步核验。",
-  },
-  {
-    kind: "pending_actions_nudge",
-    title: "待办温和提醒",
-    description: "待办超过一天未处理时提醒你补件或说明暂时无法提供。",
-  },
-  {
-    kind: "dossier_health_check",
-    title: "案卷状态检查",
-    description: "定期汇总未完成待办、未回应质疑和未解析材料数量。",
-  },
-];
 
 export function Workspace() {
   const [cases, setCases] = useState<CaseSummary[]>([]);
@@ -101,19 +83,17 @@ export function Workspace() {
   const [agent, setAgent] = useState("efango");
   const [draft, setDraft] = useState("");
   const [chatPending, setChatPending] = useState(false);
+  const [taskActionPending, setTaskActionPending] = useState(false);
   const [streamingText, setStreamingText] = useState("");
   const [streamingAgentName, setStreamingAgentName] = useState("Efango");
   const [chatError, setChatError] = useState<string | null>(null);
   const [fileUploadStatus, setFileUploadStatus] = useState("");
+  const [stagedFiles, setStagedFiles] = useState<File[]>([]);
   const [botSkills, setBotSkills] = useState<BotSkillOption[]>([]);
   const [botTemplates, setBotTemplates] = useState<BotTemplateOption[]>([]);
   const [botRoutines, setBotRoutines] = useState<BotRoutine[]>([]);
   const [routineManagerOpen, setRoutineManagerOpen] = useState(false);
-  const [routineIntervals, setRoutineIntervals] = useState<Record<BotRoutineKind, number>>({
-    limitation_watch: 1440,
-    pending_actions_nudge: 1440,
-    dossier_health_check: 1440,
-  });
+  const [skillManagerOpen, setSkillManagerOpen] = useState(false);
   const [title, setTitle] = useState("");
   const [newCaseType, setNewCaseType] = useState<CaseType>("wage_arrears");
   const [health, setHealth] = useState<"unknown" | "down" | "ready" | "nokey">("unknown");
@@ -268,6 +248,7 @@ export function Workspace() {
     setChatPending(true);
     let activeCaseId = selected;
     let userMessageSaved = false;
+    const filesToAttach = selected ? [] : stagedFiles;
     const handlers = {
       onMeta: (meta: { case_id: string; user_message_id: string; agent_slug: string; agent_name: string }) => {
         activeCaseId = meta.case_id;
@@ -276,6 +257,10 @@ export function Workspace() {
         setStreamingAgentName(meta.agent_name);
         if (!selected) {
           setSelected(meta.case_id);
+          if (filesToAttach.length > 0) {
+            setStagedFiles([]);
+            setFileUploadStatus(`已随首条消息提交 ${filesToAttach.length} 份材料`);
+          }
           void refreshLists();
         }
       },
@@ -283,7 +268,9 @@ export function Workspace() {
     };
     try {
       if (selected) await streamChatMessage(selected, messageBody, skillSlug, handlers);
-      else await bootstrapChat(messageBody, skillSlug, handlers);
+      else if (filesToAttach.length > 0) {
+        await bootstrapChatWithFiles(messageBody, skillSlug, filesToAttach, handlers);
+      } else await bootstrapChat(messageBody, skillSlug, handlers);
       if (activeCaseId) {
         await refreshCase(activeCaseId);
         await refreshLists();
@@ -298,8 +285,25 @@ export function Workspace() {
   }
 
   async function handleBotFileUpload(files: File[]) {
-    if (!selected || files.length === 0) {
-      setChatError("先发送第一句话创建案卷，再上传材料。");
+    if (files.length === 0) return;
+    const batch = selected ? files : [...stagedFiles, ...files];
+    if (batch.length > 10) {
+      setChatError("一次最多添加 10 份材料。");
+      return;
+    }
+    const tooLarge = batch.find((file) => file.size > 20 * 1024 * 1024);
+    if (tooLarge) {
+      setChatError(`《${tooLarge.name}》超过单文件 20MiB 限制。`);
+      return;
+    }
+    if (batch.reduce((sum, file) => sum + file.size, 0) > 40 * 1024 * 1024) {
+      setChatError("一次上传的文件总量不能超过 40MiB。");
+      return;
+    }
+    if (!selected) {
+      setStagedFiles(batch);
+      setFileUploadStatus(`已暂存 ${batch.length} 份材料，发送首条消息时会一起上传。`);
+      setChatError(null);
       return;
     }
     setChatError(null);
@@ -320,28 +324,6 @@ export function Workspace() {
     setBotRoutines(await listCaseBotRoutines(selected));
   }
 
-  async function toggleRoutine(kind: BotRoutineKind, enabled: boolean) {
-    if (!selected) return;
-    const existing = botRoutines.find((routine) => routine.kind === kind);
-    if (enabled) {
-      if (existing) await updateCaseBotRoutine(selected, existing.id, { enabled: true });
-      else await upsertCaseBotRoutine(selected, kind, routineIntervals[kind]);
-    } else if (existing) {
-      await updateCaseBotRoutine(selected, existing.id, { enabled: false });
-    }
-    await refreshBotRoutines();
-  }
-
-  async function setRoutineInterval(kind: BotRoutineKind, minutes: number) {
-    setRoutineIntervals((current) => ({ ...current, [kind]: minutes }));
-    if (!selected) return;
-    const existing = botRoutines.find((routine) => routine.kind === kind);
-    if (existing) {
-      await updateCaseBotRoutine(selected, existing.id, { interval_minutes: minutes });
-      await refreshBotRoutines();
-    }
-  }
-
   async function handleCreateBot(slug: string) {
     if (!selected) {
       setChatError("先发送第一句话创建案卷，再添加协作 Bot。");
@@ -354,6 +336,74 @@ export function Workspace() {
     });
   }
 
+  function handleBotCaseSelect(caseId: string) {
+    setSelected(caseId);
+    setGrokMode(true);
+    setTab("chat");
+    setAgent("efango");
+    setDraft("");
+    setChatError(null);
+    setFileUploadStatus("");
+    setStagedFiles([]);
+    setMessages([]);
+    setWar([]);
+    setDetail(null);
+    setBotRoutines([]);
+    setFocusMessage(null);
+    setFocusEvidenceId(null);
+    setAttention(null);
+  }
+
+  function handleNewBotChat() {
+    setSelected(null);
+    setGrokMode(true);
+    setTab("chat");
+    setAgent("efango");
+    setDraft("");
+    setStreamingText("");
+    setChatError(null);
+    setFileUploadStatus("");
+    setStagedFiles([]);
+    setDetail(null);
+    setAnalytics(null);
+    setDeliverables(null);
+    setDrills([]);
+    setMessages([]);
+    setWar([]);
+    setAudit([]);
+    setBotRoutines([]);
+    setFocusMessage(null);
+    setFocusEvidenceId(null);
+    setAttention(null);
+  }
+
+  function removeStagedBotFile(index: number) {
+    const next = stagedFiles.filter((_, currentIndex) => currentIndex !== index);
+    setStagedFiles(next);
+    setFileUploadStatus(next.length ? `已暂存 ${next.length} 份材料。` : "");
+  }
+
+  function clearStagedBotFiles() {
+    setStagedFiles([]);
+    setFileUploadStatus("");
+  }
+
+  async function handleBotTaskAction(action: "stop" | "resume") {
+    if (!selected || taskActionPending) return;
+    setTaskActionPending(true);
+    setChatError(null);
+    try {
+      const next = action === "stop" ? await stopRun(selected) : await resumeRun(selected);
+      setDetail(next);
+      await refreshCase(selected);
+      await refreshLists();
+    } catch (reason) {
+      setChatError(reason instanceof Error ? reason.message : "任务状态更新失败");
+    } finally {
+      setTaskActionPending(false);
+    }
+  }
+
   const enabledRoutineCount = botRoutines.filter((routine) => routine.enabled).length;
   const routineSummary = enabledRoutineCount
     ? `${enabledRoutineCount} 项巡检已启用`
@@ -364,25 +414,51 @@ export function Workspace() {
       <div className="relative h-screen min-h-0 bg-[#fafbfc]">
         <GrokBotView
           caseTitle={detail?.title}
+          recentCases={cases}
+          selectedCaseId={selected}
+          onSelectCase={handleBotCaseSelect}
+          onNewChat={handleNewBotChat}
           messages={messages}
           draft={draft}
           setDraft={setDraft}
           onSubmit={() => void handleBotSubmit()}
-          pending={chatPending}
+          pending={chatPending || taskActionPending}
           streamingText={streamingText}
           streamingAgentName={streamingAgentName}
           error={chatError}
           agents={(detail?.agents || [])
             .filter((item) => item.status === "active")
-            .map((item) => ({ slug: item.slug, displayName: item.display_name, role: item.role }))}
+            .map((item) => ({
+              slug: item.slug,
+              displayName: item.display_name,
+              role: item.role,
+              runtime: item.runtime,
+              progress: item.progress,
+            }))}
           skills={botSkills.map((skill) => ({ slug: skill.slug, name: skill.title, description: skill.description }))}
           templates={botTemplates}
           hasCase={!!selected}
           modelReady={health === "ready"}
+          caseStatus={detail?.status}
+          lifecycleStage={detail?.lifecycle_stage}
+          caseProgress={detail?.progress}
+          halted={detail?.halted}
+          deliverablesReady={detail?.deliverables_ready}
+          taskActionPending={taskActionPending}
+          onStopTask={() => void handleBotTaskAction("stop")}
+          onResumeTask={() => void handleBotTaskAction("resume")}
+          onOpenDeliverables={() => {
+            setGrokMode(false);
+            setTab("dossier");
+          }}
           onFiles={handleBotFileUpload}
+          stagedFiles={stagedFiles}
+          onRemoveStagedFile={removeStagedBotFile}
+          onClearStagedFiles={clearStagedBotFiles}
           fileUploadStatus={fileUploadStatus}
           routineSummary={routineSummary}
           onCreateBot={handleCreateBot}
+          onManageSkills={() => setSkillManagerOpen(true)}
           onManageRoutines={() => {
             if (!selected) {
               setChatError("先发送第一句话创建案卷，再设置定时巡检。");
@@ -393,81 +469,21 @@ export function Workspace() {
           onOpenWorkbench={() => setGrokMode(false)}
         />
         {routineManagerOpen && selected && (
-          <div className="fixed inset-0 z-30 flex items-center justify-center bg-slate-900/40 p-4" role="presentation">
-            <section
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="routine-manager-title"
-              className="max-h-[90vh] w-full max-w-2xl overflow-auto rounded-2xl bg-white p-5 shadow-2xl"
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <h2 id="routine-manager-title" className="text-base font-semibold text-slate-900">定时巡检</h2>
-                  <p className="mt-1 text-xs leading-5 text-slate-500">巡检基于案卷状态做提醒，不会替代律师判断。本机应用关闭时巡检会暂停，重新启动后继续。</p>
-                </div>
-                <button type="button" className="rounded-lg px-2 py-1 text-sm text-slate-500 hover:bg-slate-100" onClick={() => setRoutineManagerOpen(false)} aria-label="关闭">✕</button>
-              </div>
-              <div className="mt-4 space-y-3">
-                {ROUTINE_OPTIONS.map((option) => {
-                  const routine = botRoutines.find((item) => item.kind === option.kind);
-                  const enabled = !!routine?.enabled;
-                  const interval = routine?.interval_minutes ?? routineIntervals[option.kind];
-                  return (
-                    <div key={option.kind} className="rounded-xl border border-slate-200 p-4">
-                      <div className="flex flex-wrap items-start justify-between gap-3">
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-2">
-                            <input
-                              id={`routine-${option.kind}`}
-                              type="checkbox"
-                              checked={enabled}
-                              onChange={(event) => void guard(async () => toggleRoutine(option.kind, event.target.checked))}
-                              className="h-4 w-4 rounded border-slate-300"
-                            />
-                            <label htmlFor={`routine-${option.kind}`} className="text-sm font-medium text-slate-800">{option.title}</label>
-                          </div>
-                          <p className="mt-1 pl-6 text-xs leading-5 text-slate-500">{option.description}</p>
-                          {routine?.next_run_at && enabled && (
-                            <p className="mt-1 pl-6 text-[10px] text-slate-400">下次巡检：{new Date(routine.next_run_at).toLocaleString("zh-CN")}</p>
-                          )}
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <select
-                            aria-label={`${option.title}频率`}
-                            value={interval}
-                            onChange={(event) => void guard(async () => setRoutineInterval(option.kind, Number(event.target.value)))}
-                            className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700"
-                          >
-                            <option value={60}>每小时</option>
-                            <option value={360}>每 6 小时</option>
-                            <option value={1440}>每天</option>
-                            <option value={10080}>每周</option>
-                          </select>
-                          {routine && (
-                            <button
-                              type="button"
-                              className="rounded-lg px-2 py-1.5 text-[11px] text-slate-500 hover:bg-rose-50 hover:text-rose-700"
-                              aria-label={`删除${option.title}`}
-                              onClick={() => void guard(async () => {
-                                await deleteCaseBotRoutine(selected, routine.id);
-                                await refreshBotRoutines();
-                              })}
-                            >
-                              删除
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-              <div className="mt-5 flex justify-end gap-2">
-                <button type="button" className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50" onClick={() => setRoutineManagerOpen(false)}>取消</button>
-                <button type="button" className="rounded-lg bg-[#172b48] px-3 py-2 text-xs font-semibold text-white hover:bg-[#243f62]" onClick={() => setRoutineManagerOpen(false)}>完成</button>
-              </div>
-            </section>
-          </div>
+          <BotRoutineManager
+            caseId={selected}
+            onClose={() => setRoutineManagerOpen(false)}
+            onUpdated={() => {
+              void refreshBotRoutines();
+            }}
+          />
+        )}
+        {skillManagerOpen && (
+          <BotSkillManager
+            onClose={() => setSkillManagerOpen(false)}
+            onUpdated={() => {
+              void listBotSkills().then(setBotSkills).catch(() => undefined);
+            }}
+          />
         )}
         {error && (
           <div className="fixed bottom-4 left-4 right-4 z-40 mx-auto flex max-w-xl items-center justify-between rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800 shadow-lg">
