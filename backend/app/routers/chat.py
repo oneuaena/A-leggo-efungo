@@ -1,3 +1,4 @@
+import asyncio
 import json
 import re
 import shutil
@@ -17,11 +18,12 @@ from app.law_kb import search as search_law_kb
 from app.message_bus import message_payload, publish
 from app.models import ActionItem, AgentTask, AuditLog, Case, DomainEvent, Evidence, Message
 from app.schemas import MessageCreate, StreamMessageCreate
-from app.services.intake import active_tasks, ensure_intake, schedule_user_workflow
+from app.services.intake import active_tasks, capture_chat_claims, ensure_intake, schedule_user_workflow
 from app.services.context_retrieval import retrieve_evidence_context
 from app.services.roster import case_roster, resolve_definition
 from app.services.untrusted import POLICY, wrap_untrusted
 from app.services.tasks import add_task, enqueue_ready
+from app.sse import register_chat_stream, unregister_chat_stream
 
 router = APIRouter(prefix="/api/cases", tags=["chat"])
 bootstrap_router = APIRouter(prefix="/api/chat", tags=["chat"])
@@ -62,6 +64,8 @@ async def post_message(case_id: str, body: MessageCreate, request: Request) -> d
             body=body.body.strip(),
             proactive=False,
         )
+        if case.status != "intake":
+            capture_chat_claims(db, case_id)
         task = add_task(
             db,
             case_id=case_id,
@@ -105,8 +109,11 @@ def _discard_bootstrap_case(db, case_id: str) -> None:
 
 
 _DELEGATION_INTENT = re.compile(
-    r"帮我|请你|请帮|帮忙|分析一下|评估一下|整理|复核|起草|草拟|拟定|生成一份|写一份|出一份|"
-    r"准备一份|检查一下|审查一下|列出.{0,6}清单|继续处理|处理一下|办一下"
+    r"帮我|请你|请帮|帮忙|分析一下|评估一下|整理|复核|起草|草拟|拟定|生成.{0,4}(?:一份|方案|申请|清单|文书)|"
+    r"写.{0,4}(?:一份|方案|申请|文书)|出一份|准备一份|检查一下|审查一下|列出.{0,6}清单|"
+    r"继续处理|处理一下|办一下|怎么办|下一步.{0,4}(?:怎么办|怎么做|如何)|怎么维权|如何维权|"
+    r"赔偿怎么算|工资怎么算|仲裁怎么申请|有没有法律风险|是否违法|合法吗|测算.{0,4}(?:工资|赔偿|金额)|"
+    r"看看.{0,8}(?:赔偿|材料|工资|案情|情况)"
 )
 
 
@@ -428,17 +435,45 @@ def _stream_response(
 ):
     async def generate():
         parts: list[str] = []
-        yield _sse(
-            "meta",
-            {
-                "case_id": case_id,
-                "user_message_id": user_message_id,
-                "agent_slug": agent_slug,
-                "agent_name": agent_name,
-            },
-        )
+        cancellation = register_chat_stream(case_id)
+        stream = client.stream_chat(messages).__aiter__()
+        pending_task: asyncio.Task | None = None
+        cancellation_task: asyncio.Task | None = None
         try:
-            async for piece in client.stream_chat(messages):
+            yield _sse(
+                "meta",
+                {
+                    "case_id": case_id,
+                    "user_message_id": user_message_id,
+                    "agent_slug": agent_slug,
+                    "agent_name": agent_name,
+                },
+            )
+            while True:
+                if cancellation.is_set():
+                    yield _sse("error", {"message": "案件删除中，流式回复已中止且未保存。"})
+                    return
+                pending_task = asyncio.create_task(stream.__anext__())
+                cancellation_task = asyncio.create_task(cancellation.wait())
+                done, _ = await asyncio.wait(
+                    {pending_task, cancellation_task},
+                    return_when=asyncio.FIRST_COMPLETED,
+                )
+                if cancellation_task in done and cancellation.is_set():
+                    pending_task.cancel()
+                    await asyncio.gather(pending_task, return_exceptions=True)
+                    pending_task = None
+                    yield _sse("error", {"message": "案件删除中，流式回复已中止且未保存。"})
+                    return
+                cancellation_task.cancel()
+                await asyncio.gather(cancellation_task, return_exceptions=True)
+                cancellation_task = None
+                try:
+                    piece = pending_task.result()
+                except StopAsyncIteration:
+                    pending_task = None
+                    break
+                pending_task = None
                 if await request.is_disconnected():
                     return
                 parts.append(piece)
@@ -446,21 +481,38 @@ def _stream_response(
             answer = "".join(parts).strip()
             if not answer:
                 raise LLMError("模型返回空内容")
+            saved_id = None
             with open_session() as db:
-                saved = publish(
-                    db,
-                    case_id=case_id,
-                    channel="user",
-                    sender=agent_slug,
-                    sender_name=agent_name,
-                    body=answer,
-                    proactive=False,
-                )
-                assistant_message_id = saved.id
-            yield _sse("done", {"case_id": case_id, "assistant_message_id": assistant_message_id})
+                case = db.get(Case, case_id)
+                if case is not None and case.status != "deleting" and not cancellation.is_set():
+                    saved = publish(
+                        db,
+                        case_id=case_id,
+                        channel="user",
+                        sender=agent_slug,
+                        sender_name=agent_name,
+                        body=answer,
+                        proactive=False,
+                    )
+                    saved_id = saved.id
+            if saved_id is None:
+                yield _sse("error", {"message": "案件已删除，流式回复未写入案卷。"})
+                return
+            yield _sse("done", {"case_id": case_id, "assistant_message_id": saved_id})
         except Exception as exc:
             # Never turn a failed or truncated stream into a successful answer.
             yield _sse("error", {"message": str(exc)[:500] or "模型调用失败，未保存回复。"})
+        finally:
+            for task in (pending_task, cancellation_task):
+                if task is not None and not task.done():
+                    task.cancel()
+            active_tasks = [task for task in (pending_task, cancellation_task) if task is not None]
+            if active_tasks:
+                await asyncio.gather(*active_tasks, return_exceptions=True)
+            close_stream = getattr(stream, "aclose", None)
+            if close_stream is not None:
+                await close_stream()
+            unregister_chat_stream(case_id, cancellation)
 
     return StreamingResponse(
         generate(),
@@ -730,6 +782,8 @@ async def post_message_stream(case_id: str, body: StreamMessageCreate, request: 
             body=text,
             proactive=False,
         )
+        if case.status != "intake":
+            capture_chat_claims(db, case_id)
         mentioned = _mentioned_agents(db, case_id, text)
         if len(mentioned) == 1:
             return _queue_agent_reply(

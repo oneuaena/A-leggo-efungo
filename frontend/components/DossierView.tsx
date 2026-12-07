@@ -1,11 +1,13 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   archiveCase,
+  deleteCase,
   deleteEvidence,
   deliverablesExportUrl,
   fetchEvidenceDetail,
+  evidenceOriginalUrl,
   startCaseAnalysis,
   uploadEvidenceBatch,
   uploadTextEvidence,
@@ -28,6 +30,7 @@ export function DossierView({
   focusEvidenceId,
   onClearFocusEvidence,
   onRefresh,
+  onCaseDeleted,
   guard,
 }: {
   detail: CaseDetail;
@@ -36,6 +39,7 @@ export function DossierView({
   focusEvidenceId?: string | null;
   onClearFocusEvidence?: () => void;
   onRefresh: () => Promise<void>;
+  onCaseDeleted: () => void | Promise<void>;
   guard: (work: () => Promise<void>) => Promise<void>;
 }) {
   const [selectedEvidenceId, setSelectedEvidenceId] = useState<string | null>(focusEvidenceId ?? null);
@@ -53,6 +57,8 @@ export function DossierView({
   // Deliverable tab & copy state
   const [docTab, setDocTab] = useState<DeliverableDocTab>("plan");
   const [copiedDoc, setCopiedDoc] = useState(false);
+  const evidenceSectionRef = useRef<HTMLElement | null>(null);
+  const deliverablesSectionRef = useRef<HTMLElement | null>(null);
 
   // Interactive compensation calculator
   const [showCalc, setShowCalc] = useState(false);
@@ -126,6 +132,17 @@ export function DossierView({
         : deliverables.evidence_schedule_markdown
     : "";
 
+  function requestCaseDeletion() {
+    const accepted = window.confirm(
+      `永久删除「${detail.title}」及本机保存的案卷、聊天、审计记录和上传原件？此操作无法撤销。`,
+    );
+    if (!accepted) return;
+    void guard(async () => {
+      await deleteCase(detail.id);
+      await onCaseDeleted();
+    });
+  }
+
   const sol = analytics?.statute_of_limitations;
   const solBadgeClass =
     sol?.status === "expired"
@@ -138,6 +155,50 @@ export function DossierView({
 
   return (
     <div className="space-y-5 text-sm">
+      {(detail.status === "intake" || detail.status === "waiting_user" || (detail.deliverables_ready && deliverables)) && (
+        <div className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white/95 px-3 py-2 shadow-sm backdrop-blur">
+          <span className="text-xs font-medium text-slate-700">
+            {detail.deliverables_ready && deliverables
+              ? "AI 独立审查已通过，文书草稿可查看并下载；提交前请由执业律师复核。"
+              : detail.status === "waiting_user"
+                ? "案卷正在等待补充材料。"
+                : "先整理材料，再交给专员团队分析。"}
+          </span>
+          <div className="flex flex-wrap gap-2">
+            {(detail.status === "intake" || detail.status === "waiting_user") && (
+              <button
+                type="button"
+                onClick={() => evidenceSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
+                className="min-h-9 rounded-md border border-[#1f3a5f]/30 bg-slate-50 px-3 text-xs font-semibold text-[#1f3a5f]"
+              >
+                前往补充材料
+              </button>
+            )}
+            {detail.deliverables_ready && deliverables && (
+              <button
+                type="button"
+                onClick={() => deliverablesSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
+                className="min-h-9 rounded-md bg-emerald-700 px-3 text-xs font-semibold text-white"
+              >
+                查看并下载交付件
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+      <section className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-rose-200 bg-rose-50/60 p-3">
+        <div>
+          <h2 className="text-xs font-semibold text-rose-900">本机隐私管理</h2>
+          <p className="mt-0.5 text-xs text-rose-800">删除会清除本案聊天、审计、上传原件和派生记录。</p>
+        </div>
+        <button
+          type="button"
+          onClick={requestCaseDeletion}
+          className="min-h-9 rounded-md border border-rose-300 bg-white px-3 text-xs font-semibold text-rose-800 hover:bg-rose-100"
+        >
+          永久删除本案
+        </button>
+      </section>
       {/* 1. Analytics Summary Strip + Interactive Calculator Toggle */}
       <section className="rounded-lg border border-line bg-white p-4 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -297,7 +358,7 @@ export function DossierView({
       </section>
 
       {/* 2. Multi-format Evidence Upload & Paste Text */}
-      <section className="rounded-lg border border-line bg-white p-4 shadow-sm">
+      <section ref={evidenceSectionRef} className="scroll-mt-3 rounded-lg border border-line bg-white p-4 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="font-semibold text-slate-900">证据材料上传与管理（支持 PDF / Word .docx / Excel .xlsx / CSV / Markdown）</h2>
@@ -464,7 +525,15 @@ export function DossierView({
                       {chars === 0 && <span className="text-rose-700">未抽出正文</span>}
                     </div>
                   </div>
-                  <div className="flex shrink-0 gap-1.5" onClick={(e) => e.stopPropagation()}>
+                  <div className="flex shrink-0 flex-wrap gap-1.5" onClick={(e) => e.stopPropagation()}>
+                    {item.source_kind !== "user_chat_claim" && (
+                      <a
+                        className="rounded border border-line px-2 py-0.5 text-[11px] text-slate-700 hover:bg-slate-50"
+                        href={evidenceOriginalUrl(detail.id, item.id)}
+                      >
+                        原件
+                      </a>
+                    )}
                     <button
                       className="rounded border border-line px-2 py-0.5 text-[11px] text-slate-700 hover:bg-slate-50"
                       onClick={() =>
@@ -636,10 +705,10 @@ export function DossierView({
 
       {/* 5. Three Final Deliverables + Word (.docx) & Markdown Export */}
       {detail.deliverables_ready && deliverables && (
-        <section className="rounded-lg border border-[#1f3a5f]/30 bg-white p-4 shadow-sm">
+        <section ref={deliverablesSectionRef} className="scroll-mt-3 rounded-lg border border-[#1f3a5f]/30 bg-white p-4 shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
             <div>
-              <h2 className="text-base font-bold text-[#1f3a5f]">正式终稿交付物（三件套）</h2>
+              <h2 className="text-base font-bold text-[#1f3a5f]">律师复核前的文书草稿（三件套）</h2>
               <p className="text-xs text-slate-500">
                 已通过独立审查与知识库条文核验门禁，支持 Word (.docx) 与 Markdown 一键导出。
               </p>

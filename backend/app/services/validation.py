@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import re
 from typing import Literal
 from uuid import uuid4
 
@@ -12,7 +13,7 @@ from sqlmodel import Session, select
 from app.audit import write_audit
 from app.clock import now_iso
 from app.law_kb import get_article
-from app.models import FactNode, LegalCitation
+from app.models import Evidence, FactNode, LegalCitation
 
 DISCLAIMER = "AI 法律辅助参考，正式提交前建议由执业律师复核"
 
@@ -51,6 +52,53 @@ class DeliverableWrite(BaseModel):
                 return False
         return True
 
+    def application_completeness_error(self) -> str | None:
+        text = self.application_markdown
+        applicant_match = re.search(
+            r"(?m)^\s*(?:#{1,6}\s*)?(?:申请人(?:信息)?\s*(?:[：:]|\s*$)|申请人姓名\s*[：:])",
+            text,
+        )
+        respondent_match = re.search(
+            r"(?m)^\s*(?:#{1,6}\s*)?(?:被申请人(?:信息)?\s*(?:[：:]|\s*$)|被申请人名称\s*[：:])",
+            text,
+        )
+        claims_match = re.search(r"(?m)^\s*(?:#{1,6}\s*)?仲裁请求(?:\s*[：:]|\s*$)", text)
+        facts_match = re.search(r"(?m)^\s*(?:#{1,6}\s*)?事实与理由(?:\s*[：:]|\s*$)", text)
+        evidence_match = re.search(
+            r"(?m)^\s*(?:#{1,6}\s*)?证据(?:和证据来源|与证据来源|及证据来源)?(?:\s*[：:]|\s*$)",
+            text,
+        )
+        if not applicant_match or not respondent_match or not claims_match or not facts_match or not evidence_match:
+            return "申请书必须分列申请人、被申请人、仲裁请求、事实与理由、证据和证据来源。"
+
+        applicant = text[applicant_match.start() : respondent_match.start()]
+        respondent = text[respondent_match.start() : claims_match.start()]
+        missing_fields = [
+            label
+            for label in ("姓名", "性别", "年龄", "职业", "工作单位", "通讯地址", "联系电话")
+            if label not in applicant
+        ]
+        if not any(label in applicant for label in ("住所", "住址")):
+            missing_fields.append("住所")
+        if not any(label in respondent for label in ("住所", "住址", "地址")):
+            missing_fields.append("用人单位住所")
+        if not any(label in respondent for label in ("法定代表人", "主要负责人")):
+            missing_fields.append("法定代表人或主要负责人")
+        if "职务" not in respondent:
+            missing_fields.append("负责人职务")
+        if "证据来源" not in text[evidence_match.start() :]:
+            missing_fields.append("证据来源")
+        witnesses = re.search(r"证人(?:姓名和住所|姓名|住所)?\s*[：:]\s*([^\n]+)", text[evidence_match.start() :])
+        if witnesses is None:
+            missing_fields.append("证人姓名和住所，或明确写无证人")
+        elif "无" not in witnesses.group(1) and not any(
+            label in witnesses.group(1) for label in ("住所", "住址", "地址")
+        ):
+            missing_fields.append("证人住所，或明确写无证人")
+        if missing_fields:
+            return "申请书缺少法定信息字段（未知项请写[待核验]，不得编造）：" + "、".join(missing_fields)
+        return None
+
 
 def fact_stable_key(kind: str, content: str) -> str:
     digest = hashlib.sha1(content.strip().encode("utf-8")).hexdigest()[:16]
@@ -62,6 +110,22 @@ def upsert_fact(session: Session, *, case_id: str, agent: str, raw: dict) -> dic
         fact = FactWrite.model_validate(raw)
     except ValidationError as exc:
         return {"ok": False, "error": f"事实节点未通过校验：{exc.errors()[0]['msg']}"}
+    evidence_ids = list(dict.fromkeys(fact.evidence_ids))
+    referenced = (
+        session.exec(
+            select(Evidence).where(Evidence.case_id == case_id, Evidence.id.in_(evidence_ids))
+        ).all()
+        if evidence_ids
+        else []
+    )
+    if len(referenced) != len(evidence_ids):
+        return {"ok": False, "error": "事实节点引用了不存在或不属于本案的证据"}
+    if fact.kind == "confirmed_fact":
+        if not referenced:
+            return {"ok": False, "error": "已确认事实必须引用本案中的非聊天证据材料"}
+        claim_only = {"user_chat_claim", "user_text"}
+        if any(row.source_kind in claim_only for row in referenced):
+            return {"ok": False, "error": "聊天或手动录入陈述只能写入当事人主张，不能作为已确认事实的证据"}
     stable = fact_stable_key(fact.kind, fact.content)
     existing = session.exec(
         select(FactNode).where(FactNode.case_id == case_id, FactNode.stable_key == stable)
@@ -73,7 +137,7 @@ def upsert_fact(session: Session, *, case_id: str, agent: str, raw: dict) -> dic
         case_id=case_id,
         kind=fact.kind,
         content=fact.content.strip(),
-        evidence_ids=list(fact.evidence_ids),
+        evidence_ids=evidence_ids,
         event_time=fact.event_time,
         created_by_agent=agent,
         stable_key=stable,

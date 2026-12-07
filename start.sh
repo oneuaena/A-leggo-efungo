@@ -38,6 +38,10 @@ if [[ ! -d frontend/node_modules ]]; then
   (cd frontend && npm ci)
 fi
 HOST="${HOST:-127.0.0.1}"
+if [[ "$HOST" != "127.0.0.1" && "$HOST" != "localhost" ]]; then
+  echo "安全限制：当前版本没有登录和案卷隔离，只能绑定 127.0.0.1 或 localhost。"
+  exit 1
+fi
 BACKEND_PORT="${BACKEND_PORT:-8000}"
 FRONTEND_PORT="${FRONTEND_PORT:-3000}"
 (

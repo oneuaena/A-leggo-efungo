@@ -24,6 +24,7 @@ import {
   markRead,
   postMessage,
   resumeRun,
+  startCaseAnalysis,
   streamChatMessage,
   retireBot,
   stopRun,
@@ -87,6 +88,7 @@ export function Workspace() {
   const [streamingText, setStreamingText] = useState("");
   const [streamingAgentName, setStreamingAgentName] = useState("Efango");
   const [chatError, setChatError] = useState<string | null>(null);
+  const [analysisStatus, setAnalysisStatus] = useState("");
   const [fileUploadStatus, setFileUploadStatus] = useState("");
   const [stagedFiles, setStagedFiles] = useState<File[]>([]);
   const [botSkills, setBotSkills] = useState<BotSkillOption[]>([]);
@@ -103,6 +105,8 @@ export function Workspace() {
   const [focusEvidenceId, setFocusEvidenceId] = useState<string | null>(null);
   const [onlyDisagreements, setOnlyDisagreements] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [mobileWorkbenchOpen, setMobileWorkbenchOpen] = useState(false);
+  const [mobileWorkbenchSection, setMobileWorkbenchSection] = useState<"cases" | "team">("cases");
 
   const refreshLists = useCallback(async () => {
     const [nextCases, nextRules] = await Promise.all([listCases(), listRules()]);
@@ -244,6 +248,7 @@ export function Workspace() {
     const messageBody = question || (skill ? `请执行“${skill.title}”技能。` : raw);
     setDraft("");
     setChatError(null);
+    setAnalysisStatus("");
     setStreamingText("");
     setChatPending(true);
     let activeCaseId = selected;
@@ -343,6 +348,7 @@ export function Workspace() {
     setAgent("efango");
     setDraft("");
     setChatError(null);
+    setAnalysisStatus("");
     setFileUploadStatus("");
     setStagedFiles([]);
     setMessages([]);
@@ -362,6 +368,7 @@ export function Workspace() {
     setDraft("");
     setStreamingText("");
     setChatError(null);
+    setAnalysisStatus("");
     setFileUploadStatus("");
     setStagedFiles([]);
     setDetail(null);
@@ -404,6 +411,52 @@ export function Workspace() {
     }
   }
 
+  async function handleBotStartAnalysis() {
+    if (!selected || taskActionPending) return;
+    setTaskActionPending(true);
+    setChatError(null);
+    setAnalysisStatus("正在提交团队分析…");
+    try {
+      await startCaseAnalysis(selected);
+      await refreshCase(selected);
+      await refreshLists();
+      setAnalysisStatus("专员团队已接手分析。你可以在聊天中继续补充案情，或查看上方进度。");
+    } catch (reason) {
+      setAnalysisStatus("");
+      setChatError(reason instanceof Error ? reason.message : "启动团队分析失败");
+    } finally {
+      setTaskActionPending(false);
+    }
+  }
+
+  async function handleCaseDeleted() {
+    setSelected(null);
+    setDetail(null);
+    setAnalytics(null);
+    setDeliverables(null);
+    setDrills([]);
+    setMessages([]);
+    setWar([]);
+    setAudit([]);
+    setBotRoutines([]);
+    setTab("chat");
+    setFocusEvidenceId(null);
+    await refreshLists();
+  }
+
+  function openMobileWorkbench(section: "cases" | "team") {
+    setMobileWorkbenchSection(section);
+    setMobileWorkbenchOpen(true);
+  }
+
+  function selectMobileWorkbenchCase(caseId: string) {
+    setSelected(caseId);
+    setAgent("efango");
+    setFocusEvidenceId(null);
+    setAnalysisStatus("");
+    setMobileWorkbenchOpen(false);
+  }
+
   const enabledRoutineCount = botRoutines.filter((routine) => routine.enabled).length;
   const routineSummary = enabledRoutineCount
     ? `${enabledRoutineCount} 项巡检已启用`
@@ -426,6 +479,7 @@ export function Workspace() {
           streamingText={streamingText}
           streamingAgentName={streamingAgentName}
           error={chatError}
+          analysisStatus={analysisStatus}
           agents={(detail?.agents || [])
             .filter((item) => item.status === "active")
             .map((item) => ({
@@ -440,12 +494,14 @@ export function Workspace() {
           hasCase={!!selected}
           modelReady={health === "ready"}
           caseStatus={detail?.status}
+          hasEvidence={!!detail?.evidence.length}
           lifecycleStage={detail?.lifecycle_stage}
           caseProgress={detail?.progress}
           halted={detail?.halted}
           deliverablesReady={detail?.deliverables_ready}
           taskActionPending={taskActionPending}
           onStopTask={() => void handleBotTaskAction("stop")}
+          onStartAnalysis={() => void handleBotStartAnalysis()}
           onResumeTask={() => void handleBotTaskAction("resume")}
           onOpenDeliverables={() => {
             setGrokMode(false);
@@ -466,7 +522,10 @@ export function Workspace() {
             }
             setRoutineManagerOpen(true);
           }}
-          onOpenWorkbench={() => setGrokMode(false)}
+          onOpenWorkbench={() => {
+            setGrokMode(false);
+            setTab("dossier");
+          }}
         />
         {routineManagerOpen && selected && (
           <BotRoutineManager
@@ -516,7 +575,7 @@ export function Workspace() {
               </span>
               {detail.deliverables_ready && (
                 <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 font-medium text-emerald-800">
-                  终稿可导出
+                  草稿可导出
                 </span>
               )}
               {detail.halted && (
@@ -631,8 +690,8 @@ export function Workspace() {
         </div>
       ))}
 
-      <div className="grid min-h-0 flex-1 grid-cols-[270px_minmax(0,1fr)_300px]">
-        <aside className="flex min-h-0 flex-col overflow-auto border-r border-line bg-white p-3">
+      <div className="grid min-h-0 min-w-0 flex-1 grid-cols-1 lg:grid-cols-[270px_minmax(0,1fr)_300px]">
+        <aside className="hidden min-h-0 flex-col overflow-auto border-r border-line bg-white p-3 lg:flex">
           <form
             className="mb-3 space-y-2 rounded-md border border-slate-200 bg-slate-50/70 p-2.5"
             onSubmit={(event) => {
@@ -685,6 +744,7 @@ export function Workspace() {
                     setSelected(item.id);
                     setAgent("efango");
                     setFocusEvidenceId(null);
+                    setAnalysisStatus("");
                   }}
                 >
                   <div className="flex items-center justify-between gap-2">
@@ -722,8 +782,25 @@ export function Workspace() {
           )}
         </aside>
 
-        <main className="flex min-h-0 flex-col">
-          <div className="flex flex-wrap gap-1.5 border-b border-line bg-white px-3 py-2 text-xs">
+        <main className="flex min-h-0 min-w-0 flex-col">
+          <div className="flex shrink-0 items-center gap-2 border-b border-line bg-white px-3 py-2 lg:hidden">
+            <button
+              type="button"
+              onClick={() => openMobileWorkbench("cases")}
+              className="min-h-10 rounded-md border border-line bg-white px-3 text-xs font-medium text-slate-700"
+            >
+              案件列表
+            </button>
+            <button
+              type="button"
+              onClick={() => openMobileWorkbench("team")}
+              disabled={!detail}
+              className="min-h-10 rounded-md border border-line bg-white px-3 text-xs font-medium text-slate-700 disabled:opacity-50"
+            >
+              待办与团队{detail?.actions.some((item) => item.status === "open") ? " · 有待办" : ""}
+            </button>
+          </div>
+          <div className="sticky top-0 z-10 flex shrink-0 flex-nowrap gap-1.5 overflow-x-auto border-b border-line bg-white px-3 py-2 text-xs">
             {(
               [
                 ["chat", "客户对话"],
@@ -736,7 +813,7 @@ export function Workspace() {
             ).map(([key, label]) => (
               <button
                 key={key}
-                className={`rounded-md px-3 py-1.5 font-medium transition ${
+                className={`shrink-0 whitespace-nowrap rounded-md px-3 py-1.5 font-medium transition ${
                   tab === key ? "bg-navy text-white" : "text-slate-600 hover:bg-slate-100"
                 }`}
                 onClick={() => setTab(key)}
@@ -896,6 +973,7 @@ export function Workspace() {
                     await refreshLists();
                   }
                 }}
+                onCaseDeleted={handleCaseDeleted}
                 guard={guard}
               />
             )}
@@ -923,7 +1001,7 @@ export function Workspace() {
           </div>
         </main>
 
-        <aside className="overflow-auto border-l border-line bg-white p-3 text-sm">
+        <aside className="hidden overflow-auto border-l border-line bg-white p-3 text-sm lg:block">
           <h2 className="mb-2 text-xs font-semibold text-[#1f3a5f]">你的法律团队</h2>
           <ul className="space-y-2">
             {detail?.agents.map((item) => (
@@ -1024,6 +1102,187 @@ export function Workspace() {
           )}
         </aside>
       </div>
+
+      {mobileWorkbenchOpen && (
+        <div className="fixed inset-0 z-50 lg:hidden" role="presentation">
+          <button
+            type="button"
+            className="absolute inset-0 h-full w-full bg-slate-950/40"
+            aria-label="关闭工作台侧栏"
+            onClick={() => setMobileWorkbenchOpen(false)}
+          />
+          <section
+            className="absolute inset-y-0 left-0 flex w-[min(94vw,440px)] flex-col overflow-y-auto bg-white p-4 pb-[max(env(safe-area-inset-bottom),1rem)] shadow-2xl"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="mobile-workbench-title"
+          >
+            <header className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
+              <div>
+                <h2 id="mobile-workbench-title" className="text-sm font-semibold text-slate-900">
+                  案件与协作
+                </h2>
+                <p className="mt-1 text-[11px] text-slate-500">切换案件，查看待办并联系专员团队。</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMobileWorkbenchOpen(false)}
+                className="min-h-10 min-w-10 rounded-lg text-slate-500 hover:bg-slate-100"
+                aria-label="关闭侧栏"
+              >
+                ✕
+              </button>
+            </header>
+
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setMobileWorkbenchSection("cases")}
+                className={`min-h-10 rounded-lg border px-3 text-xs font-semibold ${mobileWorkbenchSection === "cases" ? "border-navy bg-slate-100 text-navy" : "border-slate-200 text-slate-600"}`}
+              >
+                案件列表
+              </button>
+              <button
+                type="button"
+                onClick={() => setMobileWorkbenchSection("team")}
+                disabled={!detail}
+                className={`min-h-10 rounded-lg border px-3 text-xs font-semibold disabled:opacity-50 ${mobileWorkbenchSection === "team" ? "border-navy bg-slate-100 text-navy" : "border-slate-200 text-slate-600"}`}
+              >
+                待办与团队
+                {detail?.actions.some((item) => item.status === "open") ? " · 待办" : ""}
+              </button>
+            </div>
+
+            {error && <p className="mt-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800" role="alert">{error}</p>}
+
+            {mobileWorkbenchSection === "cases" ? (
+              <div className="mt-4 space-y-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    handleNewBotChat();
+                    setMobileWorkbenchOpen(false);
+                  }}
+                  className="min-h-11 w-full rounded-lg bg-navy px-3 text-left text-xs font-semibold text-white"
+                >
+                  ＋ 开始新聊天案件
+                </button>
+                {cases.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => selectMobileWorkbenchCase(item.id)}
+                    aria-current={selected === item.id ? "page" : undefined}
+                    className={`w-full rounded-lg border px-3 py-2.5 text-left ${selected === item.id ? "border-[#1f3a5f]/40 bg-slate-100" : "border-slate-200 bg-white"}`}
+                  >
+                    <span className="flex items-start justify-between gap-2">
+                      <span className="min-w-0">
+                        <span className="block truncate text-xs font-semibold text-slate-800">{item.title}</span>
+                        <span className="mt-1 block text-[10px] text-slate-500">
+                          {CASE_TYPE_LABEL[item.case_type] || item.case_type} · {STATUS_LABEL[item.status] || item.status}
+                        </span>
+                      </span>
+                      {item.unread_count > 0 && (
+                        <span className="shrink-0 rounded-full bg-navy px-1.5 py-0.5 text-[10px] text-white">{item.unread_count}</span>
+                      )}
+                    </span>
+                  </button>
+                ))}
+                {cases.length === 0 && <p className="py-8 text-center text-xs text-slate-400">还没有案件。</p>}
+              </div>
+            ) : (
+              <div className="mt-4 space-y-5">
+                <section>
+                  <h3 className="mb-2 text-xs font-semibold text-amber-900">等待你处理的事项</h3>
+                  {detail?.origin === "demo" && detail.status === "waiting_user" && (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      className="mb-2 min-h-10 w-full rounded-lg bg-navy px-3 text-xs font-semibold text-white disabled:opacity-50"
+                      onClick={() => selected && void guard(async () => {
+                        await submitSupplement(selected);
+                        await refreshCase(selected);
+                      })}
+                    >
+                      {busy ? "正在提交…" : "提交本场景演示补充包"}
+                    </button>
+                  )}
+                  {detail?.actions.filter((item) => item.status === "open").map((item) => (
+                    <form
+                      key={item.id}
+                      className="mb-2 rounded-lg border border-amber-200 bg-amber-50/40 p-3"
+                      onSubmit={(event) => {
+                        event.preventDefault();
+                        const form = event.currentTarget;
+                        const note = (form.elements.namedItem("note") as HTMLTextAreaElement).value;
+                        const file = (form.elements.namedItem("file") as HTMLInputElement | null)?.files?.[0];
+                        if (!selected) return;
+                        void guard(async () => {
+                          if (file) await uploadEvidence(selected, file);
+                          await submitAction(selected, item.id, note);
+                          await refreshCase(selected);
+                          await refreshLists();
+                        });
+                      }}
+                    >
+                      <div className="text-xs font-semibold text-slate-900">{item.title}</div>
+                      <p className="mt-1 text-xs leading-5 text-slate-600">{item.detail}</p>
+                      <textarea
+                        name="note"
+                        className="mt-2 w-full rounded border border-line bg-white p-2 text-xs"
+                        rows={2}
+                        placeholder="补充说明或文字答复..."
+                      />
+                      {item.required_kind === "file" && (
+                        <input
+                          name="file"
+                          type="file"
+                          accept=".pdf,.docx,.xlsx,.csv,.tsv,.txt,.md,.json"
+                          className="mt-2 w-full text-xs"
+                        />
+                      )}
+                      <button disabled={busy} className="mt-2 min-h-10 w-full rounded-lg bg-navy px-3 text-xs font-semibold text-white disabled:opacity-50">
+                        {busy ? "正在提交…" : "提交并唤醒团队"}
+                      </button>
+                    </form>
+                  ))}
+                  {detail && detail.actions.every((item) => item.status !== "open") && (
+                    <p className="rounded-lg border border-dashed border-slate-200 p-3 text-center text-xs text-slate-500">当前没有待办。</p>
+                  )}
+                </section>
+
+                <section className="border-t border-slate-100 pt-4">
+                  <h3 className="mb-2 text-xs font-semibold text-slate-800">你的法律团队</h3>
+                  <ul className="space-y-2">
+                    {detail?.agents.map((item) => (
+                      <li key={item.id} className="rounded-lg border border-slate-200 p-2.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-semibold text-slate-800">{item.display_name}</span>
+                          <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-600">{RUNTIME_LABEL[item.runtime] || item.runtime}</span>
+                        </div>
+                        <p className="mt-1 text-[11px] text-slate-500">{item.role}</p>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+
+                <section className="border-t border-slate-100 pt-4">
+                  <h3 className="mb-2 text-xs font-semibold text-slate-800">案件工作进度</h3>
+                  {BARS.map((label) => {
+                    const value = detail?.progress?.[label] ?? 0;
+                    return (
+                      <div key={label} className="mb-2">
+                        <div className="flex justify-between text-[11px] text-slate-500"><span>{label}</span><span>{value}%</span></div>
+                        <div className="mt-1 h-1.5 rounded bg-slate-100"><div className="h-1.5 rounded bg-navy transition-all" style={{ width: `${value}%` }} /></div>
+                      </div>
+                    );
+                  })}
+                </section>
+              </div>
+            )}
+          </section>
+        </div>
+      )}
     </div>
   );
 }

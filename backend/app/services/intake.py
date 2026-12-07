@@ -4,9 +4,10 @@ from __future__ import annotations
 
 from sqlmodel import Session, select
 
+from app.audit import write_audit
 from app.clock import now_iso
 from app.message_bus import notify_user
-from app.models import AgentTask, Case
+from app.models import AgentTask, Case, Evidence, Message
 from app.services.tasks import add_task
 
 SUPPLEMENT_TASK_MARKER = "supplement_wave:"
@@ -31,7 +32,84 @@ def active_tasks(
     ]
 
 
+def capture_chat_claims(session: Session, case_id: str) -> Evidence | None:
+    """Add bounded user chat statements to the dossier as unverified claims."""
+    messages = session.exec(
+        select(Message)
+        .where(
+            Message.case_id == case_id,
+            Message.channel == "user",
+            Message.sender == "user",
+        )
+        .order_by(Message.created_at.desc(), Message.id.desc())
+        .limit(40)
+    ).all()
+    messages = list(reversed(messages))
+    if not messages:
+        return None
+
+    header = (
+        "# 聊天陈述（未经材料核验）\n\n"
+        "以下是当事人在本案聊天中的原话。它们只可作为 user_claim（当事人主张），"
+        "不能单独证明客观事实；提问、请求和寒暄不是事实。\n\n"
+    )
+    max_chars = 120_000
+    selected: list[tuple[Message, str]] = []
+    used = len(header)
+    for message in reversed(messages):
+        body = (message.body or "").strip()
+        if not body:
+            continue
+        entry = f"## 用户原话 · {message.created_at} · 消息 {message.id}\n\n{body}\n\n"
+        if used + len(entry) > max_chars:
+            continue
+        selected.append((message, entry))
+        used += len(entry)
+    selected.reverse()
+    if not selected:
+        return None
+
+    omitted = len(messages) - len(selected)
+    parts = [header]
+    if omitted:
+        parts.append(f"（为控制上下文大小，未附较早的 {omitted} 条聊天内容。）\n\n")
+    parts.extend(entry for _, entry in selected)
+    content = "".join(parts)
+    evidence_id = f"chat-claims-{case_id}"
+    row = session.get(Evidence, evidence_id)
+    changed = row is None or row.raw_text != content
+    if row is None:
+        row = Evidence(
+            id=evidence_id,
+            case_id=case_id,
+            filename="聊天陈述（当事人主张）.md",
+            mime="text/markdown",
+            raw_text=content,
+            source_kind="user_chat_claim",
+            storage_path="",
+            created_at=now_iso(),
+        )
+    elif changed:
+        row.filename = "聊天陈述（当事人主张）.md"
+        row.mime = "text/markdown"
+        row.raw_text = content
+        row.source_kind = "user_chat_claim"
+    if changed:
+        session.add(row)
+        write_audit(
+            session,
+            case_id=case_id,
+            actor="user",
+            action="chat_claims_captured",
+            payload={"message_count": len(selected), "char_count": len(content)},
+            commit=False,
+        )
+        session.commit()
+    return row
+
+
 def ensure_intake(session: Session, case_id: str, enqueue) -> AgentTask:
+    capture_chat_claims(session, case_id)
     existing = session.exec(
         select(AgentTask).where(AgentTask.case_id == case_id, AgentTask.task_kind == "efango_intake")
     ).first()
@@ -137,6 +215,7 @@ def schedule_first_wave(
 
 def schedule_user_workflow(session: Session, case: Case, enqueue) -> str | None:
     """Start a fresh coordinated specialist wave for an explicit chat task."""
+    capture_chat_claims(session, case.id)
     if active_tasks(session, case.id):
         return None
     case.status = "analyzing"
@@ -156,6 +235,7 @@ def schedule_supplement_wave(session: Session, case: Case, enqueue) -> bool:
     from app.models import Evidence
     from app.services.tasks import enqueue_ready
 
+    capture_chat_claims(session, case.id)
     evidence_rows = session.exec(select(Evidence).where(Evidence.case_id == case.id)).all()
     fresh = [row for row in evidence_rows if row.source_kind in {"supplement", "user_upload", "user_text"}]
     latest = max(

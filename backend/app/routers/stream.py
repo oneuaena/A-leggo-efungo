@@ -8,7 +8,7 @@ from sqlmodel import select
 from app.db import session as open_session
 from app.limits import sse_heartbeat_seconds, sse_replay_window
 from app.models import Case, DomainEvent
-from app.sse import subscribe, unsubscribe
+from app.sse import case_streams_closed, subscribe, unsubscribe
 
 router = APIRouter(prefix="/api/cases", tags=["stream"])
 
@@ -49,7 +49,8 @@ async def stream_case(
     last_event_id_header: str | None = Header(default=None, alias="Last-Event-ID"),
 ):
     with open_session() as db:
-        if db.get(Case, case_id) is None:
+        case = db.get(Case, case_id)
+        if case is None or case.status == "deleting":
             raise HTTPException(status_code=404, detail="案件不存在")
     start = _last_id(last_event_id_header, last_event_id)
 
@@ -68,6 +69,15 @@ async def stream_case(
                 if truncated:
                     rows = list(rows[-window:])
                 replay = [_event(row) for row in rows]
+            if case_streams_closed(case_id):
+                yield _format({
+                    "id": None,
+                    "event_type": "case_deleted",
+                    "case_id": case_id,
+                    "payload": {"terminal": True},
+                    "created_at": "",
+                })
+                return
             seen: set[int] = set()
             if truncated and replay:
                 latest = replay[-1]["id"]
@@ -96,6 +106,15 @@ async def stream_case(
             for event in replay:
                 if await request.is_disconnected():
                     return
+                if case_streams_closed(case_id):
+                    yield _format({
+                        "id": None,
+                        "event_type": "case_deleted",
+                        "case_id": case_id,
+                        "payload": {"terminal": True},
+                        "created_at": "",
+                    })
+                    return
                 seen.add(event["id"])
                 yield _format(event)
             if once:
@@ -110,6 +129,9 @@ async def stream_case(
                     heartbeat = json.dumps({"event_type": "heartbeat"}, ensure_ascii=False)
                     yield f"event: heartbeat\ndata: {heartbeat}\n\n"
                     continue
+                if event.get("event_type") == "case_deleted":
+                    yield _format(event)
+                    return
                 event_id = event.get("id")
                 if event_id in seen:
                     continue

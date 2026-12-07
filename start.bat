@@ -31,6 +31,10 @@ for /f "usebackq eol=# tokens=1,* delims==" %%A in (".env") do (
   if not "%%A"=="" set "%%A=%%B"
 )
 if not defined HOST set HOST=127.0.0.1
+if /I not "%HOST%"=="127.0.0.1" if /I not "%HOST%"=="localhost" (
+  echo 安全限制：当前版本没有登录和案卷隔离，只能绑定 127.0.0.1 或 localhost。
+  exit /b 1
+)
 if not defined BACKEND_PORT set BACKEND_PORT=8000
 if not defined FRONTEND_PORT set FRONTEND_PORT=3000
 python -m venv backend\.venv

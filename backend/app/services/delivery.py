@@ -48,10 +48,21 @@ def accept_model_deliverables(session: Session, case_id: str, plan: str, applica
     mismatch = citations_match_kb(session, case_id)
     if mismatch:
         raise DeliveryBlocked(mismatch)
+    if not session.exec(
+        select(LegalCitation).where(
+            LegalCitation.case_id == case_id,
+            LegalCitation.source == "arb-28",
+            LegalCitation.needs_verification.is_(False),
+        )
+    ).first():
+        raise DeliveryBlocked("缺少仲裁申请书必备事项的有效法条引用（arb-28）")
     _reject_invented_articles(plan, application)
     checked = DeliverableWrite.model_validate({"plan_markdown": plan, "application_markdown": application})
     if not checked.disclaimer_present():
         raise DeliveryBlocked("交付件缺少法定免责声明")
+    completeness_error = checked.application_completeness_error()
+    if completeness_error:
+        raise DeliveryBlocked(completeness_error)
     return {"plan_markdown": checked.plan_markdown, "application_markdown": checked.application_markdown}
 
 
@@ -202,6 +213,9 @@ def generate(session: Session, case_id: str) -> dict:
     checked = DeliverableWrite.model_validate(documents)
     if not checked.disclaimer_present():
         raise DeliveryBlocked("交付件缺少法定免责声明")
+    completeness_error = checked.application_completeness_error()
+    if completeness_error:
+        raise DeliveryBlocked(completeness_error)
     return documents
 
 
@@ -218,6 +232,7 @@ _SOURCE_KIND_LABELS = {
     "supplement": "后续补强材料",
     "user_upload": "用户上传文件",
     "user_text": "在线录入文本",
+    "user_chat_claim": "聊天陈述（当事人主张）",
 }
 
 

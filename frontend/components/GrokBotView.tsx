@@ -46,17 +46,20 @@ export type GrokBotViewProps = {
   onRemoveStagedFile: (index: number) => void;
   onClearStagedFiles: () => void;
   fileUploadStatus?: string;
+  analysisStatus?: string;
   routineSummary?: string;
   templates: GrokBotTemplateOption[];
   hasCase?: boolean;
   modelReady?: boolean;
   caseStatus?: string;
+  hasEvidence?: boolean;
   lifecycleStage?: string;
   caseProgress?: Record<string, number>;
   halted?: boolean;
   deliverablesReady?: boolean;
   taskActionPending?: boolean;
   onStopTask: () => void;
+  onStartAnalysis: () => void;
   onResumeTask: () => void;
   onOpenDeliverables: () => void;
   streamingAgentName?: string;
@@ -131,17 +134,20 @@ export function GrokBotView({
   onRemoveStagedFile,
   onClearStagedFiles,
   fileUploadStatus,
+  analysisStatus,
   routineSummary,
   templates,
   hasCase = false,
   modelReady = true,
   caseStatus,
+  hasEvidence = false,
   lifecycleStage,
   caseProgress = {},
   halted = false,
   deliverablesReady = false,
   taskActionPending = false,
   onStopTask,
+  onStartAnalysis,
   onResumeTask,
   onOpenDeliverables,
   streamingAgentName = "Efango",
@@ -166,7 +172,7 @@ export function GrokBotView({
   const canResumeTask = !!halted && ["intake", "analyzing", "adversarial_review", "failed"].includes(caseStatus || "");
   const showProgress = ["analyzing", "adversarial_review"].includes(caseStatus || "");
   const statusText = deliverablesReady
-    ? "交付件已就绪"
+    ? "AI审查通过 · 草稿可下载"
     : halted
       ? "任务已暂停"
       : waitingForUser
@@ -329,6 +335,15 @@ export function GrokBotView({
                   >
                     查看并下载交付件
                   </button>
+                ) : caseStatus === "intake" && hasEvidence && !halted ? (
+                  <button
+                    type="button"
+                    onClick={onStartAnalysis}
+                    disabled={taskActionPending}
+                    className="rounded-full bg-[#172b48] px-3 py-1.5 text-[10px] font-semibold text-white transition hover:bg-[#243f62] disabled:opacity-50"
+                  >
+                    {taskActionPending ? "正在提交…" : "交给专员团队分析"}
+                  </button>
                 ) : canResumeTask && !waitingForUser ? (
                   <button
                     type="button"
@@ -358,6 +373,11 @@ export function GrokBotView({
                 ) : null}
               </div>
             </div>
+            {analysisStatus && (
+              <p className="mt-1.5 text-[10px] leading-4 text-emerald-800" role="status">
+                {analysisStatus}
+              </p>
+            )}
             {showProgress && (
               <div className="mt-2 grid grid-cols-5 gap-1.5" aria-label="各阶段进度">
                 {BARS.map((label) => {

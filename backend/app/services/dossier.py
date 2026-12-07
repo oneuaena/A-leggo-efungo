@@ -19,6 +19,7 @@ MAJOR_TAGS = {
     "vague_wage_standard",
 }
 WAGE_SOURCE_IDS = {"labor-law-50", "lcl-30", "wage-7", "wage-5", "wage-9", "labor-law-91", "lcl-85"}
+CLAIM_ONLY_SOURCE_KINDS = {"user_chat_claim", "user_text"}
 
 
 @dataclass
@@ -44,6 +45,7 @@ class ParsedDossier:
     stop_date: str | None = None
     claimed_wage: int | None = None
     claimed_unpaid: set[str] = field(default_factory=set)
+    user_claim_fields: dict[str, str] = field(default_factory=dict)
     transfers: list[Transfer] = field(default_factory=list)
     has_attendance: bool = False
     has_management: bool = False
@@ -91,46 +93,72 @@ def parse_texts(evidence_rows: list[dict]) -> ParsedDossier:
         text = row.get("raw_text") or ""
         filename = row.get("filename") or ""
         evidence_id = row.get("id") or ""
-        if "劳动合同" in filename or text.startswith("# 劳动合同"):
+        is_user_claim_source = row.get("source_kind") in CLAIM_ONLY_SOURCE_KINDS
+        if not is_user_claim_source and ("劳动合同" in filename or text.startswith("# 劳动合同")):
             parsed.has_written_contract = True
         employer = _first(r"甲方[:：]\s*(\S+)", text) or _first(r"(?:用人单位|付款账户户名)[:：]\s*(\S+)", text)
         employee = _first(r"乙方[:：]\s*(\S+)", text) or _first(r"(?:录用人|收款人|劳动者)[:：]\s*(\S+)", text)
-        if employer and not parsed.employer:
-            parsed.employer = employer
-        elif employer and "甲方" in text:
-            parsed.employer = employer
-        if employee and not parsed.employee:
-            parsed.employee = employee
-        elif employee and "乙方" in text:
-            parsed.employee = employee
+        if employer:
+            if is_user_claim_source:
+                parsed.user_claim_fields.setdefault("employer", employer)
+            elif not parsed.employer or "甲方" in text:
+                parsed.employer = employer
+        if employee:
+            if is_user_claim_source:
+                parsed.user_claim_fields.setdefault("employee", employee)
+            elif not parsed.employee or "乙方" in text:
+                parsed.employee = employee
         id_number = _first(r"(?:身份证号?)[:：]\s*([0-9Xx]{15,18})", text) or _first(r"身份证[:：]\s*(\S+)", text)
         phone = _first(r"联系电话[:：]\s*(\S+)", text)
         address = _first(r"住址[:：]\s*(\S+)", text)
         if id_number:
-            parsed.id_number = id_number
+            if is_user_claim_source:
+                parsed.user_claim_fields.setdefault("id_number", id_number)
+            else:
+                parsed.id_number = id_number
         if phone:
-            parsed.phone = phone
+            if is_user_claim_source:
+                parsed.user_claim_fields.setdefault("phone", phone)
+            else:
+                parsed.phone = phone
         if address:
-            parsed.address = address
+            if is_user_claim_source:
+                parsed.user_claim_fields.setdefault("address", address)
+            else:
+                parsed.address = address
         venue = _first(r"履行地[:：]\s*([^\n]+)", text)
         if venue:
-            parsed.venue = venue.strip()
+            if is_user_claim_source:
+                parsed.user_claim_fields.setdefault("venue", venue.strip())
+            else:
+                parsed.venue = venue.strip()
         window = re.search(
             r"用工期间[:：]\s*(20\d{2}-\d{2}-\d{2})\s*[至到]\s*(20\d{2}-\d{2}-\d{2})",
             text,
         )
         if window:
-            parsed.work_start, parsed.work_end = window.group(1), window.group(2)
-        elif not parsed.work_start:
+            if is_user_claim_source:
+                parsed.user_claim_fields.setdefault("work_start", window.group(1))
+                parsed.user_claim_fields.setdefault("work_end", window.group(2))
+            else:
+                parsed.work_start, parsed.work_end = window.group(1), window.group(2)
+        elif not parsed.work_start and not is_user_claim_source:
             joined = _first(r"(?:入职日期|签订日期)[:：]\s*(20\d{2}-\d{2}-\d{2})", text)
             if joined:
                 parsed.work_start = joined
         stop_date = _first(r"停止用工日期[:：]\s*(20\d{2}-\d{2}-\d{2})", text)
         if stop_date:
-            parsed.stop_date = stop_date
+            if is_user_claim_source:
+                parsed.user_claim_fields.setdefault("stop_date", stop_date)
+            else:
+                parsed.stop_date = stop_date
         wage = _first(r"主张月工资[:：]\s*(\d+)", text) or (
             _first(r"(?:约定月工资|固定月税前工资为?|固定月薪)[:：]?\s*(\d+)", text)
             if parsed.claimed_wage is None
+            else None
+        ) or (
+            _first(r"(?:我(?:的)?(?:月)?工资|月薪|工资标准)[:：为是]?\s*(?:人民币)?\s*(\d{3,8})", text)
+            if is_user_claim_source and parsed.claimed_wage is None
             else None
         )
         if wage:
@@ -139,25 +167,26 @@ def parse_texts(evidence_rows: list[dict]) -> ParsedDossier:
         if unpaid_line:
             for year, month in re.findall(r"(20\d{2})-(\d{2})", unpaid_line):
                 parsed.claimed_unpaid.add(f"{year}-{month}")
-        if "劳动报酬" in text:
+        if not is_user_claim_source and "劳动报酬" in text:
             clause = _first(r"(劳动报酬不低于[^\n]+)", text)
             if clause:
                 parsed.wage_clause = clause
-        if re.search(r"上班打卡\s+\d{2}:\d{2}", text):
+        if not is_user_claim_source and re.search(r"上班打卡\s+\d{2}:\d{2}", text):
             parsed.has_attendance = True
-        if "按我排班" in text:
+        if not is_user_claim_source and "按我排班" in text:
             parsed.has_management = True
-        for match in TRANSFER_RE.finditer(text):
-            parsed.transfers.append(
-                Transfer(
-                    pay_date=match.group(1),
-                    month=match.group(2),
-                    amount=match.group(3),
-                    remark=match.group(4).strip(),
-                    evidence_id=evidence_id,
-                    filename=filename,
+        if not is_user_claim_source:
+            for match in TRANSFER_RE.finditer(text):
+                parsed.transfers.append(
+                    Transfer(
+                        pay_date=match.group(1),
+                        month=match.group(2),
+                        amount=match.group(3),
+                        remark=match.group(4).strip(),
+                        evidence_id=evidence_id,
+                        filename=filename,
+                    )
                 )
-            )
     return parsed
 
 
@@ -181,27 +210,27 @@ def load_parsed(session: Session, case_id: str) -> ParsedDossier:
 
 def compute_gaps(parsed: ParsedDossier) -> list[dict]:
     gaps: list[dict] = []
-    if not parsed.evidence or not any((item.get("raw_text") or "").strip() for item in parsed.evidence):
+    has_non_claim_material = any(
+        (item.get("raw_text") or "").strip() and item.get("source_kind") not in CLAIM_ONLY_SOURCE_KINDS
+        for item in parsed.evidence
+    )
+    if not has_non_claim_material:
         gaps.append(
             {
                 "code": "no_materials",
                 "severity": "blocking",
-                "detail": "案卷里还没有可检索的证据文本，无法核对欠薪事实。",
+                "detail": "案卷里还没有可检索的材料文本；聊天或手动录入陈述只能记录当事人主张，不能替代证据材料。",
             }
         )
         return gaps
     if parsed.work_start and parsed.work_end:
-        holes = [
-            month
-            for month in month_range(parsed.work_start, parsed.work_end)
-            if month not in parsed.paid_months and month not in parsed.claimed_unpaid
-        ]
+        holes = [month for month in month_range(parsed.work_start, parsed.work_end) if month not in parsed.paid_months]
         if holes:
             gaps.append(
                 {
                     "code": "missing_pay_record",
                     "severity": "blocking",
-                    "detail": "用工期间内下列月份既没有支付记录，也不在劳动者明确列出的欠付月份中："
+                    "detail": "用工期间内下列月份尚未找到对应工资支付记录；劳动者关于欠付月份的主张仍需核对："
                     + "、".join(holes)
                     + "。工资发放链条还没有闭合。",
                 }
@@ -254,7 +283,8 @@ def propose_facts(parsed: ParsedDossier) -> list[dict]:
     contract_ids = [
         item["id"]
         for item in parsed.evidence
-        if "劳动合同" in (item.get("filename") or "") or (item.get("raw_text") or "").startswith("# 劳动合同")
+        if item.get("source_kind") not in CLAIM_ONLY_SOURCE_KINDS
+        and ("劳动合同" in (item.get("filename") or "") or (item.get("raw_text") or "").startswith("# 劳动合同"))
     ]
     if parsed.has_written_contract:
         facts.append(
@@ -309,7 +339,10 @@ def propose_facts(parsed: ParsedDossier) -> list[dict]:
         )
     if parsed.has_attendance:
         attendance_ids = [
-            item["id"] for item in parsed.evidence if re.search(r"上班打卡\s+\d{2}:\d{2}", item.get("raw_text") or "")
+            item["id"]
+            for item in parsed.evidence
+            if item.get("source_kind") not in CLAIM_ONLY_SOURCE_KINDS
+            and re.search(r"上班打卡\s+\d{2}:\d{2}", item.get("raw_text") or "")
         ]
         facts.append(
             {
@@ -320,7 +353,12 @@ def propose_facts(parsed: ParsedDossier) -> list[dict]:
             }
         )
     if parsed.has_management:
-        management_ids = [item["id"] for item in parsed.evidence if "按我排班" in (item.get("raw_text") or "")]
+        management_ids = [
+            item["id"]
+            for item in parsed.evidence
+            if item.get("source_kind") not in CLAIM_ONLY_SOURCE_KINDS
+            and "按我排班" in (item.get("raw_text") or "")
+        ]
         facts.append(
             {
                 "kind": "confirmed_fact",

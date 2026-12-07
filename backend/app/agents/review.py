@@ -63,7 +63,10 @@ async def run_review(ctx: RunContext) -> None:
         ctx,
         {
             "case_type": case_type,
-            "instruction": _review_instruction(case_type),
+            "instruction": (
+                _review_instruction(case_type)
+                + "\n另按 list_citations 中《劳动争议调解仲裁法》第二十八条（arb-28）逐项核查申请人、被申请人、仲裁请求、事实与理由、证据来源、证人字段。未知信息只能列为 [待核验]，如缺少 arb-28 引用或申请书字段，不得声称已完成格式审查。"
+            ),
         },
     )
     if "passed" not in result or not isinstance(result.get("passed"), bool):

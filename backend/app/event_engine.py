@@ -211,6 +211,28 @@ class EventEngine:
             if handle is not None and not handle.done():
                 handle.cancel()
 
+    async def cancel_case_and_wait(self, case_id: str, timeout_seconds: float = 10.0) -> bool:
+        """Cancel every active handle for a case and wait before its rows are deleted."""
+        self.cancel_case(case_id)
+        with open_session() as db:
+            case_task_ids = {
+                row.id for row in db.exec(select(AgentTask).where(AgentTask.case_id == case_id)).all()
+            }
+        handles = [
+            handle
+            for task_id, handle in tuple(self.running_handles.items())
+            if task_id in case_task_ids and not handle.done()
+        ]
+        for handle in handles:
+            handle.cancel()
+        if not handles:
+            return True
+        try:
+            await asyncio.wait_for(asyncio.gather(*handles, return_exceptions=True), timeout=timeout_seconds)
+        except asyncio.TimeoutError:
+            return False
+        return all(handle.done() for handle in handles)
+
     async def start(self) -> None:
         self.recover()
         self._workers = [
@@ -347,8 +369,9 @@ class EventEngine:
             self.running_cases[task_id] = case.id
             is_user_reply = task.task_kind.endswith("user_reply")
             is_supplement = is_supplement_root(task)
-            if not is_user_reply and (
-                case.halted or (case.status == "waiting_user" and not is_supplement)
+            if case.status == "deleting" or (
+                not is_user_reply
+                and (case.halted or (case.status == "waiting_user" and not is_supplement))
             ):
                 task.status = "suspended"
                 task.updated_at = now_iso()

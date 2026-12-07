@@ -291,7 +291,7 @@ export const STATUS_LABEL: Record<string, string> = {
   failed: "处理未完成",
   waiting_user: "等待你补件",
   pending_verification: "待核验",
-  approved: "审查通过",
+  approved: "AI 审查通过（待律师复核）",
   archived: "已归档",
 };
 

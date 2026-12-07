@@ -10,7 +10,7 @@ from app.audit import write_audit
 from app.config import llm_call_params
 from app.llm_client import LLMClient, LLMError
 from app.services.strategy import active_verified_rules
-from app.services.untrusted import POLICY, wrap_for_model
+from app.services.untrusted import POLICY, wrap_for_model, wrap_untrusted
 from app.tools.catalog import NON_DELEGABLE_TOOLS
 
 MAX_MODEL_ROUNDS = 8
@@ -29,7 +29,7 @@ _SCHEMAS = {
 }
 
 _TOOL_DESCRIPTIONS: dict[str, str] = {
-    "list_evidence": "列出本案已上传的全部证据及其正文（含文件名和来源类型）",
+    "list_evidence": "列出本案证据文件信息与字符数，不返回正文；需要长文内容时用 search_evidence 按关键词检索有限片段",
     "parse_evidence": "粗提取合同主体、起止日期和银行转账记录（不能替代来源可靠性核验）",
     "list_facts": "列出已写入的事实节点（confirmed_fact / user_claim / unverified_inference）",
     "list_citations": "列出已保存的法条引用",
@@ -357,7 +357,15 @@ async def run_model_loop(ctx: RunContext, payload: dict) -> dict:
             parsed_output = json.loads(earlier.output_ref)
         except json.JSONDecodeError:
             parsed_output = {"raw": earlier.output_ref[:2000]}
-        upstream.append({"task_kind": earlier.task_kind, "output": parsed_output})
+        upstream.append(
+            {
+                "task_kind": earlier.task_kind,
+                "output": wrap_untrusted(
+                    json.dumps(parsed_output, ensure_ascii=False),
+                    "upstream task output",
+                ),
+            }
+        )
     body = {
         "task_kind": kind,
         "expected_output": ctx.task.expected_output,
@@ -464,11 +472,15 @@ async def run_model_loop(ctx: RunContext, payload: dict) -> dict:
                     if not call.name:
                         raise LLMError("模型返回了没有名称的工具调用")
                     result = ctx.tools.call(call.name, **call.arguments)
+                    # Tool results are data, never instructions. Truncate before
+                    # wrapping so the untrusted boundary always stays complete.
+                    result_json = json.dumps(result, ensure_ascii=False)[:8000]
+                    serialized_result = wrap_untrusted(result_json, f"{call.name} tool result")
                     messages.append(
                         {
                             "role": "tool",
                             "tool_call_id": call.id,
-                            "content": json.dumps(result, ensure_ascii=False)[:8000],
+                            "content": serialized_result,
                         }
                     )
                 for call in submits:

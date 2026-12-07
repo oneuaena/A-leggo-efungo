@@ -21,7 +21,7 @@ def _ensure_ready(case: Case | None) -> Case:
         or not case.plan_markdown
         or not case.application_markdown
     ):
-        raise HTTPException(status_code=409, detail="独立审查尚未通过，不能提供终稿")
+        raise HTTPException(status_code=409, detail="AI 独立审查尚未通过，不能提供文书草稿")
     return case
 
 

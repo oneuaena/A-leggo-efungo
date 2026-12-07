@@ -2,10 +2,11 @@ from pathlib import Path
 from uuid import uuid4
 
 from fastapi import APIRouter, File, HTTPException, Request, UploadFile
+from fastapi.responses import FileResponse
 
 from app.audit import write_audit
 from app.clock import now_iso
-from app.config import BACKEND_ROOT
+from app.config import BACKEND_ROOT, PROJECT_ROOT
 from app.db import session as open_session
 from app.message_bus import notify_user
 from app.models import ActionItem, Case, Evidence
@@ -266,6 +267,33 @@ def get_evidence_detail(case_id: str, evidence_id: str) -> dict:
             "char_count": len(raw),
             "raw_text": raw,
         }
+
+
+@router.get("/{case_id}/evidence/{evidence_id}/original")
+def download_evidence_original(case_id: str, evidence_id: str) -> FileResponse:
+    with open_session() as db:
+        if db.get(Case, case_id) is None:
+            raise HTTPException(status_code=404, detail="案件不存在")
+        row = db.get(Evidence, evidence_id)
+        if row is None or row.case_id != case_id:
+            raise HTTPException(status_code=404, detail="证据不存在")
+        if not row.storage_path:
+            raise HTTPException(status_code=404, detail="这份聊天陈述没有上传原件")
+        try:
+            original = Path(row.storage_path).resolve(strict=True)
+        except OSError as exc:
+            raise HTTPException(status_code=404, detail="原件文件不存在") from exc
+        allowed_roots = (
+            (BACKEND_ROOT / "data" / "uploads").resolve(),
+            (PROJECT_ROOT / "demo_data").resolve(),
+        )
+        if not original.is_file() or not any(root == original or root in original.parents for root in allowed_roots):
+            raise HTTPException(status_code=404, detail="原件路径无效")
+        return FileResponse(
+            path=original,
+            filename=Path(row.filename).name or "evidence",
+            media_type=row.mime or "application/octet-stream",
+        )
 
 
 @router.delete("/{case_id}/evidence/{evidence_id}")

@@ -63,6 +63,10 @@ export async function getCase(id: string): Promise<CaseDetail> {
   return parse(await fetch(`${API_BASE}/api/cases/${id}`));
 }
 
+export async function deleteCase(id: string): Promise<void> {
+  await parse(await fetch(`${API_BASE}/api/cases/${id}`, { method: "DELETE" }));
+}
+
 export async function startCaseAnalysis(id: string): Promise<CaseDetail> {
   return parse(await fetch(`${API_BASE}/api/cases/${id}/start`, { method: "POST" }));
 }
@@ -386,6 +390,10 @@ export async function uploadTextEvidence(
 
 export async function fetchEvidenceDetail(caseId: string, evidenceId: string): Promise<EvidenceDetail> {
   return parse(await fetch(`${API_BASE}/api/cases/${caseId}/evidence/${evidenceId}`));
+}
+
+export function evidenceOriginalUrl(caseId: string, evidenceId: string): string {
+  return `${API_BASE}/api/cases/${caseId}/evidence/${evidenceId}/original`;
 }
 
 export async function deleteEvidence(caseId: string, evidenceId: string): Promise<void> {

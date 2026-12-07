@@ -23,6 +23,8 @@ class FileResourceLimitExceeded(ParseFailed):
 
 MAX_ZIP_ENTRIES = 2048
 MAX_ZIP_UNCOMPRESSED_BYTES = 64 * 1024 * 1024
+MAX_PDF_PAGES = 300
+MAX_PDF_EXTRACTED_CHARS = 500_000
 _ZIP_READ_CHUNK_BYTES = 64 * 1024
 
 
@@ -126,7 +128,28 @@ def _read_pdf(data: bytes) -> str:
         from pypdf import PdfReader
 
         reader = PdfReader(BytesIO(data))
-        parts = [(page.extract_text() or "") for page in reader.pages]
+        pages = reader.pages
+        page_count = len(pages)
+        if page_count > MAX_PDF_PAGES:
+            raise ParseFailed(
+                f"PDF 页数超过 {MAX_PDF_PAGES} 页上限。请拆分文件，或提供可检索文本。"
+            )
+
+        parts: list[str] = []
+        extracted_chars = 0
+        for page in pages:
+            page_text = page.extract_text() or ""
+            next_count = extracted_chars + len(page_text) + (1 if parts and page_text else 0)
+            if next_count > MAX_PDF_EXTRACTED_CHARS:
+                raise ParseFailed(
+                    f"PDF 提取文本超过 {MAX_PDF_EXTRACTED_CHARS:,} 字符上限。"
+                    "请拆分文件，或提供可检索文本。"
+                )
+            if page_text:
+                parts.append(page_text)
+                extracted_chars = next_count
+    except ParseFailed:
+        raise
     except Exception as exc:  # noqa: BLE001 — surfaced to the user as a parse failure
         raise ParseFailed(f"PDF 无法解析：{exc}") from exc
     text = "\n".join(parts).strip()

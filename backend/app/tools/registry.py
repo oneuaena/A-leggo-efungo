@@ -150,21 +150,23 @@ def _items_evidence(ctx: ToolContext) -> list[dict]:
 
 def handle_list_evidence(ctx: ToolContext, args: dict) -> dict:
     del args
+    rows = _items_evidence(ctx)
     items = []
-    for row in _items_evidence(ctx):
-        text = row["raw_text"]
+    for row in rows[:24]:
         items.append(
             {
                 "id": row["id"],
-                "filename": row["filename"],
+                "filename": (row["filename"] or "")[:160],
                 "source_kind": row["source_kind"],
-                "excerpt": text[:500],
-                "raw_text": text,
+                "char_count": len(row["raw_text"] or ""),
             }
         )
     return {
         "ok": True,
-        "source_kind_note": "source_kind 仅标明上传渠道（initial=建档初始件，user_upload=用户后续上传件），不代表是否为当事人单方自述；请根据正文实际内容区分第三方/工作记录导出件与当事人单方自述。",
+        "total_count": len(rows),
+        "truncated": len(rows) > len(items),
+        "note": "此工具只列出文件信息，不返回正文；需要长文内容时请用 search_evidence 按关键词检索有限片段。",
+        "source_kind_note": "source_kind=user_chat_claim 或 user_text 表示聊天/手动录入中的用户陈述或转述，只能作为 user_claim，不能当作原始凭证；其余 source_kind 也主要标明材料渠道，是否属于第三方/单位记录仍须核对正文与来源。",
         "items": items,
     }
 
@@ -172,10 +174,20 @@ def handle_list_evidence(ctx: ToolContext, args: dict) -> dict:
 def handle_search_evidence(ctx: ToolContext, args: dict) -> dict:
     from app.routers.search import search_evidence_snippets
 
-    query = str(args.get("query") or "").strip()
-    limit = int(args.get("limit") or 8)
-    hits = search_evidence_snippets(ctx.session, ctx.case_id, query, limit=max(1, min(20, limit)))
-    return {"ok": True, "query": query, "hits": hits}
+    query = str(args.get("query") or "").strip()[:240]
+    if not query:
+        return {"ok": False, "error": "请提供非空关键词后再检索证据。"}
+    try:
+        limit = int(args.get("limit") or 8)
+    except (TypeError, ValueError):
+        limit = 8
+    hits = search_evidence_snippets(ctx.session, ctx.case_id, query, limit=max(1, min(8, limit)))
+    return {
+        "ok": True,
+        "query": query,
+        "hits": hits,
+        "note": "仅返回有限的匹配片段；长文档可使用不同关键词继续检索。",
+    }
 
 
 def handle_parse_evidence(ctx: ToolContext, args: dict) -> dict:
@@ -184,9 +196,10 @@ def handle_parse_evidence(ctx: ToolContext, args: dict) -> dict:
     parsed = load_parsed(ctx.session, ctx.case_id)
     return {
         "ok": True,
-        "note": "仅为正则粗提取，不能直接当作已证实事实；请核对每份材料来源是否可靠（区分第三方/单位记录与当事人单方自述）。",
+        "note": "仅为正则粗提取；employer/employee 来自非 claim-only 材料，user_claim_fields 是聊天或手动录入中的自述信息。任何字段都不能单独当作已证实事实，须核对材料原文和来源。",
         "employer": parsed.employer,
         "employee": parsed.employee,
+        "user_claim_fields": parsed.user_claim_fields,
         "work_start": parsed.work_start,
         "work_end": parsed.work_end,
         "stop_date": parsed.stop_date,
