@@ -66,7 +66,14 @@ async def test_computer_tools_are_exposed_only_when_owner_enabled_and_task_allow
             db.commit()
 
             names = _tool_names(tool_schemas(ctx, {}))
-            computer_names = {"computer_exec", "computer_list_files", "computer_read_file", "computer_write_file"}
+            computer_names = {
+                "computer_exec",
+                "computer_list_files",
+                "computer_read_file",
+                "computer_write_file",
+                "computer_desktop_observe",
+                "computer_desktop_action",
+            }
             assert computer_names.isdisjoint(names)
 
             row.tools_enabled = True
@@ -74,6 +81,20 @@ async def test_computer_tools_are_exposed_only_when_owner_enabled_and_task_allow
             db.commit()
             enabled_names = _tool_names(tool_schemas(ctx, {}))
             assert computer_names <= enabled_names
+            enabled_schemas = {
+                item["function"]["name"]: item["function"] for item in tool_schemas(ctx, {})
+            }
+            assert enabled_schemas["computer_desktop_observe"]["parameters"]["required"] == []
+            action_parameters = enabled_schemas["computer_desktop_action"]["parameters"]
+            assert action_parameters["properties"]["tool_name"]["enum"] == [
+                "click",
+                "type_text",
+                "press_key",
+                "hotkey",
+                "scroll",
+            ]
+            assert action_parameters["properties"]["arguments"]["type"] == "object"
+            assert "出站目标未过滤" in enabled_schemas["computer_exec"]["description"]
 
             group_ctx = _context(db, case_id, "research", "group_reply", f"dynamic-group-{case_id}")
             gate_ctx = _context(db, case_id, "research", "efango_gate", f"dynamic-gate-{case_id}")

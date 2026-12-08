@@ -53,10 +53,12 @@ ALLOWED_DEVICE_SCOPES = frozenset(
         "files:read",
         "files:write",
         "audit:read",
+        "computer:read",
+        "computer:control",
         "device:heartbeat",
     }
 )
-DEFAULT_DEVICE_SCOPES = tuple(sorted(ALLOWED_DEVICE_SCOPES))
+DEFAULT_DEVICE_SCOPES = tuple(sorted(ALLOWED_DEVICE_SCOPES - {"computer:control"}))
 _B64URL_RE = re.compile(r"^[A-Za-z0-9_-]+$")
 
 
@@ -705,6 +707,12 @@ def required_device_scope(method: str, path: str) -> str | None:
             return "approvals:write"
         return None
     if first == "bots":
+        if len(tail) == 5 and tail[2:4] == ["computer", "desktop"]:
+            if method == "GET" and tail[4] == "screenshot":
+                return "computer:read"
+            if method == "POST" and tail[4] == "call":
+                return "computer:control"
+            return None
         if method == "GET" and len(tail) == 1:
             return "bot:read"
         if method == "POST" and len(tail) == 1:

@@ -10,7 +10,7 @@ from typing import Any
 from uuid import uuid4
 
 from fastapi import APIRouter, HTTPException, Query
-from fastapi.responses import StreamingResponse
+from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel, Field
 from app.audit import write_audit
 from app.clock import now_iso
@@ -19,6 +19,7 @@ from app.message_bus import emit
 from app.models import AgentDefinition, Case
 from app.models_computers import BotComputerJob
 from app.services.bot_computer_runtime import (
+    DESKTOP_TOOLS,
     MAX_OUTPUT_BYTES_PER_STREAM,
     BotComputerRuntime,
     ComputerRuntimeError,
@@ -48,6 +49,11 @@ class FileWriteRequest(BaseModel):
 
 class ToolAccessRequest(BaseModel):
     enabled: bool
+
+
+class DesktopCallRequest(BaseModel):
+    tool_name: str = Field(min_length=1, max_length=80)
+    arguments: dict[str, Any]
 
 
 def _status_event(event: dict[str, Any]) -> None:
@@ -251,6 +257,40 @@ def get_bot_computer(case_id: str, bot_slug: str) -> dict[str, Any]:
             except ComputerRuntimeError as exc:
                 files_error = str(exc)
         return {"computer": computer, "files": files, "files_error": files_error}
+
+
+@router.get("/api/cases/{case_id}/bots/{bot_slug}/computer/desktop/screenshot")
+def get_bot_desktop_screenshot(case_id: str, bot_slug: str) -> Response:
+    with open_session() as db:
+        _scope_or_404(db, case_id, bot_slug)
+        try:
+            screenshot = _RUNTIME.desktop_screenshot(db, case_id, bot_slug)
+        except ComputerRuntimeError as exc:
+            _raise_http(exc)
+        if not isinstance(screenshot, bytes) or not screenshot.startswith(b"\x89PNG\r\n\x1a\n"):
+            raise HTTPException(status_code=502, detail="Bot 桌面运行时未返回有效 PNG 截图")
+        return Response(
+            content=screenshot,
+            media_type="image/png",
+            headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"},
+        )
+
+
+@router.post("/api/cases/{case_id}/bots/{bot_slug}/computer/desktop/call")
+def call_bot_desktop_tool(
+    case_id: str, bot_slug: str, body: DesktopCallRequest
+) -> Any:
+    with open_session() as db:
+        _scope_or_404(db, case_id, bot_slug)
+        if body.tool_name not in DESKTOP_TOOLS:
+            raise HTTPException(
+                status_code=422,
+                detail={"code": "desktop_tool_not_allowed", "message": "此桌面工具不在 CUA allowlist 中。"},
+            )
+        try:
+            return _RUNTIME.desktop_call(db, case_id, bot_slug, body.tool_name, body.arguments)
+        except ComputerRuntimeError as exc:
+            _raise_http(exc)
 
 
 @router.post("/api/cases/{case_id}/bots/{bot_slug}/computer/start")

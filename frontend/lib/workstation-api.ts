@@ -13,6 +13,7 @@ export type ComputerStatus = {
   status: "stopped" | "starting" | "running" | "paused" | "failed" | "destroyed" | string;
   driver: string;
   runtime_mode: string;
+  execution_location?: "unselected" | "local_bubblewrap" | "local_rootless_docker" | "remote_rootless_docker" | string;
   persistent: boolean;
   tools_enabled?: boolean;
   workspace: { id: string; root: string };
@@ -34,6 +35,21 @@ export type ComputerResponse = {
   files: ComputerFile[];
 };
 export type ComputerFilesResponse = { path: string; entries: ComputerFile[] };
+
+export type SharedFolderBridge = {
+  id: string;
+  status: string;
+  write_enabled: boolean;
+};
+
+export type SharedFolderOperation = {
+  id: string;
+  operation: string;
+  path: string;
+  content_base64?: string;
+};
+
+export type SharedFolderPollResponse = { operation: SharedFolderOperation | null };
 
 export type CommandJob = {
   id: string;
@@ -219,12 +235,106 @@ function botComputerPath(caseId: string, botSlug: string): string {
   return `${casePath(caseId)}/bots/${encodeURIComponent(botSlug)}/computer`;
 }
 
+function botDesktopPath(caseId: string, botSlug: string): string {
+  return `${botComputerPath(caseId, botSlug)}/desktop`;
+}
+
 async function json<T>(path: string, init?: RequestInit): Promise<T> {
   return parse(await fetch(`${API_BASE}${path}`, init));
 }
 
 export async function getBotComputer(caseId: string, botSlug: string): Promise<ComputerResponse> {
   return json(botComputerPath(caseId, botSlug));
+}
+
+export async function getBotDesktopScreenshot(caseId: string, botSlug: string, signal?: AbortSignal): Promise<Blob> {
+  const response = await fetch(`${API_BASE}${botDesktopPath(caseId, botSlug)}/screenshot`, {
+    headers: { Accept: "image/png" },
+    signal,
+  });
+  if (!response.ok) return parse(response);
+  const contentType = response.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase();
+  if (contentType !== "image/png") {
+    const body = await response.text().catch(() => "");
+    throw new Error(body || `Bot 桌面截图接口返回了 ${contentType || "未知类型"}，预期 image/png。`);
+  }
+  return response.blob();
+}
+
+export async function callBotDesktopTool(
+  caseId: string,
+  botSlug: string,
+  input: { tool_name: "click" | "type_text" | "press_key" | "hotkey" | "scroll"; arguments: Record<string, unknown> },
+): Promise<unknown> {
+  return json(`${botDesktopPath(caseId, botSlug)}/call`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+}
+
+function botSharedFolderPath(caseId: string, botSlug: string): string {
+  return `${botComputerPath(caseId, botSlug)}/shared`;
+}
+
+async function sharedFolderRequest<T>(
+  caseId: string,
+  botSlug: string,
+  accessToken: string,
+  suffix: string,
+  init?: RequestInit,
+): Promise<T> {
+  const headers = new Headers(init?.headers);
+  headers.set("Authorization", `Bearer ${accessToken}`);
+  return parse(await fetch(`${API_BASE}${botSharedFolderPath(caseId, botSlug)}${suffix}`, { ...init, headers }));
+}
+
+export async function connectBotSharedFolder(
+  caseId: string,
+  botSlug: string,
+  input: { write_enabled: boolean },
+): Promise<{ bridge: SharedFolderBridge; access_token: string }> {
+  const result = await json<{
+    session_id: string;
+    token: string;
+    write_enabled: boolean;
+  }>(`${botSharedFolderPath(caseId, botSlug)}/connect`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+  return {
+    bridge: { id: result.session_id, status: "connected", write_enabled: result.write_enabled },
+    access_token: result.token,
+  };
+}
+
+export async function pollBotSharedFolder(caseId: string, botSlug: string, accessToken: string): Promise<SharedFolderPollResponse> {
+  return sharedFolderRequest(caseId, botSlug, accessToken, "/operations/next", { method: "GET" });
+}
+
+export async function heartbeatBotSharedFolder(caseId: string, botSlug: string, accessToken: string): Promise<unknown> {
+  return sharedFolderRequest(caseId, botSlug, accessToken, "/heartbeat", { method: "POST" });
+}
+
+export async function completeBotSharedFolderOperation(
+  caseId: string,
+  botSlug: string,
+  accessToken: string,
+  operationId: string,
+  input: { ok: boolean; result?: unknown; error?: string },
+): Promise<unknown> {
+  return sharedFolderRequest(
+    caseId,
+    botSlug,
+    accessToken,
+    `/operations/${encodeURIComponent(operationId)}/complete`,
+    { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input) },
+  );
+}
+
+export async function disconnectBotSharedFolder(caseId: string, botSlug: string, accessToken: string): Promise<unknown> {
+  return sharedFolderRequest(caseId, botSlug, accessToken, "/disconnect", { method: "POST" });
 }
 
 export async function listBotFiles(caseId: string, botSlug: string, relativePath = "."): Promise<ComputerFilesResponse> {

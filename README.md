@@ -12,7 +12,7 @@ AI 法律辅助参考，正式提交前建议由执业律师复核。
 
 ## Grok Bot 风格聊天
 
-交互形态参考 [xAI 对 Grok Bot 的介绍](https://grok.com/news/introducing-grok-bot)；Bot 可使用本机按案卷和 Bot 隔离的工作区，不提供云电脑或桌面浏览器。
+交互形态参考 [xAI 对 Grok Bot 的介绍](https://grok.com/news/introducing-grok-bot)；每个 Bot 可使用按案卷和 Bot 隔离的 Linux 图形桌面容器、浏览器和持久工作区。电脑运行在应用主机的 rootless Docker 上，也可通过 SSH 使用独立沙盒主机；用户电脑通过明确授权的浏览器文件桥或文件导入/导出接口传递文件。
 
 - 第一条消息会自动建立会话案卷，并根据文字中的明确线索选择案件类型；未识别时保留为综合劳动争议。
 - 回复通过 OpenAI 兼容的流式接口逐段显示。无 API Key、模型流中断、输出截断或返回异常时会明确报错，不会生成模拟回复。
@@ -31,13 +31,17 @@ AI 法律辅助参考，正式提交前建议由执业律师复核。
 
 完整能力对照、官方来源与本机中转边界见 [Grok Bot 能力对照](docs/GROK_BOT_PARITY.md)。
 
-用户提及的 OpenMausBot、nightly-labs/openbot、Rakazo、Codync、CopilotKit/OpenBot 和 OnlyTerp/opengrok 的功能、源码设计与许可证核验见[开源 Agent 项目核验与差距](docs/OPEN_SOURCE_AGENT_COMPARISON.md)。实现按各自许可证核验后独立完成，不复制带有非商业许可或单独企业许可的源码。当前仍是本机单用户应用，没有多用户账号、租户隔离、云电脑或浏览器自动化服务。
+用户提及的 OpenMausBot、nightly-labs/openbot、Rakazo、Codync、CopilotKit/OpenBot 和 OnlyTerp/opengrok 的功能、源码设计与许可证核验见[开源 Agent 项目核验与差距](docs/OPEN_SOURCE_AGENT_COMPARISON.md)。实现按各自许可证核验后独立完成，不复制带有非商业许可或单独企业许可的源码。当前仍是本机单用户应用，没有多用户账号、租户隔离、托管云电脑或通用浏览器自动化服务；每个 Bot 的 CUA 图形桌面需部署在配置好的 rootless Docker 主机上。
 
 专家工作队列最多并行运行三个任务；首轮完成事实整理后，证据分析与法规检索并行推进，两项都完成后才开始对抗审查。聊天请求遇到已有协作任务时会排到当前任务之后再回复。上传单文件限制为 20MiB，批量最多 10 份、总计 40MiB；DOCX/XLSX 解压总量限制为 64MiB；PDF 最多 300 页、累计可提取文本最多 500,000 字符。扫描页及 PNG/JPEG/TIFF/WebP/BMP 图片由本机离线中文 OCR 识别；HEIC/HEIF 在受支持平台启用。每份 PDF 最多处理 30 个扫描页，图片每帧最多 2,000 万像素，单次 OCR 最长 120 秒。识别内容会标出来源、平均置信度和低置信行数，引用前须对照原件核验；OCR 未识别时仍可查看并下载原件。
 
-### 本机文件中转
+### Bot 电脑与用户电脑文件桥
 
-Bot 的电脑工作区在运行应用的主机上，以每个「案卷 + Bot」分开的 rootless 容器或 bubblewrap 沙盒隔离；它没有桌面浏览器，也不能扫描宿主机其他目录。用户通过浏览器的文件选择器或拖放，把明确选中的材料传入当前案卷；Bot 读取案卷中允许的文本，电脑工具只访问其独立工作区。用户可以在电脑面板中明确导入工作区文件，下载生成的 Word 文书由用户在浏览器中发起。
+每个「案卷 + Bot」有独立的 rootless Docker 桌面容器、专属工作区卷和专属网络。图形桌面使用固定 digest 的 Ubuntu/XFCE/Xvfb 桌面镜像和 SHA-256 固定的 CUA Driver；VNC/桌面端口不发布到宿主机，截图和鼠标/键盘操作经案卷 + Bot 作用域校验后的 API 中转。容器限制为 2 CPU、2 GiB 内存、2 GiB swap、1024 个 PID 和 1 GiB 共享内存；Bot 间 bridge 网络互相隔离，桌面允许外网访问浏览器，但没有过滤局域网、宿主机网关或私网目的地址。容器没有宿主机目录挂载；不要把密码或凭据保存在 Bot 浏览器里。暂停/恢复保留工作区卷；销毁电脑会删除对应容器、工作区卷和专属网络。
+
+桌面应用可把用户电脑作为文件桥：用户在 Bot 电脑面板里通过浏览器目录选择器为当前「案卷 + Bot」单独授权文件夹。浏览器主动轮询服务端的受限文件操作队列，并在所选目录内执行 list/read/write；服务端不读取或挂载本机绝对路径。读权限默认开启；写入需要用户显式选中读写目录并启用写授权。桥接仅在浏览器页面保持打开并在线时可用；断开会吊销短效令牌、取消未完成操作。操作内容会暂存在本机 SQLite 中，Bot 取走后立即清除；若 Bot 未取走，完成结果在 5 分钟后清除。案卷删除会先清除所有桥接内容。SQLite WAL 文件和备份不保证物理安全擦除，因此这不是安全擦除承诺。普通导入/导出仍可使用电脑面板中的文件选择器，上传和下载只作用于当前 Bot 工作区。
+
+若 rootless Docker 不可用，bubblewrap 仍可提供逐命令隔离和文件工作区，但不提供图形桌面；需要图形桌面时必须使用 rootless Docker。本地 Docker 在应用主机上运行；如需把运算放在用户电脑以外的独立主机，可将 `BOT_COMPUTER_DOCKER_HOST` 配为 `ssh://user@host[:port]`，并由后端进程用户预先配置 SSH 密钥、known_hosts 和该主机的 rootless Docker。SSH 地址不得包含密码。即使使用独立主机，用户选定文件夹仍只经浏览器文件桥 API 读写，不会作为宿主目录挂载进 Bot 容器。
 
 案卷数据库和上传原件默认保存在运行应用的电脑上。启用模型功能时，聊天内容、案卷摘要和相关材料文本会发送到 `.env` 中配置的 `LLM_BASE_URL` 服务商；该服务商的隐私和数据保留规则同样适用。处理真实个人信息前，应先取得必要授权并评估所选模型服务商的数据条款。
 
@@ -45,7 +49,7 @@ Bot 的电脑工作区在运行应用的主机上，以每个「案卷 + Bot」�
 
 ### Bot 电脑、MCP 连接器与手机配对
 
-- 每个 Bot 在每个案卷中拥有独立工作区。运行时优先使用可访问的 rootless Docker；没有 rootless Docker 时使用本机 bubblewrap 隔离进程。Docker 模式保留容器与卷，bubblewrap 模式保留工作区文件并逐命令隔离。电脑支持启动、暂停、恢复、销毁、命令输出和文件管理；默认不允许 Bot 自主调用电脑工具，用户可为运行中的 Bot 单独启用。电脑命令和文件 API 都绑定案卷与 Bot；工作区网络不可用，命令和输出受时长、字节数限制。
+- 每个 Bot 在每个案卷中拥有独立图形桌面容器和持久工作区卷。默认使用固定版本的 CUA 桌面镜像；没有 rootless Docker 时 bubblewrap 只提供文本命令/文件能力，不会伪装成图形桌面。电脑支持启动、暂停、恢复、销毁、桌面截图、有限 CUA 输入、命令输出和文件管理；Bot 的电脑工具默认关闭，用户需明确启用。电脑命令、桌面、文件和浏览器目录桥都绑定案卷 + Bot。每 Bot 专属 bridge 禁止容器间互访，但为浏览器保留外网出口；运行环境不挂载任意宿主路径。
 - MCP 连接器支持 Streamable HTTP OAuth 与本机隔离 stdio。工具发现和调用受案卷、Bot 授权控制；写入工具需用户审批。OAuth 凭证和 stdio 参数在 SQLite 中以 `MCP_CONNECTOR_ENCRYPTION_KEY` 加密；第三方 Client ID/Secret 只从服务器环境变量读取。stdio 每次请求都在 Bubblewrap 中运行独立进程和临时 workspace，不保留跨请求进程状态；该临时目录按案卷、Bot 和连接器隔离，不挂载 Bot 的持久电脑工作区。不开放网络或任意宿主路径，只只读挂载 `/usr` 和临时 workspace，并通过 sealed memfd 单文件只读 bind 传入请求配置。stdio 必须配置精确可执行文件 allowlist `MCP_STDIO_ALLOWED_COMMANDS`（JSON 数组，最终可执行文件必须在 `/usr`），并且每个选用的环境变量名还须列入 `MCP_STDIO_ENV_ALLOWLIST`；变量值只在内存中暂存并经该只读 bind 传入。proxy 和 MCP 服务进程在独立 user/PID namespace 内使用硬限制：每个进程 `RLIMIT_CPU` soft 最多 30 秒、hard 为 soft + 1 秒；每个进程 AS 768 MiB、NPROC 8（仅限私有 user namespace 内）、NOFILE 128、FSIZE 64 MiB、CORE 0。请求另有最多 60 秒墙钟超时；这些限制不构成聚合 CPU/内存配额，当前没有 cgroup 聚合内存保证。最多 2 个并发 stdio 请求；跨进程 scope 锁和并发槽只对共享同一锁目录及文件系统的服务实例生效，等待 250 ms 后繁忙请求以 429 失败。不得把凭据写进 argv；使用 allowlist 环境变量。stdio 不支持 OAuth，也不保留 MCP 进程会话。若 Bubblewrap、memfd/seal、user/PID namespace 或上述资源限制不可用，stdio 请求会失败关闭。HTTP endpoint 和本机 stdio 命令都应只登记可信来源；当前部署仍是单用户信任模型，不适合让不可信用户注册连接器。保存 OAuth 加密密钥时请妥善备份；更换密钥后，已有令牌和加密参数无法解密。
 - 手机配对由本机所有者发起：选择案卷和权限后生成短时一次性二维码；设备令牌绑定这些案卷与权限，并可在配对管理界面吊销。远程控制要求 HTTPS、受信 Host、CORS 来源和已配对令牌。设备配对不是用户账号系统；电脑关闭或网络不可达时无法访问。
 
@@ -106,7 +110,7 @@ npm run start -- --hostname 127.0.0.1 --port 3000
 
 这里需要 `--no-proxy-headers`：应用自行校验 Caddy 发来的 `X-Forwarded-Host` 和 `X-Forwarded-Proto`，并用 `REMOTE_CONTROL_TRUSTED_PROXY_IPS` 对照直接连接它的代理 IP。若代理运行在另一主机或容器网络，填入实际代理源 IP/CIDR；不要信任整个公网或局域网网段。Caddy 应覆盖并清理客户端自带的 `X-Forwarded-Host`、`X-Forwarded-Proto`，只允许 HTTPS 入口。`REMOTE_CONTROL_PUBLIC_BASE_URL` 是二维码打开的前端地址；`REMOTE_CONTROL_API_BASE_URL` 是手机访问的 API 地址，本例同域，因此相同。跨域拆分前后端时，两者都要使用 HTTPS，并把相应域名加入 `REMOTE_CONTROL_ALLOWED_HOSTS` 与 `REMOTE_CONTROL_ALLOWED_ORIGINS`。
 
-远程部署前还需配置稳定的 SQLite 数据目录、上传和 Bot 工作区备份，以及 rootless Docker 或 bubblewrap。rootless Docker 通常使用用户级 Unix socket；如默认 `/var/run/docker.sock` 不是 rootless daemon，请把 `BOT_COMPUTER_DOCKER_HOST` 设为实际用户 socket 路径。启用 OAuth 的 HTTP MCP 连接器需要配置其 `client_secret_env` 对应的后端环境变量；Client ID 可保存为公开标识，也可通过 `client_id_env` 从环境读取。本机启动脚本不会启动 Caddy、不会创建 TLS 证书，也不会绑定公网地址；勿通过把 `HOST` 改成 `0.0.0.0` 来绕过限制。
+远程部署前还需配置稳定的 SQLite 数据目录、上传和 Bot 工作区备份，以及 rootless Docker。rootless Docker 通常使用用户级 Unix socket；如默认 `/var/run/docker.sock` 不是 rootless daemon，请把 `BOT_COMPUTER_DOCKER_HOST` 设为实际 socket 路径。需要独立沙盒主机时可用 `BOT_COMPUTER_DOCKER_HOST=ssh://sandbox@bot-host.example[:port]`；SSH 密钥与主机指纹须由后端运行用户在 `~/.ssh/config`、密钥文件/agent 和 `known_hosts` 中配置。远程 Docker daemon 必须启用 rootless 模式，且要预先创建可信的 Linux 主机。启用 OAuth 的 HTTP MCP 连接器需要配置其 `client_secret_env` 对应的后端环境变量；Client ID 可保存为公开标识，也可通过 `client_id_env` 从环境读取。本机启动脚本不会启动 Caddy、不会创建 TLS 证书，也不会绑定公网地址；勿通过把 `HOST` 改成 `0.0.0.0` 来绕过限制。
 
 ## 目录
 
@@ -157,7 +161,7 @@ aleggo-efango/
 .venv/bin/python -m pytest -q
 ```
 
-2026-12-08 本轮后端全量回归：**116 passed**。本轮前端 `npx tsc --noEmit` 与 `npm run build` 均通过，构建生成 `/` 与 `/remote` 页面。模块级验证方式见 [Grok Bot 能力对照](docs/GROK_BOT_PARITY.md)。
+2026-12-08 本轮后端全量回归：**146 passed**。本轮前端 `npx tsc --noEmit` 与 `npm run build` 均通过，构建生成 `/` 与 `/remote` 页面。模块级验证方式见 [Grok Bot 能力对照](docs/GROK_BOT_PARITY.md)。
 
 覆盖：五名专员经消息总线协作并在初始材料上进入 `waiting_user`；重启后 SQLite 仍有案卷、消息、事实和审计；补件后审查通过并生成带免责声明和法条原文的方案与申请书；策略审核与回滚；无 Key 时不崩溃；动态专员实际接任务，越权、冒用内置身份和人数上限被拒绝；主动消息在用户未发言时落库且 SSE 可重放；PDF 解析失败会要求可检索文本；法条与知识库不一致不能成为已确认出处或签发终稿；补件不重复同一主动消息和未关闭待办；轮次上限与任务超时会停止并通知；SSE 缺口先回源再续订；未授权专员不能检索或写事实；停止运行会落盘。
 

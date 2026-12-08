@@ -66,7 +66,7 @@ import { BotRoutineManager } from "./BotRoutineManager";
 import { BotSkillManager } from "./BotSkillManager";
 import { BotGroupsPanel } from "./BotGroupsPanel";
 import { AgentMemoryPanel } from "./AgentMemoryPanel";
-import { BotComputerWorkspace } from "./BotComputerWorkspace";
+import { BotDesktopView } from "./BotDesktopView";
 import { ConnectorManager } from "./ConnectorManager";
 import { DevicePairingPanel } from "./DevicePairingPanel";
 
@@ -1075,7 +1075,7 @@ export function Workspace() {
                     </select>
                   </label>
                   {selectedBot ? (
-                    <BotComputerWorkspace caseId={detail.id} botSlug={selectedBot.slug} botName={selectedBot.display_name} />
+                    <BotDesktopView caseId={detail.id} botSlug={selectedBot.slug} botName={selectedBot.display_name} />
                   ) : <p className="rounded-xl border border-dashed border-slate-300 p-5 text-sm text-slate-600">此案卷没有可用 Bot。</p>}
                 </div>
               );

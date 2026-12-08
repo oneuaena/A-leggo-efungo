@@ -22,6 +22,8 @@ from app.models_connectors import (
 )
 from app.models_pairing import DevicePairingChallenge, PairedDevice
 from app.models_routine_runs import BotRoutineRun
+from app.models_shared_bridge import BotSharedBridgeSession, BotSharedFileOperation
+from app.services.shared_folder_bridge import bridge_is_live
 from tests.harness import running_app
 
 pytestmark = pytest.mark.asyncio
@@ -365,3 +367,143 @@ async def test_case_delete_preserves_oauth_credentials_and_files_until_provider_
         with Session(get_engine()) as db:
             assert db.get(Case, case_id) is None
             assert db.get(ConnectorCredential, "provider-revoke-credential") is None
+
+
+async def test_case_delete_revokes_shared_bridge_and_cancels_pending_operations_for_retry(
+    tmp_path, monkeypatch
+):
+    async with running_app(tmp_path / "case-shared-bridge-cleanup.db") as client:
+        case_response = await client.post("/api/cases", json={"title": "共享目录删除", "summary": ""})
+        assert case_response.status_code == 200
+        case_id = case_response.json()["id"]
+        bot_response = await client.post(
+            f"/api/cases/{case_id}/bots",
+            json={
+                "name": "Shared folder bot",
+                "role": "共享文件桥接测试",
+                "mandate": "只在用户授权的共享目录里读取文件。",
+                "tool_allowlist": [],
+            },
+        )
+        assert bot_response.status_code == 200, bot_response.text
+        bot_slug = bot_response.json()["slug"]
+        base = f"/api/cases/{case_id}/bots/{bot_slug}/computer/shared"
+        connected = await client.post(f"{base}/connect", json={"write_enabled": True})
+        assert connected.status_code == 200, connected.text
+        token = connected.json()["token"]
+
+        leased_response = await client.post(
+            f"{base}/operations",
+            json={
+                "operation": "write",
+                "path": "drafts/claim.txt",
+                "content_base64": "cHJpdmF0ZSB3cml0ZQ==",
+            },
+        )
+        pending_response = await client.post(
+            f"{base}/operations", json={"operation": "read", "path": "evidence/source.txt"}
+        )
+        assert leased_response.status_code == pending_response.status_code == 200
+        leased_id = leased_response.json()["id"]
+        pending_id = pending_response.json()["id"]
+        poll = await client.get(f"{base}/operations/next", headers={"Authorization": f"Bearer {token}"})
+        assert poll.status_code == 200 and poll.json()["operation"]["id"] == leased_id
+        completed_write = await client.post(
+            f"{base}/operations/{leased_id}/complete",
+            headers={"Authorization": f"Bearer {token}"},
+            json={"ok": True, "result": {"written_bytes": len(b"private write")}},
+        )
+        assert completed_write.status_code == 200, completed_write.text
+        poll = await client.get(f"{base}/operations/next", headers={"Authorization": f"Bearer {token}"})
+        assert poll.status_code == 200 and poll.json()["operation"]["id"] == pending_id
+        completed_read = await client.post(
+            f"{base}/operations/{pending_id}/complete",
+            headers={"Authorization": f"Bearer {token}"},
+            json={
+                "ok": True,
+                "result": {
+                    "content_base64": "cHJpdmF0ZSByZWFk",
+                    "size_bytes": len(b"private read"),
+                },
+            },
+        )
+        assert completed_read.status_code == 200, completed_read.text
+        queued_response = await client.post(
+            f"{base}/operations", json={"operation": "read", "path": "evidence/pending.txt"}
+        )
+        assert queued_response.status_code == 200, queued_response.text
+        queued_id = queued_response.json()["id"]
+
+        with Session(get_engine()) as db:
+            db.add(
+                BotComputer(
+                    id="computer-for-bridge-cleanup",
+                    case_id=case_id,
+                    bot_slug=bot_slug,
+                    driver="bwrap",
+                    status="running",
+                )
+            )
+            db.commit()
+
+        from app.routers.bot_computers import _RUNTIME
+
+        def fail_destroy(_db, _case_id: str, _bot_slug: str):
+            raise RuntimeError("sandbox cleanup is temporarily unavailable")
+
+        monkeypatch.setattr(_RUNTIME, "destroy", fail_destroy)
+        failed = await client.delete(f"/api/cases/{case_id}")
+        assert failed.status_code == 409
+
+        with Session(get_engine()) as db:
+            case = db.get(Case, case_id)
+            bridge = db.get(BotSharedBridgeSession, connected.json()["session_id"])
+            leased = db.get(BotSharedFileOperation, leased_id)
+            completed = db.get(BotSharedFileOperation, pending_id)
+            pending = db.get(BotSharedFileOperation, queued_id)
+            assert case is not None and case.status == "deleting"
+            assert bridge is not None
+            assert bridge.token_hash is None
+            assert bridge.write_enabled is False
+            assert bridge.disconnected_at is not None
+            assert bridge.lease_expires_at == bridge.disconnected_at
+            assert bridge_is_live(db, case_id, bot_slug) is False
+            assert leased is not None and leased.status == "completed"
+            assert completed is not None and completed.status == "completed"
+            assert leased.result_json is None and completed.result_json is None
+            for operation in (leased, completed, pending):
+                assert operation is not None
+                assert operation.status in {"completed", "cancelled"}
+                if operation.status == "cancelled":
+                    assert operation.error == "case_deleted"
+                    assert operation.completed_at is not None
+                    assert operation.lease_expires_at is None
+                assert operation.content_base64 is None
+                assert operation.result_json is None
+
+        def allow_destroy(db, current_case_id: str, current_bot_slug: str):
+            row = _RUNTIME.get_row(db, current_case_id, current_bot_slug)
+            assert row is not None
+            row.status = "destroyed"
+            row.tools_enabled = False
+            db.add(row)
+            db.commit()
+            return row
+
+        monkeypatch.setattr(_RUNTIME, "destroy", allow_destroy)
+        deleted = await client.delete(f"/api/cases/{case_id}")
+        assert deleted.status_code == 200, deleted.text
+        assert deleted.json()["shared_folder_bridge_cleanup"] == {
+            "bridge_sessions_invalidated": 1,
+            # Cancellation and token invalidation happen on the first delete
+            # attempt, before runtime destruction; this retry only completes it.
+            "operations_cancelled": 0,
+        }
+        assert deleted.json()["deleted_records"]["shared_file_operations"] == 3
+        assert deleted.json()["deleted_records"]["shared_bridge_sessions"] == 1
+        with Session(get_engine()) as db:
+            assert db.get(Case, case_id) is None
+            assert db.get(BotSharedBridgeSession, connected.json()["session_id"]) is None
+            assert db.get(BotSharedFileOperation, leased_id) is None
+            assert db.get(BotSharedFileOperation, pending_id) is None
+            assert db.get(BotSharedFileOperation, queued_id) is None

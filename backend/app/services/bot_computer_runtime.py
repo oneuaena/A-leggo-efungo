@@ -17,11 +17,13 @@ import re
 import shutil
 import signal
 import stat
+import struct
 import subprocess
 import threading
 import time
 import tarfile
 import tempfile
+from urllib.parse import urlsplit
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Any, Callable
@@ -42,10 +44,41 @@ MAX_ARGV_BYTES = 8192
 MAX_OUTPUT_BYTES_PER_STREAM = 32 * 1024
 MAX_PROCESS_OUTPUT_LIMIT = 4 * 1024 * 1024
 MAX_FILE_BYTES = 1024 * 1024
+MAX_SHARED_TRANSFER_BYTES = 10 * 1024 * 1024
+MAX_SHARED_TRANSFER_BASE64_BYTES = 4 * ((MAX_SHARED_TRANSFER_BYTES + 2) // 3)
 MAX_WORKSPACE_BYTES = 256 * 1024 * 1024
 MAX_WORKSPACE_ENTRIES = 10_000
 MAX_LIST_ENTRIES = 500
-DEFAULT_IMAGE = "python:3.12-alpine"
+CUA_DRIVER_VERSION = "0.58.1"
+BASE_DESKTOP_IMAGE = (
+    "ghcr.io/trycua/linux:24.04@sha256:"
+    "a54f40c5d5153d7d93b401081282d0aadc143bfb4352ea4efe65a3b135a0ae01"
+)
+DEFAULT_IMAGE = "localhost/aleggo-efango/bot-desktop:0.58.1-1"
+LEGACY_DEFAULT_IMAGES = frozenset({"python:3.12-alpine"})
+DESKTOP_IMAGE_LABEL = "com.aleggo.bot-desktop"
+DESKTOP_DRIVER_LABEL = "com.aleggo.cua-driver"
+DESKTOP_BUILD_CONTEXT = BACKEND_ROOT / "docker" / "bot-computer"
+CUA_EXECUTABLE = "/usr/local/libexec/aleggo/cua-driver"
+CUA_SOCKET = "/run/cua-desktop/aleggo-cua.sock"
+INTERNAL_VIEWER_PORT = 6901
+MAX_DESKTOP_SCREEN_BYTES = 4 * 1024 * 1024
+DESKTOP_TOOLS = frozenset(
+    {
+        "click",
+        "double_click",
+        "right_click",
+        "type_text",
+        "press_key",
+        "hotkey",
+        "scroll",
+        "get_desktop_state",
+        "get_accessibility_tree",
+        "list_windows",
+        "launch_app",
+    }
+)
+DESKTOP_ACTION_TOOLS = frozenset({"click", "type_text", "press_key", "hotkey", "scroll"})
 ALLOWED_EXECUTABLES = frozenset(
     {"pwd", "ls", "cat", "head", "tail", "wc", "mkdir", "touch", "cp", "mv", "rm", "python", "python3"}
 )
@@ -163,6 +196,100 @@ def normalize_relative_path(value: str, *, allow_empty: bool = False) -> str:
     return "/".join(parts)
 
 
+def normalize_desktop_action(tool_name: str, arguments: dict[str, Any]) -> tuple[str, dict[str, Any]]:
+    """Validate the small, explicit set of desktop actions exposed to users and Bots."""
+    if tool_name not in DESKTOP_ACTION_TOOLS or not isinstance(arguments, dict):
+        raise ComputerRuntimeError("不支持此 Bot 桌面操作", 400)
+
+    target = {"kind": "desktop", "display_id": "primary"}
+    if tool_name == "click":
+        allowed = {"x", "y", "mouse_button", "click_count"}
+        if set(arguments) - allowed:
+            raise ComputerRuntimeError("点击参数包含不支持的字段", 400)
+        x, y = arguments.get("x"), arguments.get("y")
+        button = arguments.get("mouse_button", "left")
+        count = arguments.get("click_count", 1)
+        if (
+            isinstance(x, bool)
+            or not isinstance(x, int)
+            or isinstance(y, bool)
+            or not isinstance(y, int)
+            or not 0 <= x <= 8192
+            or not 0 <= y <= 8192
+        ):
+            raise ComputerRuntimeError("点击坐标必须是 0–8192 之间的整数", 400)
+        if button not in {"left", "right", "middle"}:
+            raise ComputerRuntimeError("点击按键必须是 left、right 或 middle", 400)
+        if isinstance(count, bool) or not isinstance(count, int) or not 1 <= count <= 3:
+            raise ComputerRuntimeError("点击次数必须是 1–3", 400)
+        return "click", {
+            "x": x,
+            "y": y,
+            "button": button,
+            "count": count,
+            "target": target,
+            "delivery_mode": "foreground",
+        }
+
+    if tool_name == "type_text":
+        if set(arguments) != {"text"}:
+            raise ComputerRuntimeError("文本输入参数无效", 400)
+        value = arguments.get("text")
+        if not isinstance(value, str) or len(value) > 4000 or "\x00" in value:
+            raise ComputerRuntimeError("输入文本不能为空字符且最多 4000 字符", 400)
+        return "type_text", {"text": value, "target": target}
+
+    if tool_name == "press_key":
+        if set(arguments) != {"key"}:
+            raise ComputerRuntimeError("按键参数无效", 400)
+        key = arguments.get("key")
+        if not isinstance(key, str) or not re.fullmatch(r"[A-Za-z0-9_.+-]{1,32}", key):
+            raise ComputerRuntimeError("按键名称格式无效", 400)
+        return "press_key", {"key": key, "target": target}
+
+    if tool_name == "hotkey":
+        if set(arguments) != {"keys"}:
+            raise ComputerRuntimeError("快捷键参数无效", 400)
+        keys = arguments.get("keys")
+        if (
+            not isinstance(keys, list)
+            or not 2 <= len(keys) <= 4
+            or any(not isinstance(key, str) or not re.fullmatch(r"[A-Za-z0-9_.+-]{1,32}", key) for key in keys)
+        ):
+            raise ComputerRuntimeError("快捷键必须包含 2–4 个有效按键名称", 400)
+        return "hotkey", {"keys": keys, "target": target}
+
+    if set(arguments) != {"x", "y", "direction", "pixels"}:
+        raise ComputerRuntimeError("滚动参数无效", 400)
+    x, y = arguments.get("x"), arguments.get("y")
+    direction, pixels = arguments.get("direction"), arguments.get("pixels")
+    if (
+        isinstance(x, bool)
+        or not isinstance(x, int)
+        or isinstance(y, bool)
+        or not isinstance(y, int)
+        or not 0 <= x <= 8192
+        or not 0 <= y <= 8192
+    ):
+        raise ComputerRuntimeError("滚动坐标必须是 0–8192 之间的整数", 400)
+    if direction not in {"up", "down", "left", "right"}:
+        raise ComputerRuntimeError("滚动方向无效", 400)
+    if isinstance(pixels, bool) or not isinstance(pixels, int) or not 1 <= pixels <= 2000:
+        raise ComputerRuntimeError("滚动像素数必须是 1–2000", 400)
+    # CUA Driver's scroll tool accepts wheel increments. Keep the public API in
+    # pixels and map to a bounded number of wheel increments.
+    amount = max(1, min(20, round(pixels / 100)))
+    return "scroll", {
+        "x": x,
+        "y": y,
+        "direction": direction,
+        "by": "line",
+        "amount": amount,
+        "target": target,
+        "delivery_mode": "foreground",
+    }
+
+
 def _bounded_capture(
     argv: list[str],
     *,
@@ -172,13 +299,14 @@ def _bounded_capture(
     on_output: Callable[[str, bytes], None] | None = None,
     scope_key: tuple[str, str] | None = None,
     pass_fds: tuple[int, ...] = (),
+    stdin_data: bytes | None = None,
 ) -> _Capture:
     """Run argv without a shell and drain both pipes while bounding retained output."""
     started = time.monotonic()
     try:
         process = subprocess.Popen(
             argv,
-            stdin=subprocess.DEVNULL,
+            stdin=subprocess.PIPE if stdin_data is not None else subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             env=env,
@@ -229,6 +357,29 @@ def _bounded_capture(
     stderr_thread = threading.Thread(target=drain, args=(process.stderr, "stderr"), daemon=True)
     stdout_thread.start()
     stderr_thread.start()
+    stdin_thread = None
+    if stdin_data is not None:
+        def write_stdin() -> None:
+            try:
+                if process.stdin is not None:
+                    view = memoryview(stdin_data)
+                    while view:
+                        written = process.stdin.write(view[:64 * 1024])
+                        if written is None or written <= 0:
+                            break
+                        view = view[written:]
+                    process.stdin.flush()
+            except (BrokenPipeError, OSError):
+                pass
+            finally:
+                if process.stdin is not None:
+                    try:
+                        process.stdin.close()
+                    except OSError:
+                        pass
+
+        stdin_thread = threading.Thread(target=write_stdin, daemon=True)
+        stdin_thread.start()
     timed_out = False
     try:
         process.wait(timeout=timeout_seconds)
@@ -248,6 +399,8 @@ def _bounded_capture(
             process.wait()
     stdout_thread.join(timeout=2)
     stderr_thread.join(timeout=2)
+    if stdin_thread is not None:
+        stdin_thread.join(timeout=2)
     if process.poll() is None:
         process.kill()
         process.wait()
@@ -276,16 +429,55 @@ def _docker_env() -> dict[str, str]:
 
 class DockerDriver:
     name = "docker"
-    runtime_mode = "persistent-container"
+    runtime_mode = "persistent-desktop"
 
     def __init__(self, host: str | None = None, image: str | None = None) -> None:
         self.host = host or os.environ.get("BOT_COMPUTER_DOCKER_HOST", "unix:///var/run/docker.sock")
-        self.image = image or os.environ.get("BOT_COMPUTER_IMAGE", DEFAULT_IMAGE)
-        if not self.host.startswith("unix://"):
-            raise ComputerUnavailable("Bot 电脑只接受本机 Unix socket 上的 rootless Docker daemon")
+        configured_image = image.strip() if image is not None else os.environ.get("BOT_COMPUTER_IMAGE", "").strip()
+        self.image = (
+            configured_image
+            if image is not None
+            else DEFAULT_IMAGE
+            if configured_image in {"", *LEGACY_DEFAULT_IMAGES}
+            else configured_image
+        )
+        if self.image != DEFAULT_IMAGE:
+            self.runtime_mode = "persistent-container"
+        self.is_remote_host = self.host.startswith("ssh://")
+        self._validate_host(self.host)
         if not _IMAGE_RE.fullmatch(self.image) or ".." in self.image:
             raise ComputerUnavailable("BOT_COMPUTER_IMAGE 格式无效")
         self.binary = shutil.which("docker")
+
+    @staticmethod
+    def _validate_host(host: str) -> None:
+        if host.startswith("unix://"):
+            socket_path = host[len("unix://") :]
+            if not socket_path.startswith("/") or ".." in Path(socket_path).parts or "\x00" in socket_path:
+                raise ComputerUnavailable("BOT_COMPUTER_DOCKER_HOST 的 Unix socket 路径无效")
+            return
+        if host.startswith("ssh://"):
+            try:
+                parsed = urlsplit(host)
+                port = parsed.port
+            except ValueError as exc:
+                raise ComputerUnavailable("BOT_COMPUTER_DOCKER_HOST 的 SSH 地址无效") from exc
+            if (
+                parsed.scheme != "ssh"
+                or not parsed.hostname
+                or parsed.path not in {"", "/"}
+                or parsed.query
+                or parsed.fragment
+                or parsed.password is not None
+                or (port is not None and not 1 <= port <= 65535)
+                or not re.fullmatch(r"[A-Za-z0-9_.:-]+", parsed.hostname)
+                or (parsed.username is not None and not re.fullmatch(r"[A-Za-z0-9_.-]+", parsed.username))
+            ):
+                raise ComputerUnavailable(
+                    "BOT_COMPUTER_DOCKER_HOST 必须是 unix:///绝对路径 或 ssh://user@host[:port]"
+                )
+            return
+        raise ComputerUnavailable("BOT_COMPUTER_DOCKER_HOST 必须是 Unix socket 或 SSH Docker endpoint")
 
     def _argv(self, *args: str) -> list[str]:
         if not self.binary:
@@ -298,6 +490,7 @@ class DockerDriver:
         timeout_seconds: float = 15,
         output_limit: int = 8192,
         on_output: Callable[[str, bytes], None] | None = None,
+        stdin_data: bytes | None = None,
     ) -> _Capture:
         return _bounded_capture(
             self._argv(*args),
@@ -305,6 +498,7 @@ class DockerDriver:
             max_output_bytes=output_limit,
             env=_docker_env(),
             on_output=on_output,
+            stdin_data=stdin_data,
         )
 
     def availability(self) -> tuple[bool, str]:
@@ -319,7 +513,7 @@ class DockerDriver:
             return False, "无法核验 Docker daemon 隔离模式"
         if not any("name=rootless" in str(option).lower() for option in options or []):
             return False, "Docker daemon 未声明 rootless 模式"
-        return True, "rootless Docker 可用"
+        return True, "SSH rootless Docker 可用" if self.is_remote_host else "rootless Docker 可用"
 
     def _command(self, *args: str, timeout_seconds: float = 15, output_limit: int = 8192) -> str:
         result = self._run(*args, timeout_seconds=timeout_seconds, output_limit=output_limit)
@@ -331,13 +525,94 @@ class DockerDriver:
         return result.stdout.strip()
 
     def _image_ready(self) -> None:
-        check = self._run("image", "inspect", self.image, "--format", "{{.Id}}", timeout_seconds=10)
+        check = self._run(
+            "image", "inspect", self.image, "--format", "{{json .}}", timeout_seconds=10, output_limit=64 * 1024
+        )
         if check.exit_code == 0 and check.stdout.strip():
-            return
-        self._command("pull", self.image, timeout_seconds=300, output_limit=16 * 1024)
-        verified = self._run("image", "inspect", self.image, "--format", "{{.Id}}", timeout_seconds=10)
+            try:
+                image = json.loads(check.stdout)
+                labels = image.get("Config", {}).get("Labels", {})
+            except (TypeError, json.JSONDecodeError):
+                labels = {}
+            if self.image != DEFAULT_IMAGE or (
+                labels.get(DESKTOP_IMAGE_LABEL) == "1"
+                and labels.get(DESKTOP_DRIVER_LABEL) == CUA_DRIVER_VERSION
+            ):
+                return
+            raise ComputerUnavailable("本机 Bot 桌面镜像标签与固定的 CUA Driver 版本不匹配")
+
+        if self.image == DEFAULT_IMAGE:
+            dockerfile = DESKTOP_BUILD_CONTEXT / "Dockerfile"
+            if not dockerfile.is_file():
+                raise ComputerUnavailable("Bot 桌面 Dockerfile 不存在；无法构建固定版本的 CUA 桌面镜像")
+            self._command(
+                "build",
+                "--pull",
+                "--tag",
+                self.image,
+                "--file",
+                str(dockerfile),
+                str(DESKTOP_BUILD_CONTEXT),
+                timeout_seconds=1200,
+                output_limit=MAX_OUTPUT_BYTES_PER_STREAM,
+            )
+        else:
+            self._command("pull", self.image, timeout_seconds=300, output_limit=16 * 1024)
+
+        verified = self._run(
+            "image", "inspect", self.image, "--format", "{{json .}}", timeout_seconds=10, output_limit=64 * 1024
+        )
+        try:
+            image = json.loads(verified.stdout)
+            labels = image.get("Config", {}).get("Labels", {})
+        except (TypeError, json.JSONDecodeError):
+            labels = {}
         if verified.exit_code != 0 or not verified.stdout.strip():
-            raise ComputerUnavailable("Bot 电脑镜像拉取后仍无法核验")
+            raise ComputerUnavailable("Bot 电脑镜像拉取或构建后仍无法核验")
+        if self.image == DEFAULT_IMAGE and (
+            labels.get(DESKTOP_IMAGE_LABEL) != "1" or labels.get(DESKTOP_DRIVER_LABEL) != CUA_DRIVER_VERSION
+        ):
+            raise ComputerUnavailable("Bot 桌面镜像构建完成，但 CUA Driver 标签无法核验")
+
+    @staticmethod
+    def _network_name(row: BotComputer) -> str:
+        digest = identity_digest(row.case_id, row.bot_slug)[:24]
+        return f"leggo-net-{digest}-g{row.generation}"
+
+    def _ensure_network(self, row: BotComputer) -> str:
+        name = self._network_name(row)
+        inspected = self._run("network", "inspect", name, "--format", "{{json .}}", timeout_seconds=8)
+        if inspected.exit_code == 0:
+            try:
+                network = json.loads(inspected.stdout)
+            except (TypeError, json.JSONDecodeError) as exc:
+                raise ComputerUnavailable("无法核验 Bot 桌面专属网络") from exc
+            labels = network.get("Labels") or {}
+            options = network.get("Options") or {}
+            if (
+                network.get("Driver") != "bridge"
+                or network.get("Internal") is not False
+                or labels.get("com.aleggo.bot-computer") != "true"
+                or labels.get("com.aleggo.scope") != identity_digest(row.case_id, row.bot_slug)[:24]
+                or options.get("com.docker.network.bridge.enable_icc") != "false"
+            ):
+                raise ComputerUnavailable("Bot 桌面专属网络与当前案卷/Bot 安全标签不匹配")
+            return name
+        self._command(
+            "network",
+            "create",
+            "--driver",
+            "bridge",
+            "--opt",
+            "com.docker.network.bridge.enable_icc=false",
+            "--label",
+            "com.aleggo.bot-computer=true",
+            "--label",
+            f"com.aleggo.scope={identity_digest(row.case_id, row.bot_slug)[:24]}",
+            name,
+            timeout_seconds=15,
+        )
+        return name
 
     def _state(self, row: BotComputer) -> str:
         if not row.container_name:
@@ -367,21 +642,55 @@ class DockerDriver:
         result = self._run("volume", "inspect", row.volume_name, "--format", "{{.Name}}", timeout_seconds=8)
         return result.exit_code == 0 and result.stdout.strip() == row.volume_name
 
+    def _assert_owned_volume(self, row: BotComputer) -> None:
+        if not row.volume_name:
+            raise ComputerUnavailable("Bot 工作区卷名称未初始化")
+        result = self._run("volume", "inspect", row.volume_name, "--format", "{{json .}}", timeout_seconds=8)
+        if result.exit_code != 0:
+            raise ComputerUnavailable("Bot 工作区卷无法核验")
+        try:
+            volume = json.loads(result.stdout)
+            labels = volume.get("Labels") or {}
+        except (TypeError, json.JSONDecodeError) as exc:
+            raise ComputerUnavailable("Bot 工作区卷信息无效") from exc
+        if (
+            labels.get("com.aleggo.bot-computer") != "true"
+            or labels.get("com.aleggo.scope") != identity_digest(row.case_id, row.bot_slug)[:24]
+        ):
+            raise ComputerUnavailable("Bot 工作区卷不属于当前案卷/Bot")
+
+    @staticmethod
+    def _resource_missing(result: _Capture) -> bool:
+        message = (result.stderr or result.stdout).lower()
+        return any(fragment in message for fragment in ("no such", "not found", "does not exist"))
+
     def start(self, row: BotComputer) -> None:
         available, reason = self.availability()
         if not available:
             raise ComputerUnavailable(reason)
         self._image_ready()
+        network_name = self._ensure_network(row)
         state = self._state(row)
-        if state == "running":
-            return
-        if state == "paused":
-            self._command("unpause", row.container_name or "", timeout_seconds=10)
-            return
+        if state in {"running", "paused", "stopped"}:
+            if self._container_matches_runtime(row, network_name):
+                if state == "running":
+                    self._wait_for_desktop(row)
+                    return
+                if state == "paused":
+                    self._command("unpause", row.container_name or "", timeout_seconds=10)
+                    self._wait_for_desktop(row)
+                    return
+                self._command("start", row.container_name or "", timeout_seconds=15)
+                self._wait_for_desktop(row)
+                return
+            self._remove_owned_container(row)
+            state = "missing"
         if state == "unknown":
             raise ComputerUnavailable("无法核验 Bot 电脑容器状态")
         if state == "missing":
             volume_exists = self._volume_exists(row)
+            if volume_exists:
+                self._assert_owned_volume(row)
             if row.workspace_initialized and not volume_exists:
                 raise ComputerUnavailable("Bot 工作区卷缺失；为避免静默清空数据，未自动重建")
             if not volume_exists:
@@ -398,21 +707,105 @@ class DockerDriver:
                 # A missing container with a retained volume may be safely
                 # recreated without changing the Bot's persisted workspace.
                 pass
-            self._create_container(row)
+            self._create_container(row, network_name)
         self._command("start", row.container_name or "", timeout_seconds=15)
         if self._state(row) != "running":
             raise ComputerUnavailable("Docker 未能启动 Bot 电脑")
+        self._wait_for_desktop(row)
 
-    def _create_container(self, row: BotComputer) -> None:
+    def _container_matches_runtime(self, row: BotComputer, network_name: str) -> bool:
+        if not row.container_name or not row.volume_name:
+            return False
+        inspected = self._run(
+            "container", "inspect", row.container_name, "--format", "{{json .}}", timeout_seconds=8, output_limit=64 * 1024
+        )
+        if inspected.exit_code != 0:
+            return False
+        try:
+            data = json.loads(inspected.stdout)
+        except (TypeError, json.JSONDecodeError):
+            raise ComputerUnavailable("无法核验 Bot 桌面容器配置")
+        labels = data.get("Config", {}).get("Labels") or {}
+        host = data.get("HostConfig") or {}
+        mounts = data.get("Mounts") or []
+        scope = identity_digest(row.case_id, row.bot_slug)[:24]
+        owned = labels.get("com.aleggo.bot-computer") == "true" and labels.get("com.aleggo.scope") == scope
+        if not owned:
+            raise ComputerUnavailable("Bot 桌面名称已被不属于当前案卷/Bot 的容器占用")
+        desktop_image = self.image == DEFAULT_IMAGE
+        home_destination = "/home/cua" if desktop_image else "/workspace"
+        home_mount = next(
+            (item for item in mounts if item.get("Destination") == home_destination),
+            None,
+        )
+        network_options = host.get("NetworkMode") == network_name
+        hardening_ok = (
+            bool(host.get("ReadonlyRootfs")) is False
+            and int(host.get("PidsLimit") or 0) >= 1024
+            and int(host.get("Memory") or 0) >= 2 * 1024 * 1024 * 1024
+            and "ALL" in (host.get("CapDrop") or [])
+            and (
+                not desktop_image
+                or {"CHOWN", "SETUID", "SETGID"}.issubset(set(host.get("CapAdd") or []))
+            )
+            and "no-new-privileges:true" in (host.get("SecurityOpt") or [])
+        )
+        return (
+            data.get("Config", {}).get("Image") == self.image
+            and (
+                not desktop_image
+                or labels.get(DESKTOP_IMAGE_LABEL) == "1"
+                and labels.get(DESKTOP_DRIVER_LABEL) == CUA_DRIVER_VERSION
+            )
+            and network_options
+            and home_mount is not None
+            and home_mount.get("Type") == "volume"
+            and home_mount.get("Name") == row.volume_name
+            and home_mount.get("RW") is True
+            and hardening_ok
+        )
+
+    def _remove_owned_container(self, row: BotComputer) -> None:
+        if not row.container_name:
+            return
+        inspect = self._run("container", "inspect", row.container_name, "--format", "{{json .Config.Labels}}", timeout_seconds=8)
+        if inspect.exit_code != 0:
+            if self._resource_missing(inspect):
+                return
+            raise ComputerUnavailable("无法确认 Bot 桌面容器已销毁")
+        try:
+            labels = json.loads(inspect.stdout) or {}
+        except (TypeError, json.JSONDecodeError) as exc:
+            raise ComputerUnavailable("无法核验 Bot 桌面容器所有权") from exc
+        if (
+            labels.get("com.aleggo.bot-computer") != "true"
+            or labels.get("com.aleggo.scope") != identity_digest(row.case_id, row.bot_slug)[:24]
+        ):
+            raise ComputerUnavailable("Bot 桌面名称已被不属于当前案卷/Bot 的容器占用")
+        self._command("container", "rm", "--force", row.container_name, timeout_seconds=20)
+
+    def _create_container(self, row: BotComputer, network_name: str) -> None:
         if not row.container_name or not row.volume_name:
             raise ComputerUnavailable("Bot 电脑资源名称未初始化")
         self._image_ready()
+        is_desktop = self.image == DEFAULT_IMAGE
+        home_mount = "/home/cua" if is_desktop else "/workspace"
+        workdir = "/home/cua/workspace" if is_desktop else "/workspace"
         labels = [
             "--label",
             "com.aleggo.bot-computer=true",
             "--label",
             f"com.aleggo.scope={identity_digest(row.case_id, row.bot_slug)[:24]}",
         ]
+        if is_desktop:
+            labels.extend(
+                [
+                    "--label",
+                    f"{DESKTOP_IMAGE_LABEL}=1",
+                    "--label",
+                    f"{DESKTOP_DRIVER_LABEL}={CUA_DRIVER_VERSION}",
+                ]
+            )
         args = [
             "container",
             "create",
@@ -420,43 +813,187 @@ class DockerDriver:
             row.container_name,
             *labels,
             "--network",
-            "none",
+            network_name,
             "--hostname",
-            "bot-workspace",
+            "bot-desktop",
             "--user",
             "0:0",
-            "--read-only",
             "--cap-drop",
             "ALL",
             "--security-opt",
             "no-new-privileges:true",
             "--pids-limit",
-            "64",
+            "1024",
             "--memory",
-            "536870912",
+            "2147483648",
             "--memory-swap",
-            "536870912",
+            "2147483648",
             "--cpus",
-            "0.5",
+            "2",
             "--shm-size",
-            "16m",
+            "1g",
             "--tmpfs",
-            "/tmp:rw,noexec,nosuid,nodev,size=16777216",
+            "/tmp:rw,exec,nosuid,nodev,size=67108864",
             "--mount",
-            f"type=volume,src={row.volume_name},dst=/workspace",
+            f"type=volume,src={row.volume_name},dst={home_mount}",
             "--workdir",
-            "/workspace",
+            workdir,
             "--env",
-            "HOME=/workspace",
+            f"HOME={'/home/cua' if is_desktop else '/workspace'}",
             "--env",
             "TMPDIR=/tmp",
-            "--entrypoint",
-            "python3",
-            row.image or self.image,
-            "-c",
-            "import time; time.sleep(2147483647)",
         ]
+        if is_desktop:
+            # The upstream entrypoint prepares an owned /run directory and
+            # supervisord starts desktop processes as cua/messagebus. These
+            # namespace-scoped capabilities are only needed during setup and
+            # UID/GID transitions; the desktop processes do not receive them.
+            args.extend(["--cap-add", "CHOWN", "--cap-add", "SETUID", "--cap-add", "SETGID"])
+            args.append(row.image or self.image)
+        else:
+            # Explicitly configured command-only images retain the old shell-free
+            # sleep supervisor, but never advertise graphical desktop support.
+            args.extend(
+                [
+                    "--entrypoint",
+                    "python3",
+                    row.image or self.image,
+                    "-c",
+                    "import time; time.sleep(2147483647)",
+                ]
+            )
         self._command(*args, timeout_seconds=30)
+
+    def _cua_exec_prefix(self, row: BotComputer) -> list[str]:
+        return [
+            "exec",
+            "--user",
+            "1000:1000",
+            "--env",
+            "HOME=/home/cua",
+            "--env",
+            "DISPLAY=:1",
+            "--env",
+            "XDG_RUNTIME_DIR=/run/cua-desktop",
+            "--env",
+            "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/cua-desktop/bus",
+            "--env",
+            "CUA_DRIVER_BROWSER_NO_SANDBOX=1",
+            row.container_name or "",
+        ]
+
+    def _wait_for_desktop(self, row: BotComputer) -> None:
+        if self.image != DEFAULT_IMAGE:
+            return
+        deadline = time.monotonic() + 75
+        last_reason = "CUA Driver 尚未就绪"
+        while time.monotonic() < deadline:
+            status = self._run(
+                *self._cua_exec_prefix(row), CUA_EXECUTABLE, "status", "--socket", CUA_SOCKET,
+                timeout_seconds=5, output_limit=2048,
+            )
+            if status.exit_code == 0 and not status.timed_out:
+                return
+            last_reason = (status.stderr or status.stdout).strip()[:180] or last_reason
+            time.sleep(1)
+        raise ComputerUnavailable(f"Bot 图形桌面已启动，但 CUA Driver 未在 75 秒内就绪：{last_reason}")
+
+    def _cua_tool_call(
+        self,
+        row: BotComputer,
+        tool_name: str,
+        arguments: dict[str, Any],
+        *,
+        screenshot_path: str | None = None,
+    ) -> Any:
+        if self.image != DEFAULT_IMAGE:
+            raise ComputerUnavailable("当前 Bot 电脑镜像没有图形桌面")
+        if tool_name not in DESKTOP_TOOLS:
+            raise ComputerRuntimeError("不支持此 Bot 桌面工具", 400)
+        argv = [
+            *self._cua_exec_prefix(row),
+            CUA_EXECUTABLE,
+            "call",
+            tool_name,
+            json.dumps(arguments, ensure_ascii=False, separators=(",", ":")),
+            "--socket",
+            CUA_SOCKET,
+        ]
+        if screenshot_path is not None:
+            argv.extend(["--screenshot-out-file", screenshot_path])
+        capture = self._run(*argv, timeout_seconds=35, output_limit=128 * 1024)
+        if capture.timed_out:
+            raise ComputerUnavailable("Bot 桌面操作超时；请刷新截图并重试")
+        if capture.exit_code != 0 or capture.stdout_truncated:
+            detail = (capture.stderr or capture.stdout).strip()[:400]
+            raise ComputerUnavailable("CUA Driver 桌面操作失败" + (f"：{detail}" if detail else ""))
+        output = capture.stdout.strip()
+        if not output:
+            return {"status": "completed"}
+        try:
+            return json.loads(output)
+        except json.JSONDecodeError:
+            # Some driver versions print a short human-readable result instead
+            # of a JSON object. Keep it bounded and never treat it as a command.
+            return {"output": output[:4096]}
+
+    @staticmethod
+    def _verify_png(data: bytes) -> None:
+        if not data.startswith(b"\x89PNG\r\n\x1a\n") or len(data) < 24:
+            raise ComputerUnavailable("CUA Driver 未返回有效 PNG 桌面截图")
+        width, height = struct.unpack(">II", data[16:24])
+        if not 1 <= width <= 8192 or not 1 <= height <= 8192:
+            raise ComputerUnavailable("Bot 桌面截图尺寸超出安全上限")
+
+    def desktop_observe(self, row: BotComputer) -> tuple[Any, bytes]:
+        if self._state(row) != "running":
+            raise ComputerConflict("Bot 电脑必须处于运行状态才能读取桌面")
+        screenshot_path = f"/tmp/aleggo-desktop-{uuid4().hex}.png"
+        try:
+            state = self._cua_tool_call(
+                row,
+                "get_desktop_state",
+                {},
+                screenshot_path=screenshot_path,
+            )
+            capture = self._run(
+                *self._cua_exec_prefix(row),
+                "python3",
+                "-c",
+                "import base64,pathlib,sys; print(base64.b64encode(pathlib.Path(sys.argv[1]).read_bytes()).decode('ascii'))",
+                screenshot_path,
+                timeout_seconds=12,
+                output_limit=((MAX_DESKTOP_SCREEN_BYTES + 2) // 3) * 4 + 16,
+            )
+            if capture.timed_out or capture.exit_code != 0 or capture.stdout_truncated:
+                raise ComputerUnavailable("Bot 桌面截图读取失败")
+            try:
+                screenshot = base64.b64decode(capture.stdout.strip(), validate=True)
+            except (ValueError, base64.binascii.Error) as exc:
+                raise ComputerUnavailable("Bot 桌面截图编码无效") from exc
+            if len(screenshot) > MAX_DESKTOP_SCREEN_BYTES:
+                raise ComputerUnavailable("Bot 桌面截图超过 4 MiB 上限")
+            self._verify_png(screenshot)
+            return state, screenshot
+        finally:
+            self._run(
+                *self._cua_exec_prefix(row),
+                "rm",
+                "-f",
+                screenshot_path,
+                timeout_seconds=5,
+                output_limit=1024,
+            )
+
+    def desktop_screenshot(self, row: BotComputer) -> bytes:
+        _state, screenshot = self.desktop_observe(row)
+        return screenshot
+
+    def desktop_call(self, row: BotComputer, tool_name: str, arguments: dict[str, Any]) -> Any:
+        if self._state(row) != "running":
+            raise ComputerConflict("Bot 电脑必须处于运行状态才能操作桌面")
+        normalized_tool, normalized_arguments = normalize_desktop_action(tool_name, arguments)
+        return self._cua_tool_call(row, normalized_tool, normalized_arguments)
 
     def pause(self, row: BotComputer) -> None:
         state = self._state(row)
@@ -478,6 +1015,9 @@ class DockerDriver:
                 raise pause_error
 
     def resume(self, row: BotComputer) -> None:
+        if self.image == DEFAULT_IMAGE:
+            self.start(row)
+            return
         state = self._state(row)
         if state == "running":
             return
@@ -491,14 +1031,39 @@ class DockerDriver:
         self._command("unpause", row.container_name or "", timeout_seconds=10)
 
     def destroy(self, row: BotComputer) -> None:
-        if row.container_name:
-            inspect = self._run("container", "inspect", row.container_name, timeout_seconds=8)
-            if inspect.exit_code == 0:
-                self._command("container", "rm", "--force", row.container_name, timeout_seconds=20)
+        self._remove_owned_container(row)
         if row.volume_name:
-            inspect = self._run("volume", "inspect", row.volume_name, timeout_seconds=8)
+            inspect = self._run("volume", "inspect", row.volume_name, "--format", "{{json .}}", timeout_seconds=8)
             if inspect.exit_code == 0:
+                try:
+                    volume = json.loads(inspect.stdout)
+                    labels = volume.get("Labels") or {}
+                except (TypeError, json.JSONDecodeError) as exc:
+                    raise ComputerUnavailable("无法核验 Bot 桌面工作区卷") from exc
+                if (
+                    labels.get("com.aleggo.bot-computer") != "true"
+                    or labels.get("com.aleggo.scope") != identity_digest(row.case_id, row.bot_slug)[:24]
+                ):
+                    raise ComputerUnavailable("工作区卷名称已被不属于当前案卷/Bot 的卷占用")
                 self._command("volume", "rm", "--force", row.volume_name, timeout_seconds=20)
+            elif not self._resource_missing(inspect):
+                raise ComputerUnavailable("无法确认 Bot 桌面工作区卷已销毁")
+        network_name = self._network_name(row)
+        network = self._run("network", "inspect", network_name, "--format", "{{json .}}", timeout_seconds=8)
+        if network.exit_code == 0:
+            try:
+                network_data = json.loads(network.stdout)
+                labels = network_data.get("Labels") or {}
+            except (TypeError, json.JSONDecodeError) as exc:
+                raise ComputerUnavailable("无法核验 Bot 桌面专属网络") from exc
+            if (
+                labels.get("com.aleggo.bot-computer") != "true"
+                or labels.get("com.aleggo.scope") != identity_digest(row.case_id, row.bot_slug)[:24]
+            ):
+                raise ComputerUnavailable("Bot 桌面网络名称已被不属于当前案卷/Bot 的网络占用")
+            self._command("network", "rm", network_name, timeout_seconds=20)
+        elif not self._resource_missing(network):
+            raise ComputerUnavailable("无法确认 Bot 桌面专属网络已销毁")
 
     def exec(
         self,
@@ -552,6 +1117,7 @@ class DockerDriver:
 
         capture = self._run(
             "exec",
+            *(["--user", "1000:1000"] if self.image == DEFAULT_IMAGE else []),
             "--workdir",
             "/workspace",
             "--env",
@@ -595,20 +1161,25 @@ class DockerDriver:
     def _file_action(self, row: BotComputer, payload: dict[str, Any]) -> dict[str, Any]:
         if self._state(row) != "running":
             raise ComputerConflict("Bot 电脑必须处于运行状态才能访问文件")
-        encoded = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
+        encoded = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        if len(encoded) > MAX_SHARED_TRANSFER_BASE64_BYTES + 16 * 1024:
+            raise ComputerRuntimeError("Bot 工作区文件操作超过 10 MiB 限制", 413)
         capture = self._run(
             "exec",
+            *(["--user", "1000:1000"] if self.image == DEFAULT_IMAGE else []),
+            "-i",
             "--workdir",
             "/workspace",
             row.container_name or "",
             "python3",
             "-c",
             _FILE_HELPER,
-            encoded,
+            "-",
             timeout_seconds=20,
-            output_limit=(MAX_FILE_BYTES * 2) + 64 * 1024,
+            output_limit=MAX_SHARED_TRANSFER_BASE64_BYTES + 64 * 1024,
+            stdin_data=encoded,
         )
-        if capture.timed_out or capture.exit_code not in {0, 2}:
+        if capture.timed_out or capture.exit_code not in {0, 2} or capture.stdout_truncated:
             raise ComputerUnavailable("Bot 工作区文件操作未能完成")
         try:
             response = json.loads(capture.stdout)
@@ -618,6 +1189,12 @@ class DockerDriver:
             message = str(response.get("error") or "文件操作失败")[:300]
             raise ComputerRuntimeError(message, 400)
         return response.get("result", {})
+
+    def _file_action_bytes(self, row: BotComputer, payload: dict[str, Any]) -> dict[str, Any]:
+        """Alias documenting that this payload transports bytes through stdin."""
+        if payload.get("op") not in {"read_bytes", "write_bytes"}:
+            raise ComputerRuntimeError("二进制文件操作类型无效", 400)
+        return self._file_action(row, payload)
 
     def list_files(self, row: BotComputer, relative_path: str) -> list[dict[str, Any]]:
         return self._file_action(row, {"op": "list", "path": relative_path}).get("entries", [])
@@ -635,6 +1212,36 @@ class DockerDriver:
             "content_b64": base64.b64encode(data).decode("ascii"),
         }
         return self._file_action(row, payload).get("file", {})
+
+    def read_file_bytes(self, row: BotComputer, relative_path: str) -> bytes:
+        result = self._file_action_bytes(row, {"op": "read_bytes", "path": relative_path}).get("file", {})
+        content_b64 = result.get("content_b64")
+        if not isinstance(content_b64, str) or len(content_b64) > MAX_SHARED_TRANSFER_BASE64_BYTES:
+            raise ComputerUnavailable("Bot 工作区返回的二进制文件超出大小限制")
+        try:
+            data = base64.b64decode(content_b64, validate=True)
+        except (ValueError, base64.binascii.Error) as exc:
+            raise ComputerUnavailable("Bot 工作区返回的二进制编码无效") from exc
+        if len(data) > MAX_SHARED_TRANSFER_BYTES or result.get("size_bytes") != len(data):
+            raise ComputerUnavailable("Bot 工作区返回的二进制文件大小不匹配")
+        return data
+
+    def write_file_bytes(self, row: BotComputer, relative_path: str, data: bytes) -> dict[str, Any]:
+        if not isinstance(data, bytes):
+            raise ComputerRuntimeError("二进制文件内容格式无效", 400)
+        if len(data) > MAX_SHARED_TRANSFER_BYTES:
+            raise ComputerRuntimeError("单个共享文件最大为 10 MiB", 413)
+        result = self._file_action_bytes(
+            row,
+            {
+                "op": "write_bytes",
+                "path": relative_path,
+                "content_b64": base64.b64encode(data).decode("ascii"),
+            },
+        ).get("file", {})
+        if result.get("size_bytes") != len(data):
+            raise ComputerUnavailable("Bot 工作区写入的二进制文件大小不匹配")
+        return result
 
     def delete_file(self, row: BotComputer, relative_path: str) -> None:
         self._file_action(row, {"op": "delete", "path": relative_path})
@@ -1076,6 +1683,18 @@ class BubblewrapDriver:
             raise ComputerRuntimeError("单个文件最大为 1 MiB", 413)
         return _file_response(relative_path, data)
 
+    def read_file_bytes(self, row: BotComputer, relative_path: str) -> bytes:
+        root = self._file_root(row)
+        target = _host_safe_path(root, relative_path)
+        if not target.is_file() or target.is_symlink():
+            raise ComputerRuntimeError("文件不存在或不是普通文件", 404)
+        if target.stat().st_size > MAX_SHARED_TRANSFER_BYTES:
+            raise ComputerRuntimeError("单个共享文件最大为 10 MiB", 413)
+        data = target.read_bytes()
+        if len(data) > MAX_SHARED_TRANSFER_BYTES:
+            raise ComputerRuntimeError("单个共享文件最大为 10 MiB", 413)
+        return data
+
     def write_file(self, row: BotComputer, relative_path: str, content: str) -> dict[str, Any]:
         root = self._file_root(row)
         data = content.encode("utf-8")
@@ -1108,6 +1727,42 @@ class BubblewrapDriver:
             except FileNotFoundError:
                 pass
         return _file_response(relative_path, data, include_content=False)
+
+    def write_file_bytes(self, row: BotComputer, relative_path: str, data: bytes) -> dict[str, Any]:
+        if not isinstance(data, bytes):
+            raise ComputerRuntimeError("二进制文件内容格式无效", 400)
+        if len(data) > MAX_SHARED_TRANSFER_BYTES:
+            raise ComputerRuntimeError("单个共享文件最大为 10 MiB", 413)
+        root = self._file_root(row)
+        target = _host_safe_path(root, relative_path)
+        missing_directories = 0
+        parent = target.parent
+        while parent != root and not parent.exists():
+            missing_directories += 1
+            parent = parent.parent
+        old_size = target.stat().st_size if target.exists() else 0
+        _check_workspace_size(
+            root,
+            delta=len(data) - old_size,
+            add_entries=missing_directories + (0 if target.exists() else 1),
+        )
+        target.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        target = _host_safe_path(root, relative_path)
+        if target.exists() and (not target.is_file() or target.is_symlink()):
+            raise ComputerRuntimeError("只能覆盖普通文件", 400)
+        temp = target.with_name(f".{target.name}.{uuid4().hex}.tmp")
+        flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
+        try:
+            fd = os.open(temp, flags, 0o600)
+            with os.fdopen(fd, "wb") as stream:
+                stream.write(data)
+            os.replace(temp, target)
+        finally:
+            try:
+                temp.unlink()
+            except FileNotFoundError:
+                pass
+        return {"path": relative_path, "size_bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}
 
     def delete_file(self, row: BotComputer, relative_path: str) -> None:
         root = self._file_root(row)
@@ -1171,7 +1826,11 @@ class BotComputerRuntime:
 
     def _driver_for(self, row: BotComputer) -> DockerDriver | BubblewrapDriver:
         if row.driver == "docker":
-            return DockerDriver(image=row.image)
+            # Rows created before the graphical desktop runtime stored the
+            # command-only image as their default. Upgrade that historical
+            # default to the pinned desktop image on the next lifecycle call.
+            historical_default = row.image in LEGACY_DEFAULT_IMAGES
+            return DockerDriver(image=None if historical_default else row.image)
         if row.driver == "bwrap":
             return BubblewrapDriver(self.workspace_root)
         return self._choose_driver()
@@ -1198,7 +1857,7 @@ class BotComputerRuntime:
             if row is None:
                 row = self._new_row(case_id, bot_slug)
                 session.add(row)
-            elif row.status == "paused":
+            elif row.status == "paused" and row.driver != "docker":
                 return row
             elif row.status == "destroyed":
                 row.generation += 1
@@ -1275,7 +1934,13 @@ class BotComputerRuntime:
                 return row
             if row.status != "paused":
                 raise ComputerConflict("只有已暂停的 Bot 电脑可以恢复")
-            self._driver_for(row).resume(row)
+            driver = self._driver_for(row)
+            if isinstance(driver, DockerDriver):
+                row.image = driver.image
+                row.runtime_mode = driver.runtime_mode
+                driver.start(row)
+            else:
+                driver.resume(row)
             row.status = "running"
             row.workspace_initialized = True
             row.updated_at = now_iso()
@@ -1331,12 +1996,21 @@ class BotComputerRuntime:
         self, row: BotComputer | None, case_id: str, bot_slug: str
     ) -> dict[str, Any]:
         digest = identity_digest(case_id, bot_slug)
+        if row is None or row.driver == "unselected":
+            execution_location = "unselected"
+        elif row.driver == "bwrap":
+            execution_location = "local_bubblewrap"
+        elif os.environ.get("BOT_COMPUTER_DOCKER_HOST", "unix:///var/run/docker.sock").startswith("ssh://"):
+            execution_location = "remote_rootless_docker"
+        else:
+            execution_location = "local_rootless_docker"
         return {
             "case_id": case_id,
             "bot_slug": bot_slug,
             "status": row.status if row else "stopped",
             "driver": row.driver if row else "unselected",
             "runtime_mode": row.runtime_mode if row else "unavailable",
+            "execution_location": execution_location,
             "persistent": bool(row and row.driver == "docker"),
             "tools_enabled": bool(row and row.tools_enabled),
             "workspace": {"id": digest[:16], "root": "/workspace"},
@@ -1346,7 +2020,7 @@ class BotComputerRuntime:
                 "file_bytes_max": MAX_FILE_BYTES,
                 "workspace_bytes_max": MAX_WORKSPACE_BYTES,
                 "workspace_entries_max": MAX_WORKSPACE_ENTRIES,
-                "network": "disabled",
+                "network": "isolated-per-bot-with-internet-egress",
             },
             "last_error": row.last_error if row else None,
             "created_at": row.created_at if row else None,
@@ -1407,6 +2081,65 @@ class BotComputerRuntime:
             raise ComputerConflict("此 Bot 尚未由用户启用运行中的电脑工具")
         return row
 
+    def desktop_observe(self, session: Session, case_id: str, bot_slug: str) -> tuple[Any, bytes]:
+        with self._command_lock(case_id, bot_slug):
+            row = self._require_row(session, case_id, bot_slug)
+            if row.status != "running":
+                raise ComputerConflict("Bot 电脑必须处于运行状态才能读取桌面")
+            driver = self._driver_for(row)
+            if not isinstance(driver, DockerDriver):
+                raise ComputerUnavailable("图形桌面需要已启用 CUA 的 Docker Bot 电脑")
+            state, screenshot = driver.desktop_observe(row)
+            self._emit(row, "desktop_observed")
+            return state, screenshot
+
+    def desktop_screenshot(self, session: Session, case_id: str, bot_slug: str) -> bytes:
+        with self._command_lock(case_id, bot_slug):
+            row = self._require_row(session, case_id, bot_slug)
+            if row.status != "running":
+                raise ComputerConflict("Bot 电脑必须处于运行状态才能读取桌面")
+            driver = self._driver_for(row)
+            if not isinstance(driver, DockerDriver):
+                raise ComputerUnavailable("图形桌面需要已启用 CUA 的 Docker Bot 电脑")
+            screenshot = driver.desktop_screenshot(row)
+            self._emit(row, "desktop_screenshot")
+            return screenshot
+
+    def desktop_call(
+        self,
+        session: Session,
+        case_id: str,
+        bot_slug: str,
+        tool_name: str,
+        arguments: dict[str, Any],
+    ) -> Any:
+        normalize_desktop_action(tool_name, arguments)
+        with self._command_lock(case_id, bot_slug):
+            row = self._require_row(session, case_id, bot_slug)
+            if row.status != "running":
+                raise ComputerConflict("Bot 电脑必须处于运行状态才能操作桌面")
+            driver = self._driver_for(row)
+            if not isinstance(driver, DockerDriver):
+                raise ComputerUnavailable("图形桌面需要已启用 CUA 的 Docker Bot 电脑")
+            result = driver.desktop_call(row, tool_name, arguments)
+            self._emit(row, "desktop_action", tool_name=tool_name)
+            return result
+
+    def desktop_observe_for_bot(self, session: Session, case_id: str, bot_slug: str) -> tuple[Any, bytes]:
+        self.require_bot_tool_access(session, case_id, bot_slug)
+        return self.desktop_observe(session, case_id, bot_slug)
+
+    def desktop_call_for_bot(
+        self,
+        session: Session,
+        case_id: str,
+        bot_slug: str,
+        tool_name: str,
+        arguments: dict[str, Any],
+    ) -> Any:
+        self.require_bot_tool_access(session, case_id, bot_slug)
+        return self.desktop_call(session, case_id, bot_slug, tool_name, arguments)
+
     def exec_for_bot(
         self,
         session: Session,
@@ -1432,6 +2165,16 @@ class BotComputerRuntime:
     ) -> dict[str, Any]:
         self.require_bot_tool_access(session, case_id, bot_slug)
         return self.write_file(session, case_id, bot_slug, path, content)
+
+    def read_file_bytes_for_bot(self, session: Session, case_id: str, bot_slug: str, path: str) -> bytes:
+        self.require_bot_tool_access(session, case_id, bot_slug)
+        return self.read_file_bytes(session, case_id, bot_slug, path)
+
+    def write_file_bytes_for_bot(
+        self, session: Session, case_id: str, bot_slug: str, path: str, data: bytes
+    ) -> dict[str, Any]:
+        self.require_bot_tool_access(session, case_id, bot_slug)
+        return self.write_file_bytes(session, case_id, bot_slug, path, data)
 
     def list_files(self, session: Session, case_id: str, bot_slug: str, path: str = "") -> list[dict[str, Any]]:
         relative_path = normalize_relative_path(path, allow_empty=True)
@@ -1460,6 +2203,28 @@ class BotComputerRuntime:
             if row.status != "running":
                 raise ComputerConflict("Bot 电脑必须处于运行状态才能访问文件")
             return self._driver_for(row).write_file(row, relative_path, content)
+
+    def read_file_bytes(self, session: Session, case_id: str, bot_slug: str, path: str) -> bytes:
+        relative_path = normalize_relative_path(path)
+        with self._command_lock(case_id, bot_slug):
+            row = self._require_row(session, case_id, bot_slug)
+            if row.status != "running":
+                raise ComputerConflict("Bot 电脑必须处于运行状态才能访问文件")
+            return self._driver_for(row).read_file_bytes(row, relative_path)
+
+    def write_file_bytes(
+        self, session: Session, case_id: str, bot_slug: str, path: str, data: bytes
+    ) -> dict[str, Any]:
+        relative_path = normalize_relative_path(path)
+        if not isinstance(data, bytes):
+            raise ComputerRuntimeError("二进制文件内容格式无效", 400)
+        if len(data) > MAX_SHARED_TRANSFER_BYTES:
+            raise ComputerRuntimeError("单个共享文件最大为 10 MiB", 413)
+        with self._command_lock(case_id, bot_slug):
+            row = self._require_row(session, case_id, bot_slug)
+            if row.status != "running":
+                raise ComputerConflict("Bot 电脑必须处于运行状态才能访问文件")
+            return self._driver_for(row).write_file_bytes(row, relative_path, data)
 
     def delete_file(self, session: Session, case_id: str, bot_slug: str, path: str) -> None:
         relative_path = normalize_relative_path(path)
@@ -1772,7 +2537,12 @@ emit({"protocol": 1, "type": "done", "exit_code": code, "timed_out": timed_out,
 
 _FILE_HELPER = r'''import base64, hashlib, json, os, shutil, sys
 from pathlib import Path, PurePosixPath
-p = json.loads(sys.argv[1])
+if sys.argv[1] == "-":
+    raw = sys.stdin.buffer.read(13981016 + 16385)
+    if len(raw) > 13981016 + 16384: raise ValueError("共享文件操作超过 10 MiB 限制")
+    p = json.loads(raw.decode("utf-8"))
+else:
+    p = json.loads(sys.argv[1])
 root = Path("/workspace").resolve()
 def safe(rel, allow_root=False):
     if not isinstance(rel, str) or "\x00" in rel or len(rel) > 512:
@@ -1791,14 +2561,17 @@ def safe(rel, allow_root=False):
     return cur
 def usage():
     total = 0
+    entries = 0
     for base, dirs, files in os.walk(root, followlinks=False):
+        entries += len(dirs) + len(files)
         dirs[:] = [d for d in dirs if not os.path.islink(os.path.join(base, d))]
         for name in files:
             item = os.path.join(base, name)
             try:
-                if not os.path.islink(item): total += os.path.getsize(item)
+                if not os.path.islink(item):
+                    total += os.path.getsize(item)
             except OSError: pass
-    return total
+    return total, entries
 try:
     op, rel = p["op"], p.get("path", "")
     target = safe(rel, allow_root=(op == "list"))
@@ -1812,24 +2585,46 @@ try:
                             "is_dir": item.is_dir() and not link,
                             "size_bytes": 0 if link or item.is_dir() else item.stat().st_size})
         result = {"entries": entries}
-    elif op == "read":
+    elif op in {"read", "read_bytes"}:
         if not target.is_file() or target.is_symlink(): raise FileNotFoundError("文件不存在或不是普通文件")
+        limit = 1048576 if op == "read" else 10485760
+        if target.stat().st_size > limit: raise ValueError("单个文件超过大小限制")
         data = target.read_bytes()
-        if len(data) > 1048576: raise ValueError("单个文件最大为 1 MiB")
-        content = data.decode("utf-8")
-        result = {"file": {"path": rel, "content": content, "size_bytes": len(data),
-                           "sha256": hashlib.sha256(data).hexdigest()}}
-    elif op == "write":
+        if len(data) > limit: raise ValueError("单个文件超过大小限制")
+        file_info = {"path": rel, "size_bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}
+        if op == "read": file_info["content"] = data.decode("utf-8")
+        else: file_info["content_b64"] = base64.b64encode(data).decode("ascii")
+        result = {"file": file_info}
+    elif op in {"write", "write_bytes"}:
         data = base64.b64decode(p.get("content_b64", ""), validate=True)
-        if len(data) > 1048576: raise ValueError("单个文件最大为 1 MiB")
+        limit = 1048576 if op == "write" else 10485760
+        if len(data) > limit: raise ValueError("单个文件超过大小限制")
+        if target.exists() and (not target.is_file() or target.is_symlink()): raise ValueError("只能覆盖普通文件")
+        old = target.stat().st_size if target.exists() else 0
+        used, entries = usage()
+        missing_directories = 0
+        parent = target.parent
+        while parent != root and not parent.exists():
+            missing_directories += 1
+            parent = parent.parent
+        added_entries = missing_directories + (0 if target.exists() else 1)
+        if used - old + len(data) > 268435456 or entries + added_entries > 10000:
+            raise ValueError("Bot 工作区容量或文件数已达到上限")
         target.parent.mkdir(parents=True, exist_ok=True)
         target = safe(rel)
         if target.exists() and (not target.is_file() or target.is_symlink()): raise ValueError("只能覆盖普通文件")
-        old = target.stat().st_size if target.exists() else 0
-        if usage() - old + len(data) > 268435456: raise ValueError("Bot 工作区容量已达到上限")
-        tmp = target.with_name("." + target.name + ".write.tmp")
-        with tmp.open("wb") as stream: stream.write(data)
-        os.replace(tmp, target)
+        tmp = target.with_name("." + target.name + "." + os.urandom(12).hex() + ".write.tmp")
+        fd = None
+        try:
+            fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), 0o600)
+            with os.fdopen(fd, "wb") as stream:
+                fd = None
+                stream.write(data)
+            os.replace(tmp, target)
+        finally:
+            if fd is not None: os.close(fd)
+            try: tmp.unlink()
+            except FileNotFoundError: pass
         result = {"file": {"path": rel, "size_bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}}
     elif op == "delete":
         if not target.exists() and not target.is_symlink(): raise FileNotFoundError("Bot 工作区文件不存在")

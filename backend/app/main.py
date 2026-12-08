@@ -18,6 +18,7 @@ from app.db import init_db, reset_engine, session as open_session
 from app.event_engine import EventEngine
 from app.message_bus import bind_loop
 from app.services.bot_features import ensure_builtin_skills, routine_worker
+from app.services.shared_folder_bridge import sweep_expired_operation_payloads
 from app.routers import (
     actions,
     agent_memory,
@@ -36,12 +37,24 @@ from app.routers import (
     health,
     hearing,
     search,
+    shared_folder_bridge,
     strategy,
     stream,
     war_room,
 )
 
 logging.basicConfig(level=logging.INFO)
+
+
+def _sweep_shared_folder_bridge_payloads() -> None:
+    with open_session() as db:
+        sweep_expired_operation_payloads(db)
+
+
+async def _shared_folder_bridge_cleanup_worker() -> None:
+    while True:
+        await asyncio.to_thread(_sweep_shared_folder_bridge_payloads)
+        await asyncio.sleep(60)
 
 
 @asynccontextmanager
@@ -54,12 +67,20 @@ async def lifespan(app: FastAPI):
     app.state.engine = engine
     await engine.start()
     routine_task = asyncio.create_task(routine_worker(), name="bot-routine-worker")
+    bridge_cleanup_task = asyncio.create_task(
+        _shared_folder_bridge_cleanup_worker(), name="shared-folder-bridge-cleanup"
+    )
     try:
         yield
     finally:
         routine_task.cancel()
+        bridge_cleanup_task.cancel()
         try:
             await routine_task
+        except asyncio.CancelledError:
+            pass
+        try:
+            await bridge_cleanup_task
         except asyncio.CancelledError:
             pass
         await engine.stop()
@@ -315,6 +336,7 @@ def create_app() -> FastAPI:
     app.include_router(agent_memory.router)
     app.include_router(artifact_versions.router)
     app.include_router(bot_computers.router)
+    app.include_router(shared_folder_bridge.router)
     app.include_router(connectors_runtime.router)
     app.include_router(device_pairing.router)
     app.include_router(stream.router)

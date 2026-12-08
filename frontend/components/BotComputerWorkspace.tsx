@@ -17,6 +17,7 @@ import {
   type ComputerFile,
   type ComputerStatus,
 } from "@/lib/workstation-api";
+import { BotSharedFileBridge } from "./BotSharedFileBridge";
 
 type Props = { caseId: string; botSlug: string; botName?: string };
 type CommandDisplay = { job: CommandJob; stdout: string; stderr: string };
@@ -67,13 +68,15 @@ export function BotComputerWorkspace({ caseId, botSlug, botName }: Props) {
   const refresh = useCallback(async (showSpinner = false) => {
     if (showSpinner) setLoading(true);
     try {
-      const [state, listing] = await Promise.all([
-        getBotComputer(caseId, botSlug),
-        listBotFiles(caseId, botSlug, path),
-      ]);
+      const state = await getBotComputer(caseId, botSlug);
       setComputer(state.computer);
-      setFiles(listing.entries);
-      setError("");
+      if (state.computer.status === "running") {
+        const listing = await listBotFiles(caseId, botSlug, path);
+        setFiles(listing.entries);
+      } else {
+        setFiles([]);
+      }
+      setError(state.computer.last_error || "");
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Bot 电脑状态加载失败");
     } finally {
@@ -269,11 +272,14 @@ export function BotComputerWorkspace({ caseId, botSlug, botName }: Props) {
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <div className="rounded-xl bg-slate-50 p-3"><div className="text-xs text-slate-500">隔离驱动</div><div className="mt-1 break-all text-sm font-medium">{computer.driver} · {computer.runtime_mode}</div></div>
+            <div className="rounded-xl bg-slate-50 p-3"><div className="text-xs text-slate-500">电脑运行位置</div><div className="mt-1 break-all text-sm font-medium">{computer.execution_location === "remote_rootless_docker" ? "独立 SSH 沙盒主机" : computer.execution_location === "local_bubblewrap" ? "应用主机 · bubblewrap 文本沙盒" : computer.execution_location === "local_rootless_docker" ? "应用主机 · rootless Docker" : "尚未选择运行环境"}</div></div>
             <div className="rounded-xl bg-slate-50 p-3"><div className="text-xs text-slate-500">Bot 工作区</div><div className="mt-1 break-all text-sm font-medium">{computer.workspace.root || "服务器未报告"}</div></div>
             <div className="rounded-xl bg-slate-50 p-3"><div className="text-xs text-slate-500">持久化 · 最近更新</div><div className="mt-1 text-sm font-medium">{computer.persistent ? "是" : "否"} · {timeLabel(computer.updated_at)}</div></div>
           </div>
+
+          <BotSharedFileBridge caseId={caseId} botSlug={botSlug} botName={botName} />
 
           <div className="flex flex-col gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 sm:flex-row sm:items-center sm:justify-between"><div><div className="text-sm font-semibold">Bot 电脑工具权限</div><p className="text-xs text-slate-600">开启后，该 Bot 才能通过案卷内授权调用此隔离电脑；手动终端仍由当前操作者控制。</p></div><label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" checked={computer.tools_enabled === true} disabled={!running || !!busy} onChange={(event) => void toggleBotTools(event.target.checked)} />{computer.tools_enabled ? "已开启" : "已关闭"}</label></div>
 
@@ -292,7 +298,7 @@ export function BotComputerWorkspace({ caseId, botSlug, botName }: Props) {
               <form onSubmit={submitCommand} className="space-y-2 rounded-xl border border-slate-200 p-3">
                 <label className="block text-sm font-medium">可执行程序<input value={executable} onChange={(event) => setExecutable(event.target.value)} placeholder="例如 python 或 ls" className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm" maxLength={256} /></label>
                 <label className="block text-sm font-medium">参数（每行一个参数，不支持 shell 展开）<textarea value={argumentsText} onChange={(event) => setArgumentsText(event.target.value)} rows={3} placeholder={'-la'} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm" maxLength={4000} /></label>
-                <p className="text-xs leading-relaxed text-slate-500">仅支持 pwd、ls、cat、head、tail、wc、mkdir、touch、cp、mv、rm、python 和 python3。Python 只运行工作区内文件；不支持 `-c`、shell 展开或网络。</p>
+                <p className="text-xs leading-relaxed text-slate-500">仅支持 pwd、ls、cat、head、tail、wc、mkdir、touch、cp、mv、rm、python 和 python3。Python 只运行工作区内脚本；不支持 `-c` 或 shell 展开。Bot 桌面网络按 Bot 隔离并允许访问互联网供浏览器使用，不要在其中保存密码或 API 密钥。</p>
                 <button disabled={!running || !!busy || !executable.trim()} className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40">{busy === "exec" ? "执行中…" : "执行"}</button>
               </form>
               {(commandResult || computer.last_error) && <div className="overflow-hidden rounded-xl bg-slate-950 text-slate-100">

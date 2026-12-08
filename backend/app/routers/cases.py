@@ -45,6 +45,7 @@ from app.models_connectors import (
 )
 from app.models_pairing import DevicePairingChallenge, PairedDevice
 from app.models_routine_runs import BotRoutineRun
+from app.models_shared_bridge import BotSharedBridgeSession, BotSharedFileOperation
 from app.schemas import CaseCreate, CaseRegionUpdate
 from app.services.analytics import build_case_analytics
 from app.services.case_service import case_detail, case_summary
@@ -288,6 +289,40 @@ def _detach_case_from_pairing(case_id: str, stamp: str) -> dict[str, int]:
     }
 
 
+def _invalidate_case_shared_bridges(db, case_id: str, stamp: str) -> dict[str, int]:
+    """Revoke browser bridge tokens and cancel queued work as deletion starts."""
+    sessions = db.exec(
+        select(BotSharedBridgeSession).where(BotSharedBridgeSession.case_id == case_id)
+    ).all()
+    operations = db.exec(
+        select(BotSharedFileOperation).where(BotSharedFileOperation.case_id == case_id)
+    ).all()
+    cancelled = 0
+    for operation in operations:
+        if operation.status in {"pending", "leased"}:
+            operation.status = "cancelled"
+            operation.error = "case_deleted"
+            operation.completed_at = stamp
+            operation.lease_expires_at = None
+            cancelled += 1
+        # Queued writes and completed reads can both hold file bytes. Scrub
+        # every operation payload now, even if a later cleanup step makes
+        # case deletion retryable.
+        operation.content_base64 = None
+        operation.result_json = None
+        db.add(operation)
+    for bridge_session in sessions:
+        bridge_session.token_hash = None
+        bridge_session.write_enabled = False
+        bridge_session.disconnected_at = stamp
+        bridge_session.lease_expires_at = stamp
+        db.add(bridge_session)
+    return {
+        "bridge_sessions_invalidated": len(sessions),
+        "operations_cancelled": cancelled,
+    }
+
+
 @router.get("")
 def list_cases() -> list[dict]:
     with open_session() as db:
@@ -461,6 +496,7 @@ async def delete_case(case_id: str, request: Request) -> dict:
                 routine.running_since = None
                 routine.run_claim_token = None
             db.add(routine)
+        bridge_cleanup = _invalidate_case_shared_bridges(db, case_id, stamp)
         db.commit()
 
     engine = request.app.state.engine
@@ -532,6 +568,8 @@ async def delete_case(case_id: str, request: Request) -> dict:
             ("connector_assignments", delete(ConnectorAssignment).where(ConnectorAssignment.case_id == case_id)),
             ("connector_tools", delete(ConnectorTool).where(ConnectorTool.case_id == case_id)),
             ("connector_servers", delete(ConnectorServer).where(ConnectorServer.case_id == case_id)),
+            ("shared_file_operations", delete(BotSharedFileOperation).where(BotSharedFileOperation.case_id == case_id)),
+            ("shared_bridge_sessions", delete(BotSharedBridgeSession).where(BotSharedBridgeSession.case_id == case_id)),
             ("artifact_versions", delete(ArtifactVersion).where(ArtifactVersion.case_id == case_id)),
             ("bot_groups", delete(BotGroup).where(BotGroup.case_id == case_id)),
             ("hearing_drills", delete(HearingDrill).where(HearingDrill.case_id == case_id)),
@@ -554,6 +592,7 @@ async def delete_case(case_id: str, request: Request) -> dict:
         "storage_cleanup": storage_cleanup,
         "bot_computers_destroyed": destroyed_computers,
         "pairing_cleanup": pairing_cleanup,
+        "shared_folder_bridge_cleanup": bridge_cleanup,
         "oauth_provider_revocation": oauth_revocation,
         "audit_policy": {
             "case_audit_rows_deleted": deleted_records["audit_logs"],

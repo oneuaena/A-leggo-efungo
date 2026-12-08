@@ -61,6 +61,17 @@ def test_case_bot_identity_and_argv_path_guards():
     assert normalize_relative_path("", allow_empty=True) == ""
 
 
+def test_docker_driver_accepts_scoped_remote_rootless_host_and_rejects_credentials():
+    remote = DockerDriver(host="ssh://sandbox@bots.example.net:2222")
+    remote.binary = "/mock/docker"
+    assert remote.is_remote_host is True
+    assert remote._argv("info")[-2:] == ["--host=ssh://sandbox@bots.example.net:2222", "info"]
+    with pytest.raises(ComputerUnavailable):
+        DockerDriver(host="ssh://sandbox:password@bots.example.net")
+    with pytest.raises(ComputerUnavailable):
+        DockerDriver(host="tcp://0.0.0.0:2375")
+
+
 def test_bwrap_runtime_isolated_workspace_and_tool_gate(db_session, tmp_path, monkeypatch):
     if not Path("/usr/bin/bwrap").exists() and not Path("/bin/bwrap").exists():
         pytest.fail("bwrap is required for the local fallback test")
@@ -193,12 +204,16 @@ def test_bwrap_workspace_total_quota_includes_command_output_and_preserves_last_
 
 
 def test_docker_rootless_integration_real_container(db_session, tmp_path, monkeypatch):
-    driver = DockerDriver()
+    # This lifecycle test exercises the small legacy command image and does
+    # not pull the much larger graphical CUA image in a test environment.
+    driver = DockerDriver(image="python:3.12-alpine")
     available, reason = driver.availability()
     if not available:
         pytest.skip(f"rootless Docker integration unavailable: {reason}")
 
     runtime = BotComputerRuntime()
+    monkeypatch.setattr(runtime, "_choose_driver", lambda: driver)
+    monkeypatch.setattr(runtime, "_driver_for", lambda row: driver)
     row_a = runtime.start(db_session, "docker-case-a", "research")
     row_b = None
     try:
@@ -210,6 +225,15 @@ def test_docker_rootless_integration_real_container(db_session, tmp_path, monkey
         assert result.exit_code == 0
         assert "container-ok" in result.stdout
         assert runtime.read_file(db_session, "docker-case-a", "research", "script.py")["content"].startswith("print")
+
+        large_text = "授权文件传输测试\n" * 30_000
+        runtime.write_file(db_session, "docker-case-a", "research", "large.txt", large_text)
+        assert runtime.read_file(db_session, "docker-case-a", "research", "large.txt")["content"] == large_text
+        binary_file = bytes(range(256)) * (10 * 1024 * 1024 // 256)
+        runtime.write_file_bytes(db_session, "docker-case-a", "research", "attachments/scan.bin", binary_file)
+        assert runtime.read_file_bytes(db_session, "docker-case-a", "research", "attachments/scan.bin") == binary_file
+        runtime.delete_file(db_session, "docker-case-a", "research", "attachments")
+        runtime.delete_file(db_session, "docker-case-a", "research", "large.txt")
 
         runtime.pause(db_session, "docker-case-a", "research")
         with pytest.raises(ComputerConflict):
