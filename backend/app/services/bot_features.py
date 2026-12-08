@@ -9,7 +9,7 @@ import re
 from datetime import timedelta
 from uuid import uuid4
 
-from sqlalchemy import or_, update as sql_update
+from sqlalchemy import func, or_, update as sql_update
 from sqlmodel import Session, select
 
 from app.clock import now, now_iso, parse_iso
@@ -17,6 +17,7 @@ from app.llm_client import LLMClient
 from app.db import session as open_session
 from app.message_bus import notify_user
 from app.models import ActionItem, BotRoutine, BotSkill, Case, Evidence, FactNode, Message
+from app.models_routine_runs import BotRoutineRun
 from app.services.analytics import build_case_analytics
 from app.services.roster import spawn_agent
 from app.services.untrusted import wrap_untrusted
@@ -87,6 +88,8 @@ _ROUTINE_KINDS = {"limitation_watch", "pending_actions_nudge", "dossier_health_c
 _MAX_CUSTOM_ROUTINES_PER_CASE = 20
 _CUSTOM_ROUTINE_TITLE_MAX = 100
 _CUSTOM_ROUTINE_PROMPT_MAX = 4000
+_CUSTOM_ROUTINE_TIMEOUT_SECONDS = 120
+_ROUTINE_RUN_ERROR_MAX = 500
 
 
 def ensure_builtin_skills(session: Session) -> None:
@@ -169,6 +172,129 @@ def list_case_routines(session: Session, case_id: str) -> list[dict]:
     return [_routine_payload(row) for row in rows]
 
 
+def _routine_run_payload(row: BotRoutineRun) -> dict:
+    return {
+        "execution_id": row.execution_id,
+        "case_id": row.case_id,
+        "routine_id": row.routine_id,
+        "routine_kind": row.routine_kind,
+        "routine_title": row.routine_title,
+        "trigger_type": row.trigger_type,
+        "status": row.status,
+        "outcome": row.outcome,
+        "started_at": row.started_at,
+        "finished_at": row.finished_at,
+        "output_summary": row.output_summary,
+        "error_summary": row.error_summary,
+    }
+
+
+def list_case_routine_runs(
+    session: Session,
+    case_id: str,
+    *,
+    routine_id: str | None = None,
+    offset: int = 0,
+    limit: int = 50,
+) -> tuple[list[dict], int]:
+    """Return a stable, case-scoped page of actual persisted routine attempts."""
+    filters = [BotRoutineRun.case_id == case_id]
+    if routine_id is not None:
+        filters.append(BotRoutineRun.routine_id == routine_id)
+    total = int(session.exec(
+        select(func.count()).select_from(BotRoutineRun).where(*filters)
+    ).one())
+    rows = session.exec(
+        select(BotRoutineRun)
+        .where(*filters)
+        .order_by(BotRoutineRun.started_at.desc(), BotRoutineRun.execution_id.desc())
+        .offset(offset)
+        .limit(limit)
+    ).all()
+    return [_routine_run_payload(row) for row in rows], total
+
+
+def _safe_routine_error(error: BaseException | str | None) -> str:
+    """Keep useful failure information while removing likely credentials and long bodies."""
+    if isinstance(error, BaseException):
+        if isinstance(error, (asyncio.TimeoutError, TimeoutError)):
+            return "工作流执行超时。"
+        raw = str(error) or type(error).__name__
+    else:
+        raw = str(error or "工作流执行失败。")
+    raw = re.sub(r"[\x00-\x1f\x7f]", " ", raw)
+    raw = re.sub(r"\bBearer\s+[^\s,;]+", "Bearer [已隐藏]", raw, flags=re.IGNORECASE)
+    raw = re.sub(
+        r"\b(?:[\w-]*(?:key|token|secret)|password|authorization)\b\s*[:=]\s*[^\s,;]+",
+        "敏感信息=[已隐藏]",
+        raw,
+        flags=re.IGNORECASE,
+    )
+    raw = re.sub(r"\b(?:sk|rk|ghp|github_pat|xox[baprs])-[A-Za-z0-9_-]{12,}\b", "[密钥已隐藏]", raw)
+    raw = re.sub(r"https?://[^\s]+", "[链接已隐藏]", raw)
+    raw = re.sub(r"\s+", " ", raw).strip()
+    if len(raw) > _ROUTINE_RUN_ERROR_MAX:
+        return raw[:_ROUTINE_RUN_ERROR_MAX] + "…"
+    return raw or "工作流执行失败。"
+
+
+def _safe_routine_output(value: str | None) -> str | None:
+    if not value:
+        return None
+    raw = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]", " ", value).strip()
+    raw = re.sub(r"\bBearer\s+[^\s,;]+", "Bearer [已隐藏]", raw, flags=re.IGNORECASE)
+    raw = re.sub(
+        r"\b(?:[\w-]*(?:key|token|secret)|password|authorization)\b\s*[:=]\s*[^\s,;]+",
+        "敏感信息=[已隐藏]",
+        raw,
+        flags=re.IGNORECASE,
+    )
+    raw = re.sub(r"\b(?:sk|rk|ghp|github_pat|xox[baprs])-[A-Za-z0-9_-]{12,}\b", "[密钥已隐藏]", raw)
+    if len(raw) > 4000:
+        raw = raw[:4000] + "…"
+    return raw or None
+
+
+def _set_routine_run_result(
+    session: Session,
+    execution_id: str,
+    *,
+    status: str,
+    finished_at: str,
+    outcome: str | None = None,
+    output_summary: str | None = None,
+    error_summary: str | None = None,
+) -> bool:
+    """Finalize an execution at most once. Claim token is also its idempotency key."""
+    row = session.get(BotRoutineRun, execution_id)
+    if row is None or row.status != "running":
+        return False
+    row.status = status
+    row.outcome = outcome
+    row.finished_at = finished_at
+    row.output_summary = _safe_routine_output(output_summary)
+    row.error_summary = _safe_routine_error(error_summary) if error_summary else None
+    session.add(row)
+    return True
+
+
+def cancel_routine_run(
+    session: Session,
+    execution_id: str,
+    *,
+    finished_at: str | None = None,
+    reason: str = "巡检在完成前被取消。",
+) -> bool:
+    """Public helper used when a user disables or deletes an active routine."""
+    return _set_routine_run_result(
+        session,
+        execution_id,
+        status="cancelled",
+        finished_at=finished_at or now_iso(),
+        error_summary=reason,
+    )
+
+
 def create_or_update_routine(
     session: Session,
     case_id: str,
@@ -195,6 +321,15 @@ def create_or_update_routine(
             updated_at=timestamp.isoformat(timespec="microseconds"),
         )
     else:
+        if row.run_claim_token:
+            cancel_routine_run(
+                session,
+                row.run_claim_token,
+                finished_at=now_iso(),
+                reason="巡检设置已变更；当前执行已取消。",
+            )
+            row.running_since = None
+            row.run_claim_token = None
         row.enabled = True
         row.interval_minutes = interval_minutes
         row.next_run_at = (timestamp + timedelta(minutes=interval_minutes)).isoformat(timespec="microseconds")
@@ -290,6 +425,15 @@ def update_routine(
             row.next_run_at = (now() + timedelta(minutes=row.interval_minutes)).isoformat(timespec="microseconds")
         changed = True
     if changed:
+        if row.run_claim_token:
+            cancel_routine_run(
+                session,
+                row.run_claim_token,
+                finished_at=now_iso(),
+                reason="巡检设置已变更；当前执行已取消。",
+            )
+            row.running_since = None
+            row.run_claim_token = None
         row.last_status = None
         row.last_error = None
         if row.kind == "custom" and (title is not None or prompt is not None):
@@ -644,14 +788,18 @@ async def _generate_custom_routine_output(context: dict) -> str:
 
 
 def run_due_routines() -> int:
-    """Run scheduled checks once and move each schedule forward, even after downtime."""
+    """Run due checks and promptly recover executions abandoned across a restart."""
     stamp = now()
     stamp_iso = stamp.isoformat(timespec="microseconds")
+    stale_before = (stamp - timedelta(minutes=10)).isoformat(timespec="microseconds")
     with open_session() as db:
         due = db.exec(
             select(BotRoutine).where(
                 BotRoutine.enabled.is_(True),
-                BotRoutine.next_run_at <= stamp_iso,
+                or_(
+                    BotRoutine.next_run_at <= stamp_iso,
+                    BotRoutine.running_since <= stale_before,
+                ),
             )
         ).all()
         due_ids = [row.id for row in due]
@@ -664,12 +812,18 @@ def run_due_routines() -> int:
     return processed
 
 
-def _record_routine_error(routine_id: str, stamp, claim_token: str) -> dict | None:
+def _record_routine_error(
+    routine_id: str,
+    stamp,
+    claim_token: str,
+    error: BaseException | str | None = None,
+) -> dict | None:
     stamp_iso = stamp.isoformat(timespec="microseconds")
     with open_session() as db:
         row = db.get(BotRoutine, routine_id)
         if row is None or row.run_claim_token != claim_token:
             return None
+        error_summary = _safe_routine_error(error)
         row.last_run_at = stamp_iso
         row.last_status = "error"
         row.last_error = "本次巡检执行失败，请稍后重试。"
@@ -680,6 +834,13 @@ def _record_routine_error(routine_id: str, stamp, claim_token: str) -> dict | No
         row.running_since = None
         row.run_claim_token = None
         db.add(row)
+        _set_routine_run_result(
+            db,
+            claim_token,
+            status="timeout" if isinstance(error, (asyncio.TimeoutError, TimeoutError)) else "failed",
+            finished_at=stamp_iso,
+            error_summary=error_summary,
+        )
         db.commit()
         db.refresh(row)
         return _routine_payload(row)
@@ -700,10 +861,22 @@ def _claim_routine(routine_id: str, *, stamp, manual: bool) -> str | None:
         conditions.extend(
             [
                 BotRoutine.enabled.is_(True),
-                BotRoutine.next_run_at <= stamp_iso,
+                or_(
+                    BotRoutine.next_run_at <= stamp_iso,
+                    BotRoutine.running_since <= stale_before,
+                ),
             ]
         )
     with open_session() as db:
+        current = db.get(BotRoutine, routine_id)
+        stale_token = None
+        if (
+            current is not None
+            and current.run_claim_token
+            and current.running_since
+            and current.running_since <= stale_before
+        ):
+            stale_token = current.run_claim_token
         result = db.exec(
             sql_update(BotRoutine)
             .where(*conditions)
@@ -714,15 +887,52 @@ def _claim_routine(routine_id: str, *, stamp, manual: bool) -> str | None:
                 last_error=None,
             )
         )
+        if result.rowcount != 1:
+            db.rollback()
+            return None
+
+        if stale_token:
+            _set_routine_run_result(
+                db,
+                stale_token,
+                status="timeout",
+                finished_at=stamp_iso,
+                error_summary="上次进程未能完成巡检；该次执行已超时并由恢复检查接替。",
+            )
+        latest = db.get(BotRoutine, routine_id)
+        if latest is None:
+            db.rollback()
+            return None
+        db.add(
+            BotRoutineRun(
+                execution_id=claim_token,
+                case_id=latest.case_id,
+                routine_id=latest.id,
+                routine_kind=latest.kind,
+                routine_title=latest.title,
+                trigger_type="recovery" if stale_token else ("manual" if manual else "scheduled"),
+                status="running",
+                started_at=stamp_iso,
+            )
+        )
         db.commit()
-        return claim_token if result.rowcount == 1 else None
+        return claim_token
 
 
 def _execute_custom_routine_once(routine_id: str, *, stamp, manual: bool, claim_token: str) -> dict | None:
     stamp_iso = stamp.isoformat(timespec="microseconds")
     with open_session() as db:
         routine = db.get(BotRoutine, routine_id)
-        if routine is None or routine.kind != "custom" or routine.run_claim_token != claim_token:
+        if routine is None:
+            cancel_routine_run(
+                db,
+                claim_token,
+                finished_at=stamp_iso,
+                reason="工作流在执行开始前已删除。",
+            )
+            db.commit()
+            return None
+        if routine.kind != "custom" or routine.run_claim_token != claim_token:
             return None
         case = db.get(Case, routine.case_id)
         if case is None:
@@ -733,18 +943,36 @@ def _execute_custom_routine_once(routine_id: str, *, stamp, manual: bool, claim_
             routine.run_claim_token = None
             routine.updated_at = stamp_iso
             db.add(routine)
+            _set_routine_run_result(
+                db,
+                claim_token,
+                status="failed",
+                finished_at=stamp_iso,
+                error_summary="关联案卷已不存在。",
+            )
             db.commit()
             return {"routine": _routine_payload(routine), "notified": False}
-        context = _custom_routine_context(db, case, routine)
+        try:
+            context = _custom_routine_context(db, case, routine)
+        except Exception as exc:
+            db.rollback()
+            logger.exception("Custom bot routine context failed: case=%s routine=%s", routine.case_id, routine_id)
+            failed = _record_routine_error(routine_id, now(), claim_token, exc)
+            return {"routine": failed, "notified": False} if failed else None
         case_id = routine.case_id
         scheduled_at = routine.next_run_at
         expected_updated_at = routine.updated_at
 
     try:
-        output = asyncio.run(_generate_custom_routine_output(context))
-    except Exception:
+        output = asyncio.run(
+            asyncio.wait_for(
+                _generate_custom_routine_output(context),
+                timeout=_CUSTOM_ROUTINE_TIMEOUT_SECONDS,
+            )
+        )
+    except Exception as exc:
         logger.exception("Custom bot routine failed: case=%s routine=%s", case_id, routine_id)
-        failed = _record_routine_error(routine_id, now(), claim_token)
+        failed = _record_routine_error(routine_id, now(), claim_token, exc)
         return {"routine": failed, "notified": False} if failed else None
 
     completed = now()
@@ -759,6 +987,13 @@ def _execute_custom_routine_once(routine_id: str, *, stamp, manual: bool, claim_
     with open_session() as db:
         routine = db.get(BotRoutine, routine_id)
         if routine is None:
+            cancel_routine_run(
+                db,
+                claim_token,
+                finished_at=completed_iso,
+                reason="工作流已删除；本次结果未保存或发送。",
+            )
+            db.commit()
             return None
         if routine.run_claim_token != claim_token:
             return {"routine": _routine_payload(routine), "notified": False, "discarded": True}
@@ -766,6 +1001,12 @@ def _execute_custom_routine_once(routine_id: str, *, stamp, manual: bool, claim_
             routine.running_since = None
             routine.run_claim_token = None
             db.add(routine)
+            cancel_routine_run(
+                db,
+                claim_token,
+                finished_at=completed_iso,
+                reason="工作流在执行期间被修改或停用；本次结果已丢弃。",
+            )
             db.commit()
             db.refresh(routine)
             return {"routine": _routine_payload(routine), "notified": False, "discarded": True}
@@ -780,10 +1021,10 @@ def _execute_custom_routine_once(routine_id: str, *, stamp, manual: bool, claim_
                     dedupe_key=dedupe_key,
                 )
                 notified = not result.deduped
-            except Exception:
+            except Exception as exc:
                 db.rollback()
                 logger.exception("Custom bot routine notification failed: case=%s routine=%s", case_id, routine_id)
-                failed = _record_routine_error(routine_id, completed, claim_token)
+                failed = _record_routine_error(routine_id, completed, claim_token, exc)
                 return {"routine": failed, "notified": False} if failed else None
         routine = db.get(BotRoutine, routine_id)
         if routine is None or routine.run_claim_token != claim_token:
@@ -791,7 +1032,7 @@ def _execute_custom_routine_once(routine_id: str, *, stamp, manual: bool, claim_
         routine.last_run_at = completed_iso
         routine.last_status = "clear" if no_update else "notified"
         routine.last_error = None
-        routine.last_output = output
+        routine.last_output = _safe_routine_output(output)
         routine.next_run_at = (completed + timedelta(minutes=routine.interval_minutes)).isoformat(
             timespec="microseconds"
         )
@@ -799,6 +1040,14 @@ def _execute_custom_routine_once(routine_id: str, *, stamp, manual: bool, claim_
         routine.running_since = None
         routine.run_claim_token = None
         db.add(routine)
+        _set_routine_run_result(
+            db,
+            claim_token,
+            status="succeeded",
+            outcome="clear" if no_update else "notified",
+            finished_at=completed_iso,
+            output_summary="本次检查未发现需要提醒的新事项。" if no_update else output,
+        )
         db.commit()
         db.refresh(routine)
         return {"routine": _routine_payload(routine), "notified": notified}
@@ -817,7 +1066,16 @@ def _execute_routine_once(routine_id: str, *, stamp, manual: bool) -> dict | Non
     stamp_iso = stamp.isoformat(timespec="microseconds")
     with open_session() as db:
         routine = db.get(BotRoutine, routine_id)
-        if routine is None or routine.run_claim_token != claim_token:
+        if routine is None:
+            cancel_routine_run(
+                db,
+                claim_token,
+                finished_at=stamp_iso,
+                reason="工作流在执行开始前已删除。",
+            )
+            db.commit()
+            return None
+        if routine.run_claim_token != claim_token:
             return None
         custom = routine.kind == "custom"
     if custom:
@@ -836,6 +1094,13 @@ def _execute_routine_once(routine_id: str, *, stamp, manual: bool) -> dict | Non
             routine.run_claim_token = None
             routine.updated_at = stamp_iso
             db.add(routine)
+            _set_routine_run_result(
+                db,
+                claim_token,
+                status="failed",
+                finished_at=stamp_iso,
+                error_summary="关联案卷已不存在。",
+            )
             db.commit()
             return {"routine": _routine_payload(routine), "notified": False}
         scheduled_at = routine.next_run_at
@@ -859,10 +1124,10 @@ def _execute_routine_once(routine_id: str, *, stamp, manual: bool) -> dict | Non
                     dedupe_key=dedupe_key,
                 )
                 notified = not result.deduped
-        except Exception:
+        except Exception as exc:
             db.rollback()
             logger.exception("Bot routine failed: case=%s kind=%s", case_id, kind)
-            failed = _record_routine_error(routine_id, stamp, claim_token)
+            failed = _record_routine_error(routine_id, stamp, claim_token, exc)
             return {"routine": failed, "notified": False} if failed else None
 
         row = db.get(BotRoutine, routine_id)
@@ -878,6 +1143,14 @@ def _execute_routine_once(routine_id: str, *, stamp, manual: bool) -> dict | Non
         )
         row.updated_at = stamp_iso
         db.add(row)
+        _set_routine_run_result(
+            db,
+            claim_token,
+            status="succeeded",
+            outcome="notified" if body else "clear",
+            finished_at=stamp_iso,
+            output_summary=body or "本次检查未发现需要提醒的新事项。",
+        )
         db.commit()
         db.refresh(row)
         return {"routine": _routine_payload(row), "notified": notified}

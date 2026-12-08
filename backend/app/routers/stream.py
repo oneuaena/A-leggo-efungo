@@ -40,6 +40,21 @@ def _last_id(header: str | None, query: str | None) -> int:
     return max(values) if values else 0
 
 
+def _paired_device_valid(request: Request, case_id: str) -> bool:
+    token = getattr(request.state, "paired_device_token", None)
+    if not token:
+        return True
+    from app.services.device_pairing import verify_device_token
+
+    with open_session() as db:
+        return verify_device_token(
+            db,
+            token,
+            case_id=case_id,
+            required_scope="case:read",
+        ) is not None
+
+
 @router.get("/{case_id}/stream")
 async def stream_case(
     case_id: str,
@@ -57,6 +72,15 @@ async def stream_case(
     async def generate():
         queue = subscribe(case_id)
         try:
+            if not _paired_device_valid(request, case_id):
+                yield _format({
+                    "id": None,
+                    "event_type": "device_revoked",
+                    "case_id": case_id,
+                    "payload": {"terminal": True},
+                    "created_at": "",
+                })
+                return
             with open_session() as db:
                 rows = db.exec(
                     select(DomainEvent)
@@ -106,6 +130,15 @@ async def stream_case(
             for event in replay:
                 if await request.is_disconnected():
                     return
+                if not _paired_device_valid(request, case_id):
+                    yield _format({
+                        "id": None,
+                        "event_type": "device_revoked",
+                        "case_id": case_id,
+                        "payload": {"terminal": True},
+                        "created_at": "",
+                    })
+                    return
                 if case_streams_closed(case_id):
                     yield _format({
                         "id": None,
@@ -121,6 +154,15 @@ async def stream_case(
                 return
             while True:
                 if await request.is_disconnected():
+                    return
+                if not _paired_device_valid(request, case_id):
+                    yield _format({
+                        "id": None,
+                        "event_type": "device_revoked",
+                        "case_id": case_id,
+                        "payload": {"terminal": True},
+                        "created_at": "",
+                    })
                     return
                 try:
                     event = await asyncio.wait_for(queue.get(), timeout=sse_heartbeat_seconds())

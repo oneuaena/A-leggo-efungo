@@ -32,6 +32,19 @@ from app.models import (
     Message,
     StrategyRule,
 )
+from app.models_artifacts import ArtifactVersion
+from app.models_computers import BotComputer, BotComputerJob
+from app.models_connectors import (
+    ConnectorApproval,
+    ConnectorAssignment,
+    ConnectorCredential,
+    ConnectorInvocation,
+    ConnectorOAuthState,
+    ConnectorServer,
+    ConnectorTool,
+)
+from app.models_pairing import DevicePairingChallenge, PairedDevice
+from app.models_routine_runs import BotRoutineRun
 from app.schemas import CaseCreate, CaseRegionUpdate
 from app.services.analytics import build_case_analytics
 from app.services.case_service import case_detail, case_summary
@@ -153,6 +166,126 @@ async def _wait_for_case_routines(case_id: str, timeout_seconds: float = 110.0) 
         if asyncio.get_running_loop().time() >= deadline:
             return False
         await asyncio.sleep(0.25)
+
+
+async def _wait_for_case_computer_jobs(case_id: str, timeout_seconds: float = 135.0) -> bool:
+    """Wait until every queued/running sandbox command has released its runtime."""
+    deadline = asyncio.get_running_loop().time() + timeout_seconds
+    while True:
+        with open_session() as db:
+            active = db.exec(
+                select(BotComputerJob.id).where(
+                    BotComputerJob.case_id == case_id,
+                    BotComputerJob.status.in_(("queued", "running")),
+                )
+            ).first()
+        if active is None:
+            return True
+        if asyncio.get_running_loop().time() >= deadline:
+            return False
+        await asyncio.sleep(0.25)
+
+
+def _destroy_case_computers(case_id: str) -> int:
+    """Destroy host runtimes first; the case's durable records are deleted later."""
+    # Import lazily so the cases router does not eagerly initialize the command
+    # executor or its runtime when the computer feature is not used.
+    from app.routers.bot_computers import _RUNTIME
+
+    with open_session() as db:
+        rows = db.exec(select(BotComputer).where(BotComputer.case_id == case_id)).all()
+        destroyed = 0
+        for row in rows:
+            try:
+                _RUNTIME.destroy(db, case_id, row.bot_slug)
+            except Exception as exc:
+                # Do not erase the owning case or the runtime record when the
+                # isolation driver cannot confirm physical cleanup.
+                raise RuntimeError(f"{row.bot_slug}: {type(exc).__name__}") from exc
+            destroyed += 1
+        return destroyed
+
+
+def _revoke_case_connector_credentials(case_id: str) -> list[dict[str, str]]:
+    """Ask configured OAuth providers to revoke grants, recording sanitized outcomes."""
+    from app.services.connectors_runtime import ConnectorRuntimeError, revoke_oauth
+
+    outcomes: list[dict[str, str]] = []
+    with open_session() as db:
+        servers = db.exec(select(ConnectorServer).where(ConnectorServer.case_id == case_id)).all()
+        for server in servers:
+            credential = db.exec(
+                select(ConnectorCredential).where(
+                    ConnectorCredential.case_id == case_id,
+                    ConnectorCredential.server_id == server.id,
+                )
+            ).first()
+            if credential is None:
+                continue
+            if credential.revoked_at:
+                status = "already_revoked"
+                error_code = ""
+            elif not server.revocation_endpoint:
+                status = "provider_revocation_unsupported"
+                error_code = ""
+            else:
+                try:
+                    revoke_oauth(db, case_id, server.id)
+                    status = "revoked"
+                    error_code = ""
+                except ConnectorRuntimeError as exc:
+                    # Preserve the case and encrypted credential so the owner
+                    # can retry revocation; return only the stable error code.
+                    status = "provider_revocation_failed"
+                    error_code = exc.code
+                except Exception as exc:  # provider/network failures must not leak secrets
+                    status = "provider_revocation_failed"
+                    error_code = type(exc).__name__
+            outcomes.append({"server_id": server.id, "status": status, "error_code": error_code})
+    return outcomes
+
+
+def _detach_case_from_pairing(case_id: str, stamp: str) -> dict[str, int]:
+    """Remove deleted-case grants and revoke devices left with no case access."""
+    devices_updated = 0
+    devices_revoked = 0
+    challenges_deleted = 0
+    with open_session() as db:
+        devices = db.exec(select(PairedDevice)).all()
+        for device in devices:
+            case_ids = list(device.case_ids or [])
+            if case_id not in case_ids:
+                continue
+            remaining = [bound_case_id for bound_case_id in case_ids if bound_case_id != case_id]
+            device.case_ids = remaining
+            if not remaining and device.revoked_at is None:
+                device.revoked_at = stamp
+                device.token_hash = None
+                device.refresh_token_hash = None
+                device.token_expires_at = None
+                device.refresh_expires_at = None
+                devices_revoked += 1
+            db.add(device)
+            devices_updated += 1
+
+        challenges = db.exec(select(DevicePairingChallenge)).all()
+        for challenge in challenges:
+            case_ids = list(challenge.case_ids or [])
+            if case_id not in case_ids:
+                continue
+            remaining = [bound_case_id for bound_case_id in case_ids if bound_case_id != case_id]
+            if remaining:
+                challenge.case_ids = remaining
+                db.add(challenge)
+            else:
+                db.delete(challenge)
+                challenges_deleted += 1
+        db.commit()
+    return {
+        "devices_updated": devices_updated,
+        "devices_revoked": devices_revoked,
+        "challenges_deleted": challenges_deleted,
+    }
 
 
 @router.get("")
@@ -336,6 +469,31 @@ async def delete_case(case_id: str, request: Request) -> dict:
         raise HTTPException(status_code=409, detail="案件任务尚未停止；案件已暂停，请稍后重试删除")
     if not await _wait_for_case_routines(case_id):
         raise HTTPException(status_code=409, detail="自定义巡检尚未结束；案件已暂停，请稍后重试删除")
+    if not await _wait_for_case_computer_jobs(case_id):
+        raise HTTPException(status_code=409, detail="Bot 电脑仍有命令运行；案件已暂停，请等待命令结束后重试删除")
+
+    try:
+        destroyed_computers = await asyncio.to_thread(_destroy_case_computers, case_id)
+    except RuntimeError as exc:
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "message": "无法确认该案 Bot 隔离电脑已销毁；案件数据已保留，请检查容器或本机沙盒运行时后重试。",
+                "runtime": str(exc),
+            },
+        ) from exc
+
+    oauth_revocation = await asyncio.to_thread(_revoke_case_connector_credentials, case_id)
+    failed_revocations = [row for row in oauth_revocation if row["status"] == "provider_revocation_failed"]
+    if failed_revocations:
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "message": "OAuth 提供方未确认撤销；案卷数据库、连接器凭证和上传原件均保留，请检查提供方后重试删除。",
+                "oauth_provider_revocation": failed_revocations,
+            },
+        )
+    pairing_cleanup = _detach_case_from_pairing(case_id, stamp)
 
     with open_session() as db:
         case = db.get(Case, case_id)
@@ -364,6 +522,17 @@ async def delete_case(case_id: str, request: Request) -> dict:
             ("domain_events", delete(DomainEvent).where(DomainEvent.case_id == case_id)),
             ("agent_definitions", delete(AgentDefinition).where(AgentDefinition.case_id == case_id)),
             ("bot_routines", delete(BotRoutine).where(BotRoutine.case_id == case_id)),
+            ("bot_routine_runs", delete(BotRoutineRun).where(BotRoutineRun.case_id == case_id)),
+            ("bot_computer_jobs", delete(BotComputerJob).where(BotComputerJob.case_id == case_id)),
+            ("bot_computers", delete(BotComputer).where(BotComputer.case_id == case_id)),
+            ("connector_oauth_states", delete(ConnectorOAuthState).where(ConnectorOAuthState.case_id == case_id)),
+            ("connector_credentials", delete(ConnectorCredential).where(ConnectorCredential.case_id == case_id)),
+            ("connector_approvals", delete(ConnectorApproval).where(ConnectorApproval.case_id == case_id)),
+            ("connector_invocations", delete(ConnectorInvocation).where(ConnectorInvocation.case_id == case_id)),
+            ("connector_assignments", delete(ConnectorAssignment).where(ConnectorAssignment.case_id == case_id)),
+            ("connector_tools", delete(ConnectorTool).where(ConnectorTool.case_id == case_id)),
+            ("connector_servers", delete(ConnectorServer).where(ConnectorServer.case_id == case_id)),
+            ("artifact_versions", delete(ArtifactVersion).where(ArtifactVersion.case_id == case_id)),
             ("bot_groups", delete(BotGroup).where(BotGroup.case_id == case_id)),
             ("hearing_drills", delete(HearingDrill).where(HearingDrill.case_id == case_id)),
             ("lawyer_review_history", delete(LawyerReviewHistory).where(LawyerReviewHistory.case_id == case_id)),
@@ -383,6 +552,9 @@ async def delete_case(case_id: str, request: Request) -> dict:
         "case_id": case_id,
         "deleted_records": deleted_records,
         "storage_cleanup": storage_cleanup,
+        "bot_computers_destroyed": destroyed_computers,
+        "pairing_cleanup": pairing_cleanup,
+        "oauth_provider_revocation": oauth_revocation,
         "audit_policy": {
             "case_audit_rows_deleted": deleted_records["audit_logs"],
             "deletion_record_retained": False,

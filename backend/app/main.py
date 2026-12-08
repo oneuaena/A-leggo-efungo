@@ -21,13 +21,17 @@ from app.services.bot_features import ensure_builtin_skills, routine_worker
 from app.routers import (
     actions,
     agent_memory,
+    artifact_versions,
+    bot_computers,
     audit,
     bots,
     bot_features,
     bot_groups,
+    connectors_runtime,
     cases,
     chat,
     deliverables,
+    device_pairing,
     evidence,
     health,
     hearing,
@@ -72,7 +76,56 @@ def create_app() -> FastAPI:
         f"http://127.0.0.1:{settings.frontend_port}",
         f"http://localhost:{settings.frontend_port}",
     ]
+    frontend_base = os.environ.get("REMOTE_CONTROL_PUBLIC_BASE_URL", "").strip()
+    api_base = os.environ.get("REMOTE_CONTROL_API_BASE_URL", "").strip()
+    for value in (frontend_base, api_base):
+        if value:
+            try:
+                parsed = urlsplit(value)
+                if parsed.scheme and parsed.netloc:
+                    origins.append(f"{parsed.scheme}://{parsed.netloc}")
+            except ValueError:
+                pass
+    origins.extend(
+        item.strip().rstrip("/")
+        for item in os.environ.get("REMOTE_CONTROL_ALLOWED_ORIGINS", "").split(",")
+        if item.strip()
+    )
     unique_origins = list(dict.fromkeys(origins))
+    allowed_hostnames: set[str] = set()
+    for value in (frontend_base, api_base):
+        if value:
+            try:
+                hostname = urlsplit(value).hostname
+            except ValueError:
+                hostname = None
+            if hostname:
+                allowed_hostnames.add(hostname.lower().rstrip("."))
+    for value in os.environ.get("REMOTE_CONTROL_ALLOWED_HOSTS", "").split(","):
+        authority = value.strip()
+        if authority:
+            try:
+                hostname = urlsplit(f"//{authority}").hostname
+            except ValueError:
+                hostname = None
+            if hostname:
+                allowed_hostnames.add(hostname.lower().rstrip("."))
+    for origin in unique_origins:
+        try:
+            hostname = urlsplit(origin).hostname
+        except ValueError:
+            hostname = None
+        if hostname and hostname not in {"127.0.0.1", "localhost"}:
+            allowed_hostnames.add(hostname.lower().rstrip("."))
+    remote_enabled = (
+        os.environ.get("REMOTE_CONTROL_ENABLED", "").strip().lower() in {"1", "true", "yes"}
+        or bool(frontend_base or api_base)
+    )
+    trusted_proxy_ips = {
+        item.strip()
+        for item in os.environ.get("REMOTE_CONTROL_TRUSTED_PROXY_IPS", "").split(",")
+        if item.strip()
+    }
     app.state.case_mutation_locks = {}
     app.add_middleware(
         CORSMiddleware,
@@ -102,27 +155,63 @@ def create_app() -> FastAPI:
             except ValueError:
                 return False
 
-        try:
-            peer_ip = ipaddress.ip_address(peer.split("%", 1)[0])
-            is_loopback = peer_ip.is_loopback or bool(
-                peer_ip.version == 6 and peer_ip.ipv4_mapped and peer_ip.ipv4_mapped.is_loopback
-            )
-        except ValueError:
-            is_loopback = peer.lower() == "localhost"
-        if not is_loopback:
-            return JSONResponse(
-                status_code=403,
-                content={
-                    "detail": (
-                        "此版本只允许本机访问；尚无登录和案卷隔离，不能通过局域网或公网提供服务。"
-                    )
-                },
-            )
+        def is_loopback_peer(value: str) -> bool:
+            try:
+                peer_ip = ipaddress.ip_address(value.split("%", 1)[0])
+                return peer_ip.is_loopback or bool(
+                    peer_ip.version == 6 and peer_ip.ipv4_mapped and peer_ip.ipv4_mapped.is_loopback
+                )
+            except ValueError:
+                return value.lower().rstrip(".") == "localhost"
 
-        if not is_loopback_host(request.headers.get("host", "")):
-            return JSONResponse(status_code=403, content={"detail": "Host 必须是 localhost 或本机回环地址"})
+        def authority_hostname(authority: str) -> str | None:
+            try:
+                value = urlsplit(f"//{authority}").hostname
+            except ValueError:
+                return None
+            return value.lower().rstrip(".") if value else None
 
-        if request.method.upper() not in {"GET", "HEAD", "OPTIONS"}:
+        def is_trusted_proxy(value: str) -> bool:
+            try:
+                peer_ip = ipaddress.ip_address(value.split("%", 1)[0])
+            except ValueError:
+                return False
+            if peer_ip.version == 6 and peer_ip.ipv4_mapped:
+                peer_ip = peer_ip.ipv4_mapped
+            for candidate in trusted_proxy_ips:
+                try:
+                    network = ipaddress.ip_network(candidate, strict=False)
+                    if peer_ip in network:
+                        return True
+                except ValueError:
+                    continue
+            return False
+
+        forwarded_is_trusted = is_trusted_proxy(peer)
+        raw_forwarded_host = request.headers.get("x-forwarded-host", "").strip()
+        # Never trust client supplied X-Forwarded-Host values. When a configured
+        # proxy is trusted, require one unambiguous authority; comma-separated
+        # chains must be normalized by the proxy before they reach this app.
+        forwarded_host = (
+            raw_forwarded_host
+            if forwarded_is_trusted and raw_forwarded_host and "," not in raw_forwarded_host
+            else ""
+        )
+        host = request.headers.get("host", "")
+        effective_authority = (
+            forwarded_host
+            if forwarded_host
+            else host
+        )
+        effective_hostname = authority_hostname(effective_authority)
+        is_local_request = is_loopback_peer(peer) and is_loopback_host(effective_authority)
+        if forwarded_is_trusted and forwarded_host and not is_loopback_host(forwarded_host):
+            is_local_request = False
+
+        def remote_host_allowed() -> bool:
+            return bool(effective_hostname and effective_hostname in allowed_hostnames)
+
+        def origin_is_allowed() -> bool:
             origin = request.headers.get("origin")
             referer = request.headers.get("referer")
             if origin is None and referer:
@@ -131,8 +220,67 @@ def create_app() -> FastAPI:
                     origin = f"{parsed_referer.scheme}://{parsed_referer.netloc}"
                 except ValueError:
                     origin = ""
-            if origin is not None and origin.rstrip("/") not in unique_origins:
+            return origin is None or origin.rstrip("/") in unique_origins
+
+        def external_scheme() -> str:
+            scheme = request.url.scheme.lower()
+            if forwarded_is_trusted:
+                forwarded_proto = request.headers.get("x-forwarded-proto", "").strip().lower()
+                if forwarded_proto in {"http", "https"} and "," not in forwarded_proto:
+                    return forwarded_proto
+            return scheme
+
+        if request.method.upper() == "OPTIONS":
+            if is_local_request or (remote_enabled and remote_host_allowed() and origin_is_allowed()):
+                return await call_next(request)
+            return JSONResponse(status_code=403, content={"detail": "跨站预检或非受信任 Host 已拒绝"})
+
+        if is_local_request:
+            if request.method.upper() not in {"GET", "HEAD"} and not origin_is_allowed():
                 return JSONResponse(status_code=403, content={"detail": "跨站写入请求已拒绝"})
+        else:
+            if not remote_enabled or not remote_host_allowed():
+                return JSONResponse(
+                    status_code=403,
+                    content={"detail": "远程访问未配置或 Host 不在允许列表中；请配置配对服务与 HTTPS 入口。"},
+                )
+            if external_scheme() != "https":
+                return JSONResponse(status_code=403, content={"detail": "远程设备连接必须使用 HTTPS。"})
+
+            path = request.url.path
+            method = request.method.upper()
+            is_pairing_session_route = method == "POST" and path in {
+                "/api/pairing/exchange",
+                "/api/pairing/refresh",
+                "/api/pairing/heartbeat",
+            }
+            is_oauth_callback = method == "GET" and path == "/api/connectors/oauth/callback"
+            # The OAuth provider redirects the user's browser from its own
+            # origin. OAuth state is the callback's CSRF defense, so requiring
+            # our frontend Origin here would reject valid authorization-code
+            # redirects. All other remote routes remain origin restricted.
+            if not is_oauth_callback and not origin_is_allowed():
+                return JSONResponse(status_code=403, content={"detail": "请求来源不在远程允许列表中。"})
+            if not is_pairing_session_route and not is_oauth_callback:
+                path_parts = [part for part in path.split("/") if part]
+                if len(path_parts) < 3 or path_parts[:2] != ["api", "cases"]:
+                    return JSONResponse(status_code=403, content={"detail": "此远程路由未开放给已配对设备。"})
+                case_id = path_parts[2]
+                from app.services.device_pairing import required_device_scope, verify_device_token
+
+                scope = required_device_scope(method, path)
+                if not scope:
+                    return JSONResponse(status_code=403, content={"detail": "此案卷操作未授权远程设备使用。"})
+                authorization = request.headers.get("authorization", "")
+                scheme, separator, token = authorization.partition(" ")
+                if not separator or scheme.lower() != "bearer" or not token.strip():
+                    return JSONResponse(status_code=401, content={"detail": "需要已配对设备令牌。"})
+                with open_session() as db:
+                    claims = verify_device_token(db, token.strip(), case_id=case_id, required_scope=scope)
+                if claims is None:
+                    return JSONResponse(status_code=401, content={"detail": "设备令牌已失效或无此案卷权限。"})
+                request.state.paired_device_token = token.strip()
+                request.state.paired_device_claims = claims
 
         path_parts = [part for part in request.url.path.split("/") if part]
         if len(path_parts) >= 3 and path_parts[:2] == ["api", "cases"]:
@@ -165,6 +313,10 @@ def create_app() -> FastAPI:
     app.include_router(evidence.router)
     app.include_router(actions.router)
     app.include_router(agent_memory.router)
+    app.include_router(artifact_versions.router)
+    app.include_router(bot_computers.router)
+    app.include_router(connectors_runtime.router)
+    app.include_router(device_pairing.router)
     app.include_router(stream.router)
     app.include_router(audit.router)
     app.include_router(strategy.router)

@@ -36,6 +36,8 @@ def reset_engine() -> None:
 
 def init_db() -> None:
     from app import models  # noqa: F401
+    from app import models_artifacts  # noqa: F401
+    from app import models_computers, models_connectors, models_pairing, models_routine_runs  # noqa: F401
 
     url = get_settings().resolved_database_url
     if url.startswith("sqlite:///"):

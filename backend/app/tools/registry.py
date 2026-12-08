@@ -26,6 +26,13 @@ from app.tools.catalog import NON_DELEGABLE_TOOLS, PLATFORM_TOOL_NAMES
 
 Handler = Callable[["ToolContext", dict], dict]
 
+_COMPUTER_TOOL_NAMES = frozenset(
+    {"computer_exec", "computer_list_files", "computer_read_file", "computer_write_file"}
+)
+_EXTERNAL_TOOL_TASK_KINDS = frozenset(
+    {"specialist_work", "fact_sorting", "evidence_analysis", "legal_research", "adversarial", "review"}
+)
+
 
 class ToolContext:
     """One agent's private tool view. The allowlist object is not shared."""
@@ -139,7 +146,33 @@ def execute_tool(ctx: ToolContext, name: str, args: dict | None = None) -> dict:
         )
         _emit_tool(ctx, name, False, reason)
         return {"ok": False, "error": reason}
-    if name not in PLATFORM_TOOL_NAMES:
+    is_connector_tool = name.startswith("connector_")
+    is_computer_tool = name in _COMPUTER_TOOL_NAMES
+    if (is_connector_tool or is_computer_tool) and (
+        ctx.task_kind not in _EXTERNAL_TOOL_TASK_KINDS and not ctx.task_kind.endswith("user_reply")
+    ):
+        reason = "此任务类型没有外部连接器或 Bot 电脑权限"
+        write_audit(
+            ctx.session,
+            case_id=ctx.case_id,
+            actor=ctx.agent_slug,
+            action="tool_denied",
+            payload={"tool": name, "reason": reason, "task_kind": ctx.task_kind},
+        )
+        _emit_tool(ctx, name, False, reason)
+        return {"ok": False, "error": reason}
+    if (is_connector_tool or is_computer_tool) and ctx.task_kind == "group_reply":
+        reason = "Bot 群聊回复不能调用外部连接器或电脑工具"
+        write_audit(
+            ctx.session,
+            case_id=ctx.case_id,
+            actor=ctx.agent_slug,
+            action="tool_denied",
+            payload={"tool": name, "reason": reason},
+        )
+        _emit_tool(ctx, name, False, reason)
+        return {"ok": False, "error": reason}
+    if name not in PLATFORM_TOOL_NAMES and not (is_connector_tool or is_computer_tool):
         reason = f"工具不在平台白名单：{name}"
         write_audit(
             ctx.session,
@@ -150,6 +183,87 @@ def execute_tool(ctx: ToolContext, name: str, args: dict | None = None) -> dict:
         )
         _emit_tool(ctx, name, False, reason)
         return {"ok": False, "error": reason}
+    if is_connector_tool or is_computer_tool:
+        # Dynamic tools are authorized by case+Bot assignments or a separate
+        # owner-enabled computer capability. Never place their raw arguments
+        # (which may contain legal material or credentials) in the audit log.
+        write_audit(
+            ctx.session,
+            case_id=ctx.case_id,
+            actor=ctx.agent_slug,
+            action="tool_call",
+            payload={
+                "tool": name,
+                "dynamic": True,
+                "argument_names": sorted(str(key)[:80] for key in payload)[:40],
+                "argument_values_redacted": True,
+            },
+        )
+        try:
+            if is_connector_tool:
+                from app.services.connectors_runtime import call_approved_tool
+
+                result = call_approved_tool(
+                    ctx.session,
+                    ctx.case_id,
+                    ctx.agent_slug,
+                    name,
+                    payload,
+                )
+            else:
+                # The UI API owns the same runtime singleton and event hook.
+                from app.routers.bot_computers import _RUNTIME as computer_runtime
+
+                computer_runtime.require_bot_tool_access(ctx.session, ctx.case_id, ctx.agent_slug)
+                if name == "computer_exec":
+                    execution = computer_runtime.exec_for_bot(
+                        ctx.session,
+                        ctx.case_id,
+                        ctx.agent_slug,
+                        list(payload.get("argv") or []),
+                        payload.get("timeout_seconds"),
+                    )
+                    result = {
+                        "ok": execution.exit_code == 0 and not execution.timed_out and not execution.quota_exceeded,
+                        "exit_code": execution.exit_code,
+                        "timed_out": execution.timed_out,
+                        "quota_exceeded": execution.quota_exceeded,
+                        "duration_ms": execution.duration_ms,
+                        "output_truncated": execution.output_truncated,
+                        "stdout": execution.stdout,
+                        "stderr": execution.stderr,
+                    }
+                elif name == "computer_list_files":
+                    result = {"ok": True, "items": computer_runtime.list_files_for_bot(
+                        ctx.session, ctx.case_id, ctx.agent_slug, str(payload.get("path") or "")
+                    )}
+                elif name == "computer_read_file":
+                    result = {"ok": True, **computer_runtime.read_file_for_bot(
+                        ctx.session, ctx.case_id, ctx.agent_slug, str(payload.get("path") or "")
+                    )}
+                else:
+                    result = {"ok": True, **computer_runtime.write_file_for_bot(
+                        ctx.session,
+                        ctx.case_id,
+                        ctx.agent_slug,
+                        str(payload.get("path") or ""),
+                        str(payload.get("content") or ""),
+                    )}
+            ok = bool(result.get("ok", True))
+            detail = "写操作等待用户逐项审批" if result.get("status") == "pending_approval" else result.get("error")
+            _emit_tool(ctx, name, ok, detail)
+            return result
+        except Exception as exc:  # noqa: BLE001 — dynamic connector failures are isolated
+            write_audit(
+                ctx.session,
+                case_id=ctx.case_id,
+                actor=ctx.agent_slug,
+                action="tool_error",
+                payload={"tool": name, "dynamic": True, "error_type": type(exc).__name__},
+            )
+            reason = str(exc) if isinstance(exc, (ValueError, RuntimeError)) else "外部工具调用失败"
+            _emit_tool(ctx, name, False, reason[:240])
+            return {"ok": False, "error": reason[:500]}
     internal_group_handoff = name == "handoff_group_reply" and ctx.task_kind == "group_reply"
     if name not in ctx.allowlist and not internal_group_handoff:
         reason = f"{name} 不在 {ctx.agent_slug} 的允许列表中"

@@ -3,7 +3,7 @@
 import re
 from uuid import uuid4
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlmodel import select
 
@@ -13,11 +13,13 @@ from app.models import BotRoutine, BotSkill, Case
 from app.services.bot_features import (
     create_or_update_routine,
     create_custom_routine,
+    cancel_routine_run,
     get_bot_skill,
     instantiate_bot_template,
     list_bot_skills,
     list_bot_templates,
     list_case_routines,
+    list_case_routine_runs,
     routine_payload,
     run_case_routine_now,
     update_routine,
@@ -163,6 +165,25 @@ def get_routines(case_id: str) -> dict:
         return {"routines": list_case_routines(db, case_id)}
 
 
+@router.get("/api/cases/{case_id}/bot-routine-runs")
+def get_routine_runs(
+    case_id: str,
+    routine_id: str | None = None,
+    offset: int = Query(default=0, ge=0, le=1_000_000),
+    limit: int = Query(default=20, ge=1, le=100),
+) -> dict:
+    with open_session() as db:
+        _case_or_404(db, case_id)
+        runs, total = list_case_routine_runs(
+            db,
+            case_id,
+            routine_id=routine_id,
+            offset=offset,
+            limit=limit,
+        )
+        return {"runs": runs, "total": total, "offset": offset, "limit": limit}
+
+
 @router.post("/api/cases/{case_id}/bot-routines")
 def put_routine(case_id: str, body: RoutineCreate) -> dict:
     with open_session() as db:
@@ -234,6 +255,13 @@ def delete_routine(case_id: str, routine_id: str) -> dict:
         row = db.get(BotRoutine, routine_id)
         if row is None or row.case_id != case_id:
             raise HTTPException(status_code=404, detail="巡检任务不存在")
+        if row.run_claim_token:
+            cancel_routine_run(
+                db,
+                row.run_claim_token,
+                finished_at=now_iso(),
+                reason="巡检在删除时被取消。",
+            )
         db.delete(row)
         db.commit()
         return {"deleted": routine_id}
