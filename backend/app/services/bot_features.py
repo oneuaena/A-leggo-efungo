@@ -18,6 +18,7 @@ from app.db import session as open_session
 from app.message_bus import notify_user
 from app.models import ActionItem, BotRoutine, BotSkill, Case, Evidence, FactNode, Message
 from app.models_routine_runs import BotRoutineRun
+from app.practice_areas import area_for_case
 from app.services.analytics import build_case_analytics
 from app.services.roster import spawn_agent
 from app.services.untrusted import wrap_untrusted
@@ -52,7 +53,7 @@ _BUILTIN_SKILLS = [
     {
         "slug": "draft-questions",
         "title": "准备沟通问题",
-        "description": "为和雇主、仲裁机构或律师沟通准备问题清单。",
+        "description": "为与对方当事人、受理机关或律师沟通准备问题清单。",
         "prompt": "请结合用户问题和案卷，起草一份中立、简短、便于核对的沟通问题清单。不要冒充律师或代表用户联系任何人。",
     },
 ]
@@ -73,7 +74,7 @@ _BOT_TEMPLATES = [
     {
         "slug": "opposing-counsel",
         "name": "对方代理模拟人",
-        "role": "从用人单位可能提出的角度列出质疑",
+        "role": "从本案对方可能提出的角度列出质疑",
         "mandate": "只提出待核对的可能争点，不能把推测写成对方真实主张或事实。",
     },
     {
@@ -458,9 +459,10 @@ def _routine_message(session: Session, case: Case, routine: BotRoutine, stamp) -
             timing = f"按卷内日期粗略估算，参考日期 {deadline} 为今天"
         else:
             timing = f"按卷内日期粗略估算，参考日期 {deadline} 约剩 {days} 天"
+        institution = "执业律师或仲裁机构" if area_for_case(case).slug == "labor_dispute" else "执业律师或受理机关"
         return (
             f"时效巡检提醒：{timing}。该估算依赖卷内日期与具体请求，起算、中断和适用规则都需要核验；"
-            "请尽快由执业律师或仲裁机构确认。"
+            f"请尽快由{institution}确认。"
         )
 
     if routine.kind == "pending_actions_nudge":

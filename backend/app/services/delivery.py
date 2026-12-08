@@ -6,6 +6,7 @@ from sqlmodel import Session, select
 
 from app.models import Case, Evidence, FactNode, LegalCitation
 from app.law_kb import known_article_labels
+from app.practice_areas import area_for_case, role_for_case
 from app.services.dossier import load_parsed
 from app.services.tasks import latest_task
 
@@ -58,6 +59,9 @@ def _reject_invented_articles(plan: str, application: str) -> None:
 def accept_model_deliverables(session: Session, case_id: str, plan: str, application: str) -> dict:
     from app.services.validation import DeliverableWrite, citations_match_kb
 
+    case = session.get(Case, case_id)
+    if case is None or area_for_case(case).slug != "labor_dispute" or role_for_case(case) != "plaintiff_applicant":
+        raise DeliveryBlocked("本案应使用对应领域与立场的文书类型")
     _must_pass(session, case_id)
     mismatch = citations_match_kb(session, case_id)
     if mismatch:

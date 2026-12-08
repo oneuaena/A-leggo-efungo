@@ -12,6 +12,7 @@ from app.law_kb import known_article_labels
 from app.llm_client import LLMClient, LLMError
 from app.message_bus import emit
 from app.models import AgentDefinition, AgentTask, Case
+from app.practice_areas import DEFAULT_PRACTICE_AREA, PARTY_ROLE_LABELS, area_for_case, role_for_case
 from app.services.untrusted import POLICY, wrap_for_model
 from app.tools.registry import ToolContext
 
@@ -38,8 +39,8 @@ def _record_model_stop(session, case: Case, agent: str, task_kind: str, reason: 
     )
 
 
-def sanitize_narrative(text: str) -> str:
-    known = known_article_labels()
+def sanitize_narrative(text: str, practice_area: str = DEFAULT_PRACTICE_AREA) -> str:
+    known = known_article_labels(practice_area)
     kept: list[str] = []
     for part in re.split(r"(?<=[。！？\n])", text):
         labels = re.findall(r"第[零一二三四五六七八九十百千0-9]+条", part)
@@ -47,6 +48,12 @@ def sanitize_narrative(text: str) -> str:
             continue
         kept.append(part)
     return "".join(kept).strip()
+
+
+def practice_context(case: Case) -> str:
+    area = area_for_case(case)
+    role = PARTY_ROLE_LABELS[role_for_case(case)]
+    return f"当前业务领域：{area.display_name}；我方立场：{role}。\n" + "\n".join(area.agent_rules)
 
 
 class RunContext:
@@ -107,7 +114,7 @@ class RunContext:
             )
         safe_data = wrap_for_model(data)
         messages = [
-            {"role": "system", "content": self.definition.system_prompt + "\n\n" + POLICY},
+            {"role": "system", "content": self.definition.system_prompt + "\n\n" + practice_context(self.case) + "\n\n" + POLICY},
             {
                 "role": "user",
                 "content": (
@@ -138,5 +145,5 @@ class RunContext:
             )
             _record_model_stop(self.session, self.case, self.definition.slug, self.task.task_kind, reason)
             return None
-        cleaned = sanitize_narrative(raw)
+        cleaned = sanitize_narrative(raw, area_for_case(self.case).slug)
         return cleaned or None

@@ -1,6 +1,12 @@
 import { API_BASE } from "./types";
 
-export type ArtifactDocumentKind = "plan" | "application" | "evidence_schedule";
+export type ArtifactDocumentKind = string;
+
+export class ArtifactRequestError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+  }
+}
 
 export type ArtifactVersion = {
   id: string;
@@ -48,7 +54,7 @@ async function parse<T>(response: Response): Promise<T> {
       data && typeof data === "object" && "detail" in data && typeof data.detail === "string"
         ? data.detail
         : `请求失败 ${response.status}`;
-    throw new Error(detail);
+    throw new ArtifactRequestError(detail, response.status);
   }
   return data as T;
 }
@@ -80,7 +86,7 @@ export async function getArtifactVersion(
 export async function saveArtifactVersion(
   caseId: string,
   kind: Exclude<ArtifactDocumentKind, "evidence_schedule">,
-  baseVersionId: string,
+  baseVersionId: string | null,
   content: string,
 ): Promise<ArtifactHistory> {
   return parse<ArtifactHistory>(

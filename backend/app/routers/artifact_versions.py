@@ -20,7 +20,7 @@ router = APIRouter(prefix="/api/cases", tags=["artifact-versions"])
 class ArtifactEditRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    base_version_id: str = Field(min_length=1, max_length=80)
+    base_version_id: str | None = Field(default=None, min_length=1, max_length=80)
     # Allow one character above the service limit so the route can return a
     # deliberate 413 response rather than silently truncating the document.
     content: str = Field(min_length=1, max_length=MAX_ARTIFACT_CHARS + 1)

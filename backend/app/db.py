@@ -51,6 +51,33 @@ def init_db() -> None:
     _ensure_sqlite_columns()
     _ensure_model_columns()
     _ensure_connector_columns()
+    _ensure_case_platform_columns()
+
+
+def _ensure_case_platform_columns() -> None:
+    from sqlalchemy import text
+    from app.practice_areas import PRACTICE_AREAS, roles_for_area
+
+    engine = get_engine()
+    definitions = {
+        "practice_area": "VARCHAR NOT NULL DEFAULT ''",
+        "party_role": "VARCHAR NOT NULL DEFAULT ''",
+        "procedural_stage": "VARCHAR NOT NULL DEFAULT ''",
+        "analysis_inputs": "JSON",
+    }
+    with engine.begin() as conn:
+        if engine.dialect.name == "sqlite":
+            conn.exec_driver_sql("BEGIN IMMEDIATE")
+        columns = {entry["name"] for entry in inspect(conn).get_columns("case")}
+        for name, definition in definitions.items():
+            if name not in columns:
+                conn.exec_driver_sql(f'ALTER TABLE "case" ADD COLUMN "{name}" {definition}')
+        if "practice_area" not in columns:
+            for area in PRACTICE_AREAS.values():
+                for case_type in sorted(area.case_types):
+                    conn.execute(text(
+                        'UPDATE "case" SET practice_area = :area, party_role = :role WHERE case_type = :kind'
+                    ), {"area": area.slug, "role": roles_for_area(area.slug)[0], "kind": case_type})
 
 
 def _ensure_connector_columns() -> None:

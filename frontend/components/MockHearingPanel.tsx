@@ -19,10 +19,10 @@ export function MockHearingPanel({
   const [showRef, setShowRef] = useState<Record<string, boolean>>({});
   const [error, setError] = useState("");
 
-  if (!detail.deliverables_ready) {
+  if (detail.document_kinds.includes("application") && !detail.deliverables_ready) {
     return (
       <div className="rounded-lg border border-amber-200 bg-amber-50/70 p-6 text-sm text-amber-950">
-        <h2 className="font-semibold text-amber-900">庭前模拟问询尚未解锁（Fail-Closed 门禁）</h2>
+        <h2 className="font-semibold text-amber-900">等待案卷审查</h2>
         <p className="mt-2 text-xs leading-relaxed">
           只有在案件完成证据缺口闭合、通过独立审查并签发维权方案及仲裁申请书后，团队才可结合定稿证据链为您生成拟真庭审发问预演与作答点评。
         </p>
@@ -62,9 +62,9 @@ export function MockHearingPanel({
     <div className="space-y-4 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-white p-4 shadow-sm">
         <div>
-          <h2 className="font-semibold text-[#1f3a5f]">仲裁庭前模拟问询与对抗预演</h2>
+          <h2 className="font-semibold text-[#1f3a5f]">{detail.practice_area_name}庭前演练</h2>
           <p className="text-xs text-slate-500">
-            由真实模型结合本案定稿事实、引用及抗辩薄弱点，模拟仲裁员与被申请人律师发问并实时评分纠偏。
+            按我方立场「{detail.party_role_name}」和卷内材料生成发问与作答点评。
           </p>
         </div>
         <button
@@ -82,7 +82,7 @@ export function MockHearingPanel({
 
       {drills.length === 0 ? (
         <div className="rounded-lg border border-slate-200 bg-white p-8 text-center text-xs text-slate-500">
-          点击右上角“生成庭前模拟问询”，AI 将扮演仲裁员与对方代理律师提出 4～6 个关键庭审追问。
+          生成题组后，可以逐题提交练习回答。
         </div>
       ) : (
         <div className="space-y-4">
@@ -148,7 +148,7 @@ export function MockHearingPanel({
                   <textarea
                     rows={3}
                     className="w-full rounded border border-line p-2 text-xs"
-                    placeholder="在这里模拟当庭回答此问题，提交后 AI 将按仲裁实务打分并提示破绽..."
+                    placeholder="在这里模拟当庭回答此问题，提交后查看作答点评…"
                     value={currentAns}
                     onChange={(e) => setAnswers((prev) => ({ ...prev, [drill.id]: e.target.value }))}
                   />

@@ -5,6 +5,9 @@ from __future__ import annotations
 from sqlmodel import Session, select
 
 from app.law_kb import region_coverage
+from app.practice_areas import area_for_case, role_for_case, PARTY_ROLE_LABELS, documents_for_case
+from app.services.analytics import case_parties
+from app.services.validation import DRAFT_SECTIONS
 from app.models import (
     ActionItem,
     AgentDefinition,
@@ -83,11 +86,26 @@ def case_summary(session: Session, case: Case) -> dict:
         and case.status in {"approved", "archived"}
         and not case.region_reanalysis_required
     )
+
+    area = area_for_case(case)
+    role = role_for_case(case)
     coverage = region_coverage(getattr(case, "region_code", None))
+    if area.slug != "labor_dispute":
+        coverage["local_coverage_status"] = area.coverage_status
+        coverage["local_coverage_notice"] = area.coverage_notice
     return {
         "id": case.id,
         "title": case.title,
         "case_type": case.case_type,
+        "practice_area": area.slug,
+        "practice_area_name": area.display_name,
+        "party_role": role,
+        "party_role_name": PARTY_ROLE_LABELS[role],
+        "procedural_stage": case.procedural_stage,
+        "document_kinds": documents_for_case(case),
+        "draft_sections": {
+            kind: DRAFT_SECTIONS[kind] for kind in documents_for_case(case) if kind in DRAFT_SECTIONS
+        },
         **coverage,
         "status": case.status,
         "lifecycle_stage": case.lifecycle_stage,
@@ -115,6 +133,7 @@ def case_detail(session: Session, case: Case) -> dict:
     payload.update(
         {
             "progress": progress_map(list(tasks)),
+            "parties": case_parties(session, case),
             "agents": agent_panel(roster, list(tasks)),
             "evidence": [
                 {

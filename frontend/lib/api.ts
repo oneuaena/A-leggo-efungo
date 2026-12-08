@@ -53,12 +53,14 @@ export async function createCase(
   caseType = "wage_arrears",
   summary = "",
   regionCode = "UNSET",
+  practiceArea?: string,
+  partyRole?: string,
 ): Promise<CaseSummary> {
   return parse(
     await fetch(`${API_BASE}/api/cases`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ title, case_type: caseType, summary, region_code: regionCode }),
+      body: JSON.stringify({ title, case_type: caseType, summary, region_code: regionCode, practice_area: practiceArea, party_role: partyRole }),
     }),
   );
 }

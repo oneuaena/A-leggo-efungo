@@ -23,6 +23,7 @@ from app.models import (
     BotRoutine,
     BotGroup,
     Case,
+    CaseParty,
     DomainEvent,
     Evidence,
     FactNode,
@@ -46,8 +47,8 @@ from app.models_connectors import (
 from app.models_pairing import DevicePairingChallenge, PairedDevice
 from app.models_routine_runs import BotRoutineRun
 from app.models_shared_bridge import BotSharedBridgeSession, BotSharedFileOperation
-from app.practice_areas import is_valid_case_type
-from app.schemas import CaseCreate, CaseRegionUpdate
+from app.practice_areas import area_for_case_type, get_area, is_valid_case_type, roles_for_area
+from app.schemas import CaseAnalysisInputs, CaseCreate, CasePartyWrite, CaseRegionUpdate
 from app.services.analytics import build_case_analytics
 from app.services.case_service import case_detail, case_summary
 from app.services.demo import attach_supplement, create_demo_case, list_demo_scenarios
@@ -56,9 +57,6 @@ from app.services.strategy import propose_candidate
 from app.sse import close_case_streams
 
 router = APIRouter(prefix="/api/cases", tags=["cases"])
-
-_VALID_CASE_TYPES = {"wage_arrears", "illegal_dismissal", "overtime_no_contract", "general_labor"}
-
 
 def _case_or_404(db, case_id: str) -> Case:
     case = db.get(Case, case_id)
@@ -333,9 +331,19 @@ def list_cases() -> list[dict]:
 
 @router.post("")
 def create_case(body: CaseCreate) -> dict:
-    case_type = (body.case_type or "wage_arrears").strip()
+    requested_area = get_area(body.practice_area)
+    if body.practice_area and requested_area is None:
+        raise HTTPException(status_code=400, detail="不支持的业务领域")
+    case_type = (body.case_type or (requested_area.default_case_type if requested_area else "wage_arrears")).strip()
     if not is_valid_case_type(case_type):
         raise HTTPException(status_code=400, detail=f"不支持的案件类型：{case_type}")
+    area = area_for_case_type(case_type)
+    if requested_area and requested_area.slug != area.slug:
+        raise HTTPException(status_code=400, detail="案件类型与业务领域不匹配")
+    roles = roles_for_area(area.slug)
+    party_role = body.party_role or roles[0]
+    if party_role not in roles:
+        raise HTTPException(status_code=400, detail="我方立场与业务领域不匹配")
     region_code = (body.region_code or "UNSET").strip().upper()
     if region_code not in REGION_CODES:
         raise HTTPException(status_code=400, detail=f"不支持的案件地点代码：{body.region_code}")
@@ -344,6 +352,8 @@ def create_case(body: CaseCreate) -> dict:
             id=str(uuid4()),
             title=body.title.strip(),
             case_type=case_type,
+            practice_area=area.slug,
+            party_role=party_role,
             region_code=region_code,
             status="intake",
             lifecycle_stage="接受委托",
@@ -551,6 +561,7 @@ async def delete_case(case_id: str, request: Request) -> dict:
             ("messages", delete(Message).where(Message.case_id == case_id)),
             ("actions", delete(ActionItem).where(ActionItem.case_id == case_id)),
             ("evidence", delete(Evidence).where(Evidence.case_id == case_id)),
+            ("case_parties", delete(CaseParty).where(CaseParty.case_id == case_id)),
             ("facts", delete(FactNode).where(FactNode.case_id == case_id)),
             ("legal_citations", delete(LegalCitation).where(LegalCitation.case_id == case_id)),
             ("agent_tasks", delete(AgentTask).where(AgentTask.case_id == case_id)),
@@ -657,6 +668,39 @@ async def resume_case_pipeline(case_id: str, request: Request) -> dict:
             raise HTTPException(status_code=409, detail="本案仍有分析任务运行；等待结束后再恢复")
         db.refresh(case)
         return case_detail(db, case)
+
+
+@router.post("/{case_id}/parties")
+def add_case_party(case_id: str, body: CasePartyWrite) -> dict:
+    with open_session() as db:
+        _case_or_404(db, case_id)
+        name = body.name.strip()
+        role_label = body.role_label.strip()
+        if not name or not role_label:
+            raise HTTPException(status_code=422, detail="名称与角色不能为空")
+        ids = sorted(set(body.evidence_ids))
+        if ids and len(db.exec(select(Evidence.id).where(Evidence.case_id == case_id, Evidence.id.in_(ids))).all()) != len(ids):
+            raise HTTPException(status_code=422, detail="主体引用了不存在或不属于本案的证据")
+        row = CaseParty(
+            id=str(uuid4()), case_id=case_id, name=name, role_label=role_label,
+            entity_type=body.entity_type, contact=body.contact.strip(), evidence_ids=ids,
+        )
+        db.add(row)
+        write_audit(db, case_id=case_id, actor="user", action="case_party_created", payload={"party_id": row.id}, commit=False)
+        db.commit()
+        return row.model_dump()
+
+
+@router.put("/{case_id}/analytics/inputs")
+def save_case_analysis_inputs(case_id: str, body: CaseAnalysisInputs) -> dict:
+    with open_session() as db:
+        case = _case_or_404(db, case_id)
+        case.analysis_inputs = body.model_dump(mode="json", exclude_none=True)
+        db.add(case)
+        write_audit(db, case_id=case_id, actor="user", action="case_analysis_inputs_updated",
+                    payload={"fields": sorted(case.analysis_inputs)}, commit=False)
+        db.commit()
+        return build_case_analytics(db, case_id)
 
 
 @router.get("/{case_id}/analytics")

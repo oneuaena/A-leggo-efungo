@@ -209,8 +209,8 @@ async def test_unverified_kb_citation_is_marked(tmp_path, monkeypatch):
 
         original = validation.get_article
 
-        def unverified(kb_id: str):
-            article = original(kb_id)
+        def unverified(kb_id: str, **options):
+            article = original(kb_id, **options)
             if article is None or kb_id != "labor-law-50":
                 return article
             patched = dict(article)

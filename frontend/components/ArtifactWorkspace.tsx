@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  ArtifactRequestError,
   getArtifactHistory,
   getArtifactVersion,
   saveArtifactVersion,
@@ -16,6 +17,7 @@ type Props = {
   documentKind: ArtifactDocumentKind;
   title?: string;
   ready?: boolean;
+  draftTemplate?: string;
   onSaved?: () => void;
 };
 
@@ -37,6 +39,7 @@ export function ArtifactWorkspace({
   documentKind,
   title = "文书版本工作区",
   ready = true,
+  draftTemplate,
   onSaved,
 }: Props) {
   const [history, setHistory] = useState<ArtifactHistory | null>(null);
@@ -60,11 +63,17 @@ export function ArtifactWorkspace({
       setEditing(false);
       setDraft(result.current.content);
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "无法读取文书版本");
+
+      if (draftTemplate && reason instanceof ArtifactRequestError && reason.status === 404) {
+        setHistory(null);
+        setDraft(draftTemplate);
+      } else {
+        setError(reason instanceof Error ? reason.message : "无法读取文书版本");
+      }
     } finally {
       setLoading(false);
     }
-  }, [caseId, documentKind]);
+  }, [caseId, documentKind, draftTemplate]);
 
   useEffect(() => {
     setHistory(null);
@@ -104,15 +113,15 @@ export function ArtifactWorkspace({
   }
 
   async function save() {
-    if (!history || !canEdit || selectedVersion) return;
+    if ((!history && !draftTemplate) || !canEdit || selectedVersion) return;
     setSaving(true);
     setError("");
     setNotice("");
     try {
       const result = await saveArtifactVersion(
         caseId,
-        documentKind as Exclude<ArtifactDocumentKind, "evidence_schedule">,
-        history.current.id,
+        documentKind,
+        history?.current.id ?? null,
         draft,
       );
       setHistory(result);
@@ -166,17 +175,17 @@ export function ArtifactWorkspace({
             每个保存操作会创建不可变的新版本；旧版本保留。版本作者记为本机操作者，身份未经验证。
           </p>
         </div>
-        {history && !selectedVersion && canEdit && !editing && (
+        {(history || (draftTemplate && !loading && !error)) && !selectedVersion && canEdit && !editing && (
           <button
             type="button"
             onClick={() => {
-              setDraft(history.current.content);
+              setDraft(history?.current.content ?? draftTemplate ?? "");
               setEditing(true);
               setNotice("");
             }}
             className="min-h-10 rounded-lg bg-[#172b48] px-4 text-xs font-semibold text-white hover:bg-[#243f62]"
           >
-            编辑当前版本
+            {history ? "编辑当前版本" : "填写草稿"}
           </button>
         )}
         {editing && (
@@ -208,7 +217,7 @@ export function ArtifactWorkspace({
       {notice && <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{notice}</p>}
       {editing && (
         <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-900">
-          保存后当前文书状态会重置为未复核；旧版本的复核历史仍保留，但不适用于新正文。请保留首尾免责声明；仲裁申请书的法定栏目也会继续校验。
+          保存后当前文书状态会重置为未复核；旧版本的复核历史仍保留，但不适用于新正文。请保留首尾免责声明及当前文书的必填栏目。
         </p>
       )}
       {documentKind === "evidence_schedule" && (
@@ -295,6 +304,9 @@ export function ArtifactWorkspace({
             </div>
           </aside>
         </div>
+      ) : editing ? (
+        <textarea aria-label="编辑文书正文" value={draft} onChange={(event) => setDraft(event.target.value)}
+          maxLength={1_000_000} className="min-h-[45vh] w-full rounded-lg border border-slate-300 p-4 font-mono text-xs" />
       ) : (
         <p className="py-8 text-center text-sm text-slate-500" role="status">没有可显示的文书版本。</p>
       )}

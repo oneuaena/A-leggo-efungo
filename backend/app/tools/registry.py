@@ -12,7 +12,7 @@ from app.clock import now_iso
 from app.law_kb import get_article, normalize_region_code, region_coverage, search
 from app.message_bus import emit, notify_user, publish
 from app.models import ActionItem, AgentDefinition, AgentTask, Case, Evidence, FactNode, LegalCitation
-from app.practice_areas import area_for_case_type
+from app.practice_areas import area_for_case
 from app.services.bot_groups import create_bot_group, handoff_group_reply, post_bot_group_message
 from app.services.agent_memory import propose_agent_memory
 from app.services.dossier import (
@@ -579,8 +579,10 @@ def handle_list_facts(ctx: ToolContext, args: dict) -> dict:
 def handle_search_statutes(ctx: ToolContext, args: dict) -> dict:
     case = ctx.session.get(Case, ctx.case_id)
     region_code = getattr(case, "region_code", None) if case else None
-    area = area_for_case_type(getattr(case, "case_type", None) if case else None)
-    if not area.has_knowledge_base:
+    from app.law_kb import has_verified_kb
+
+    area = area_for_case(case)
+    if not has_verified_kb(area.slug):
         # A practice area without a verified knowledge base must never be served
         # another area's statutes. Return the gap explicitly so the agent writes
         # [待核验] instead of citing labour law in, say, a contract review.
@@ -606,6 +608,7 @@ def handle_search_statutes(ctx: ToolContext, args: dict) -> dict:
         statute=args.get("statute"),
         limit=int(args.get("limit") or 6),
         region_code=region_code,
+        practice_area=area.slug,
     )
     return {"ok": True, "coverage": region_coverage(region_code), "articles": articles}
 
@@ -614,8 +617,10 @@ def handle_save_citation(ctx: ToolContext, args: dict) -> dict:
     from app.services.validation import commit_citation
 
     case = ctx.session.get(Case, ctx.case_id)
-    area = area_for_case_type(getattr(case, "case_type", None) if case else None)
-    if not area.has_knowledge_base:
+    from app.law_kb import has_verified_kb
+
+    area = area_for_case(case)
+    if not has_verified_kb(area.slug):
         # Without a verified knowledge base there is nothing to confirm a
         # citation against. Recording one would create a false "confirmed
         # source", so the call is refused and the agent must use
@@ -630,7 +635,7 @@ def handle_save_citation(ctx: ToolContext, args: dict) -> dict:
             ),
         }
     kb_id = args.get("kb_id") or ""
-    article = get_article(kb_id)
+    article = get_article(kb_id, practice_area=area.slug)
     if article is None:
         return commit_citation(
             ctx.session,

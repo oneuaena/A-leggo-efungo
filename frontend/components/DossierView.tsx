@@ -25,6 +25,7 @@ import {
 } from "@/lib/types";
 import { MarkdownDoc } from "./MarkdownDoc";
 import { ArtifactWorkspace } from "./ArtifactWorkspace";
+import { CasePracticePanel } from "./CasePracticePanel";
 
 type DeliverableDocTab = "plan" | "application" | "evidence_schedule";
 
@@ -131,7 +132,7 @@ export function DossierView({
   }, [detail.id, canRecordLawyerReview]);
 
   useEffect(() => {
-    if (!analytics) return;
+    if (!analytics?.tenure) return;
     if (analytics.tenure.monthly_wage && analytics.tenure.monthly_wage > 0) {
       setCalcWage(analytics.tenure.monthly_wage);
     }
@@ -294,7 +295,7 @@ export function DossierView({
           永久删除本案
         </button>
       </section>
-      {/* 1. Analytics Summary Strip + Interactive Calculator Toggle */}
+      {detail.practice_area === "labor_dispute" && detail.party_role === "plaintiff_applicant" ? (
       <section className="rounded-lg border border-line bg-white p-4 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -330,10 +331,10 @@ export function DossierView({
           <div className="rounded-md border border-slate-200 bg-slate-50 p-3 text-slate-800">
             <div className="text-[11px] font-medium text-slate-500">工龄与 N/2N 系数（第 47/87 条参考）</div>
             <div className="mt-1 text-base font-bold text-[#1f3a5f]">
-              {analytics?.tenure.years_display || "待核验"} · N={analytics?.tenure.n_multiplier || 0}
+              {analytics?.tenure?.years_display || "待核验"} · N={analytics?.tenure?.n_multiplier || 0}
             </div>
             <div className="mt-1 text-[11px] text-slate-600">
-              {analytics?.tenure.n_amount
+              {analytics?.tenure?.n_amount
                 ? `N≈¥${analytics.tenure.n_amount} / 2N≈¥${analytics.tenure.two_n_amount}`
                 : "月薪基数待核验"}
             </div>
@@ -451,6 +452,9 @@ export function DossierView({
           </div>
         )}
       </section>
+      ) : (
+        <CasePracticePanel key={detail.id} detail={detail} analytics={analytics} onRefresh={onRefresh} guard={guard} />
+      )}
 
       {/* 2. Multi-format Evidence Upload & Paste Text */}
       <section ref={evidenceSectionRef} className="scroll-mt-3 rounded-lg border border-line bg-white p-4 shadow-sm">

@@ -36,7 +36,7 @@ from app.audit import write_audit
 from app.clock import now_iso
 from app.config import BACKEND_ROOT
 from app.models import AgentDefinition, BotGroup, BotRoutine, BotSkill, Case
-from app.practice_areas import area_for_case_type, get_area
+from app.practice_areas import area_for_case, get_area
 from app.services.bot_features import _ROUTINE_KINDS, create_custom_routine
 from app.services.bot_groups import MAX_GROUP_MEMBERS, MIN_GROUP_MEMBERS, create_bot_group
 from app.services.roster import SPAWN_CAP, spawn_agent
@@ -571,7 +571,7 @@ def apply_pack(session: Session, case_id: str, text: str, *, actor: str = "user"
         return {"ok": False, "reason": "案件不存在"}
     session.refresh(case)
 
-    case_area = area_for_case_type(case.case_type)
+    case_area = area_for_case(case)
     if case_area.slug != pack.practice_area:
         return {
             "ok": False,
@@ -733,7 +733,7 @@ def export_pack(session: Session, case_id: str, *, name: str, slug: str) -> str:
     case = session.get(Case, case_id)
     if case is None:
         raise TeamPackError("案件不存在")
-    area = area_for_case_type(case.case_type)
+    area = area_for_case(case)
     definitions = session.exec(
         select(AgentDefinition).where(
             AgentDefinition.case_id == case_id,

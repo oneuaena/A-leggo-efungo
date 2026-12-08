@@ -9,7 +9,7 @@ import json
 import re
 from typing import Any
 
-from app.agents.base import RunContext, _record_model_stop
+from app.agents.base import RunContext, practice_context, _record_model_stop
 from app.audit import write_audit
 from app.config import llm_call_params
 from app.llm_client import LLMClient, LLMError
@@ -691,6 +691,7 @@ async def run_model_loop(ctx: RunContext, payload: dict) -> dict:
             "role": "system",
             "content": (
                 ctx.definition.system_prompt
+                + "\n\n" + practice_context(ctx.case)
                 + "\n\n"
                 + POLICY
                 + (

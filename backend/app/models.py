@@ -25,6 +25,10 @@ class Case(SQLModel, table=True):
     summary: str = ""
     origin: str = "manual"
     case_type: str = Field(default="wage_arrears")
+    practice_area: str = ""
+    party_role: str = ""
+    procedural_stage: str = ""
+    analysis_inputs: dict = Field(default_factory=dict, sa_column=Column(JSON))
     region_code: str = Field(default="UNSET", index=True)
     region_reanalysis_required: bool = Field(default=False, index=True)
     plan_markdown: Optional[str] = None
@@ -54,6 +58,16 @@ class LawyerReviewHistory(SQLModel, table=True):
     document_hash: str = Field(index=True)
     identity_verified: bool = Field(default=False)
     reviewed_at: str = Field(default_factory=now_iso, index=True)
+
+
+class CaseParty(SQLModel, table=True):
+    id: str = Field(primary_key=True)
+    case_id: str = Field(foreign_key="case.id", index=True)
+    name: str
+    role_label: str
+    entity_type: str
+    contact: str = ""
+    evidence_ids: list[str] = Field(default_factory=list, sa_column=Column(JSON))
 
 
 class Evidence(SQLModel, table=True):
