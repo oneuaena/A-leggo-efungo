@@ -40,6 +40,7 @@ from app.routers import (
     shared_folder_bridge,
     strategy,
     stream,
+    team_packs,
     war_room,
 )
 
@@ -349,6 +350,7 @@ def create_app() -> FastAPI:
     app.include_router(war_room.router)
     app.include_router(search.router)
     app.include_router(hearing.router)
+    app.include_router(team_packs.router)
     return app
 
 

@@ -421,3 +421,91 @@ export const FACT_LABEL: Record<string, string> = {
 };
 
 export const BARS = ["事实梳理", "证据分析", "法律研究", "对抗论证", "独立审查"];
+
+export type PracticeArea = {
+  slug: string;
+  display_name: string;
+  summary: string;
+  case_types: string[];
+  default_case_type: string;
+  knowledge_base: string | null;
+  coverage_status: string;
+  coverage_notice: string;
+  has_knowledge_base: boolean;
+  deliverables: string[];
+  routine_kinds: string[];
+  arbitration_application: boolean;
+};
+
+export type TeamPackBot = {
+  name: string;
+  role: string;
+  mandate: string;
+  tools: string[];
+};
+
+export type TeamPackGroup = {
+  name: string;
+  purpose: string;
+  members: string[];
+  reply_mode: string;
+};
+
+export type TeamPackSkill = {
+  slug: string;
+  title: string;
+  description: string;
+  prompt: string;
+};
+
+export type TeamPackRoutine = {
+  kind: string;
+  title: string;
+  prompt: string;
+  interval_minutes: number;
+};
+
+export type TeamPack = {
+  slug: string;
+  name: string;
+  description: string;
+  practice_area: string;
+  practice_area_name: string;
+  version: number;
+  author: string;
+  shared_instructions: string;
+  bots: TeamPackBot[];
+  groups: TeamPackGroup[];
+  skills: TeamPackSkill[];
+  routines: TeamPackRoutine[];
+  playbook: string;
+  source: string;
+  warnings: string[];
+  coverage_status: string;
+  coverage_notice: string;
+};
+
+export type TeamPackPreview = TeamPack & {
+  would_create: { bots: number; groups: number; skills: number; routines: number };
+  safety: {
+    carries_credentials: boolean;
+    carries_conversations: boolean;
+    carries_memory: boolean;
+    carries_computer_access: boolean;
+    routines_start_paused: boolean;
+    tools_limited_to_delegable: boolean;
+    requires_lawyer_review: boolean;
+  };
+  area_has_knowledge_base: boolean;
+};
+
+export type TeamPackApplyReport = {
+  ok: boolean;
+  pack: { slug: string; name: string; practice_area: string };
+  bots: { name: string; ok: boolean; slug?: string; reason?: string; stripped_tools?: string[] }[];
+  groups: { name: string; ok: boolean; reason?: string; member_slugs?: string[] }[];
+  skills: { slug: string; ok: boolean; reason?: string }[];
+  routines: { kind: string; title: string; ok: boolean; reason?: string; enabled?: boolean }[];
+  warnings: string[];
+  shared_instructions?: string;
+};

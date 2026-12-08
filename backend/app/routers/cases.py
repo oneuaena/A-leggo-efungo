@@ -46,6 +46,7 @@ from app.models_connectors import (
 from app.models_pairing import DevicePairingChallenge, PairedDevice
 from app.models_routine_runs import BotRoutineRun
 from app.models_shared_bridge import BotSharedBridgeSession, BotSharedFileOperation
+from app.practice_areas import is_valid_case_type
 from app.schemas import CaseCreate, CaseRegionUpdate
 from app.services.analytics import build_case_analytics
 from app.services.case_service import case_detail, case_summary
@@ -333,7 +334,7 @@ def list_cases() -> list[dict]:
 @router.post("")
 def create_case(body: CaseCreate) -> dict:
     case_type = (body.case_type or "wage_arrears").strip()
-    if case_type not in _VALID_CASE_TYPES:
+    if not is_valid_case_type(case_type):
         raise HTTPException(status_code=400, detail=f"不支持的案件类型：{case_type}")
     region_code = (body.region_code or "UNSET").strip().upper()
     if region_code not in REGION_CODES:

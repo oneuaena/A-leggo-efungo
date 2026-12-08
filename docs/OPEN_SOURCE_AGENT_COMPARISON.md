@@ -29,6 +29,8 @@
 | 能力 | A-leggo 实现 | 当前完成状态与主要差距 | 验证入口 |
 | --- | --- | --- | --- |
 | Bot 创建与层级 | `backend/app/routers/bot_features.py`、`backend/app/tools/registry.py` | 已支持法律案卷内创建受限子 Bot 和首个任务原子排队；限制两层与每案 5 个增补 Bot。无 CLI Agent 接入、公开 Bot 市集或跨案 Bot 账户。 | 后端动态 Bot/权限回归测试。 |
+| 团队模板导入 | `backend/app/services/team_packs.py`、`backend/app/routers/team_packs.py`、`backend/data/team_packs/` | 参照 OpenMausBot 的 `team apply` 思路，按本项目安全模型独立实现：Markdown + YAML frontmatter 定义 Bot、群聊、技能、巡检；预览后导入；模板不携带凭据、对话、记忆、审批、电脑访问或模型设置；跨领域拒绝；巡检导入后暂停。**未复制任何参考项目代码**；不支持公开模板市集、BotMRR 式在线仓库或组织级模板库。 | `backend/tests/test_team_packs.py`。 |
+| 多业务领域 | `backend/app/practice_areas.py` | 劳动争议完整可用；合同审查、公司法务、知识产权、刑事辩护已注册但未接入法规库，检索与引用均被拦截并声明缺口。不是任意领域的通用法律平台。 | `backend/tests/test_team_packs.py`。 |
 | Bot 群聊 | 案卷级群组服务与 Bot 任务队列；群聊面板 | 支持全员一轮和有限显式接力，服务端校验群代数、重复成员、任务状态与预算；不做跨组织群聊或无限多轮。 | 后端群聊接力与防循环测试。 |
 | 记忆与审核 | Bot 记忆候选写入案卷数据库，人工批准后仅注入同案同 Bot 后续上下文 | 保留来源任务/审核状态，按不可信参考材料处理；不作为证据或法律依据。无跨案个人记忆、云同步、语音/视频记忆。 | 后端记忆审批与隔离测试。 |
 | OCR 与案卷材料 | `backend/app/routers/cases.py`、案卷文件处理服务 | 用户选择文件后进行本机 OCR 和案卷检索；保留上传限制和人工对照提示。不读取未授权的本机目录。 | 后端 OCR、文件导入限制测试。 |
@@ -43,6 +45,7 @@
 ## 参考架构如何影响本项目
 
 - **群聊路由和防循环：** OpenMausBot 的 `group-routing.ts`、`room-round-turns.ts` 和 `room-post-budget.ts` 将成员路由、轮次和消息预算分开；Rakazo 的 `group-post.ts` 与 `group-handoff.ts` 将普通发言与显式交接区分。本项目按案卷任务/审计模型独立实现有限接力规则，并为每案与每群设置预算。
+- **团队模板：** OpenMausBot 的 team 文件与 Rakazo 的 Bot 配置体现了「用一份可移植文件安装一支团队」的做法。本项目采用 Markdown + YAML frontmatter，但导入路径建立在本项目自己的安全模型上：模板只描述结构，导入不授予权限，巡检默认暂停，跨领域拒绝。未复制其解析器或运行时代码。
 - **隔离电脑：** OpenMausBot 的本机桥和 Rakazo 的本地控制端体现了短期授权、路径/参数校验、请求大小与执行时限边界。本项目采用 Docker/bubblewrap 两种本地隔离驱动，命令不经过 shell，并以案卷 + Bot 为身份边界；没有照搬其桌面桥或浏览器控制代码。
 - **记忆：** 参考项目把候选内容、作用域和版本化状态分开。本项目存储在案卷数据库，保留人工审核，且把已批准笔记作为不可信材料注入，不能改变法律证据规则。
 - **OAuth/MCP：** 参考项目连接器为授权、工具声明、调用和审批分层。本项目自行实现 Streamable HTTP 客户端、PKCE、服务端加密令牌、逐 Bot 工具分配和写操作审批。未引入参考项目的 Composio 或其他第三方集成目录。

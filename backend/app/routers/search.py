@@ -10,8 +10,15 @@ from sqlmodel import Session, select
 from app.db import session as open_session
 from app.law_kb import browse_articles, list_kb_meta, region_coverage, search as kb_search
 from app.models import Case, Evidence, FactNode, LegalCitation, Message
+from app.practice_areas import area_for_case_type, list_areas
 
 router = APIRouter(tags=["search"])
+
+
+@router.get("/api/practice-areas")
+def get_practice_areas() -> dict:
+    """List every practice area and what it can honestly do today."""
+    return {"practice_areas": list_areas()}
 
 
 def _terms(query: str) -> list[str]:
@@ -95,12 +102,28 @@ def search_kb(
     case_id: str | None = None,
 ) -> dict:
     region_code = "UNSET"
+    area = None
     if case_id:
         with open_session() as db:
             case = db.get(Case, case_id)
             if case is None:
                 raise HTTPException(status_code=404, detail="案件不存在")
             region_code = case.region_code or "UNSET"
+            area = area_for_case_type(case.case_type)
+    if area is not None and not area.has_knowledge_base:
+        # Never serve another area's statutes. The UI gets the declared gap so it
+        # can say plainly that this practice area has no verified knowledge base.
+        return {
+            "query": (q or "").strip(),
+            "total": 0,
+            "statutes": [],
+            "topics": [],
+            "practice_area": area.slug,
+            "coverage_status": area.coverage_status,
+            "coverage_notice": area.coverage_notice,
+            "region_code": region_code,
+            "articles": [],
+        }
     meta = list_kb_meta(region_code=region_code)
     q_clean = (q or "").strip()
     stat_clean = (statute or "").strip() or None

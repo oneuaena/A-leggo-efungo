@@ -69,8 +69,9 @@ import { AgentMemoryPanel } from "./AgentMemoryPanel";
 import { BotDesktopView } from "./BotDesktopView";
 import { ConnectorManager } from "./ConnectorManager";
 import { DevicePairingPanel } from "./DevicePairingPanel";
+import { TeamPackManager } from "./TeamPackManager";
 
-type Tab = "chat" | "war" | "groups" | "memory" | "dossier" | "computer" | "connectors" | "devices" | "search" | "hearing" | "audit";
+type Tab = "chat" | "war" | "groups" | "memory" | "dossier" | "computer" | "connectors" | "devices" | "search" | "hearing" | "audit" | "team";
 
 const REGION_OPTIONS = [
   ["UNSET", "未设置（仅全国法）"],
@@ -115,6 +116,7 @@ export function Workspace() {
   const [botRoutines, setBotRoutines] = useState<BotRoutine[]>([]);
   const [routineManagerOpen, setRoutineManagerOpen] = useState(false);
   const [skillManagerOpen, setSkillManagerOpen] = useState(false);
+  const [teamPackOpen, setTeamPackOpen] = useState(false);
   const [title, setTitle] = useState("");
   const [newCaseType, setNewCaseType] = useState<CaseType>("wage_arrears");
   const [newRegionCode, setNewRegionCode] = useState("UNSET");
@@ -901,9 +903,10 @@ export function Workspace() {
                 ["search", "全卷与法条检索"],
                 ["hearing", "模拟庭审预演"],
                 ["audit", "审计与策略"],
+                ["team", "团队模板"],
               ] as const
             ).map(([key, label]) => {
-              const caseRequired = ["war", "groups", "memory", "dossier", "computer", "connectors", "devices", "hearing", "audit"].includes(key);
+              const caseRequired = ["war", "groups", "memory", "dossier", "computer", "connectors", "devices", "hearing", "audit", "team"].includes(key);
               return (
               <button
                 key={key}
@@ -1084,6 +1087,37 @@ export function Workspace() {
             {detail && tab === "connectors" && <ConnectorManager caseId={detail.id} agents={detail.agents} />}
 
             {detail && tab === "devices" && <DevicePairingPanel caseId={detail.id} />}
+
+            {detail && tab === "team" && (
+              <div className="space-y-4">
+                <div className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
+                  <h2 className="text-base font-semibold text-[#1f3a5f]">团队模板</h2>
+                  <p className="mt-2 text-xs leading-relaxed text-slate-600">
+                    一个 Markdown + YAML 文件就能导入整支团队：Bot、群聊、快捷技能与巡检。
+                    模板只携带团队结构，不携带密钥、对话记录、记忆、审批、电脑访问或模型设置。
+                    导入后 Bot 不会自动开工，巡检保持暂停，需要你手动启用。
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setTeamPackOpen(true)}
+                    className="mt-3 rounded-md bg-navy px-4 py-2 text-xs font-medium text-white hover:opacity-90"
+                  >
+                    打开团队模板
+                  </button>
+                </div>
+                {teamPackOpen ? (
+                  <TeamPackManager
+                    caseId={detail.id}
+                    caseTitle={detail.title}
+                    practiceArea={detail.case_type}
+                    onClose={() => setTeamPackOpen(false)}
+                    onImported={() => {
+                      if (selected) void refreshCase(selected);
+                    }}
+                  />
+                ) : null}
+              </div>
+            )}
 
             {detail && tab === "dossier" && (
               <DossierView

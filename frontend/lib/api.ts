@@ -19,6 +19,10 @@ import {
   type LawyerReviewRecord,
   type LawyerReviewOutcome,
   type StrategyRule,
+  type PracticeArea,
+  type TeamPack,
+  type TeamPackPreview,
+  type TeamPackApplyReport,
 } from "./types";
 
 async function parse<T>(response: Response): Promise<T> {
@@ -675,4 +679,53 @@ export async function rollbackRule(id: string): Promise<void> {
 
 export async function retireBot(caseId: string, botId: string): Promise<void> {
   await parse(await fetch(`${API_BASE}/api/cases/${caseId}/bots/${botId}/retire`, { method: "POST" }));
+}
+
+export async function listPracticeAreas(): Promise<PracticeArea[]> {
+  const data = await parse<{ practice_areas: PracticeArea[] }>(
+    await fetch(`${API_BASE}/api/practice-areas`),
+  );
+  return data.practice_areas;
+}
+
+export async function listTeamPacks(): Promise<TeamPack[]> {
+  const data = await parse<{ packs: TeamPack[] }>(await fetch(`${API_BASE}/api/team-packs`));
+  return data.packs;
+}
+
+export async function getTeamPack(slug: string): Promise<TeamPack> {
+  const data = await parse<{ pack: TeamPack }>(await fetch(`${API_BASE}/api/team-packs/${slug}`));
+  return data.pack;
+}
+
+export async function previewTeamPack(content: string): Promise<TeamPackPreview> {
+  const data = await parse<{ preview: TeamPackPreview }>(
+    await fetch(`${API_BASE}/api/team-packs/preview`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ content }),
+    }),
+  );
+  return data.preview;
+}
+
+export async function applyTeamPack(caseId: string, content: string): Promise<TeamPackApplyReport> {
+  return parse<TeamPackApplyReport>(
+    await fetch(`${API_BASE}/api/cases/${caseId}/team-packs/apply`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ content }),
+    }),
+  );
+}
+
+export async function exportTeamPack(caseId: string, name: string, slug: string): Promise<string> {
+  const data = await parse<{ content: string }>(
+    await fetch(`${API_BASE}/api/cases/${caseId}/team-packs/export`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name, slug }),
+    }),
+  );
+  return data.content;
 }

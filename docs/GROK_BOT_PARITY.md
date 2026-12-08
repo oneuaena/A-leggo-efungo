@@ -20,6 +20,8 @@
 | 执行过程与人工审批 | `backend/app/routers/stream.py`、任务/电脑事件、MCP 审批记录；`frontend/components/TaskActivityTimeline.tsx` | 能查看任务活动、电脑命令状态/输出和待审写调用；电脑工具可由用户显式启用，MCP 写操作需批准。法律文书仍要求律师复核。没有外发消息、付款、发布等连接器动作。 | SSE 路由回归；电脑 API 测试；MCP 写操作审批测试。 |
 | 单机数据与用户体系 | 本地 SQLite、上传目录与电脑工作区；HTTPS 远程访问设置见 README | 本机单用户；手机配对增加远程访问能力，但不会创建用户账户、组织或租户，也没有用户角色/组织所有权隔离。不可作为未经改造的多人托管服务。 | 远程来源、Host、Token 和案卷 scope 测试；没有多租户测试，因当前没有多租户功能。 |
 | 电脑体验、语音、集成目录 | CUA 图形桌面与浏览器控制已接入 Bot 容器；没有语音通话、视频会议、Composio 集成目录或本机 CLI Agent 适配器，也没有离线文件夹副本、托管云电脑或硬件 VM。 | Bot 可在隔离桌面截图和执行受控 CUA 输入；当前不是连续视频流式远程桌面。共享文件桥依赖用户浏览器在线。 | `backend/tests/test_bot_computer_desktop.py`、`backend/tests/test_shared_folder_bot_tools.py`；未声称覆盖缺失项。 |
+| 团队模板一键导入 | `backend/app/services/team_packs.py`、`backend/app/routers/team_packs.py`、`backend/data/team_packs/`；前端 `TeamPackManager.tsx` | Markdown + YAML frontmatter 定义整支团队（Bot、群聊、技能、巡检、共享指令），支持预览和一键导入。模板不携带凭据、对话、记忆、审批、电脑访问或模型设置，这类字段直接拒绝；主管专用工具和禁止工具拒绝；导入后巡检暂停、Bot 不自动开工、已存在技能不覆盖、跨领域拒绝。可把本案编制导出为模板。不提供公开模板市集或跨设备模板同步。 | `backend/tests/test_team_packs.py`（解析、13 类安全字段、凭据值、工具边界、上限、导入后状态、预览无副作用、导出往返）。 |
+| 多业务领域 | `backend/app/practice_areas.py`、`app/tools/registry.py`、`app/routers/search.py`；前端领域提示 | 劳动争议完整可用并接入已核验法规库；合同审查、公司法务、知识产权、刑事辩护以领域注册但**未接入法规库**，`search_statutes`、`save_citation` 与 `/api/kb/search` 均返回 `no_knowledge_base`，不提供其他领域法条。未知案件类型回落劳动争议，历史行为不变。 | `backend/tests/test_team_packs.py`（领域注册表、法规检索按领域隔离、劳动领域仍可检索）。 |
 
 ## 验证方式
 
@@ -37,7 +39,7 @@ npx tsc --noEmit
 npm run build
 ```
 
-2026-12-08 本轮验收：后端全量 **146 passed**，包括 rootless Docker 小镜像的 10 MiB 二进制写入/读回；前端 `npx tsc --noEmit` 通过，`npm run build` 通过，构建生成 `/` 与 `/remote` 页面。完整 CUA 桌面镜像尚未在此工作区实际构建，因此不把截图操作测试描述为容器内实机端到端验收。关键新增集成用例按模块可单独运行：
+2026-12-08 本轮验收：后端全量 **191 passed**，包括 45 个团队模板与业务领域用例，以及 rootless Docker 小镜像的 10 MiB 二进制写入/读回；前端 `npx tsc --noEmit` 通过，`npm run build` 通过，构建生成 `/` 与 `/remote` 页面。完整 CUA 桌面镜像尚未在此工作区实际构建，因此不把截图操作测试描述为容器内实机端到端验收。关键新增集成用例按模块可单独运行：
 
 ```bash
 cd backend

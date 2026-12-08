@@ -12,6 +12,7 @@ from app.clock import now_iso
 from app.law_kb import get_article, normalize_region_code, region_coverage, search
 from app.message_bus import emit, notify_user, publish
 from app.models import ActionItem, AgentDefinition, AgentTask, Case, Evidence, FactNode, LegalCitation
+from app.practice_areas import area_for_case_type
 from app.services.bot_groups import create_bot_group, handoff_group_reply, post_bot_group_message
 from app.services.agent_memory import propose_agent_memory
 from app.services.dossier import (
@@ -578,6 +579,26 @@ def handle_list_facts(ctx: ToolContext, args: dict) -> dict:
 def handle_search_statutes(ctx: ToolContext, args: dict) -> dict:
     case = ctx.session.get(Case, ctx.case_id)
     region_code = getattr(case, "region_code", None) if case else None
+    area = area_for_case_type(getattr(case, "case_type", None) if case else None)
+    if not area.has_knowledge_base:
+        # A practice area without a verified knowledge base must never be served
+        # another area's statutes. Return the gap explicitly so the agent writes
+        # [待核验] instead of citing labour law in, say, a contract review.
+        return {
+            "ok": False,
+            "reason": "no_knowledge_base",
+            "practice_area": area.slug,
+            "coverage": {
+                "coverage_status": area.coverage_status,
+                "coverage_notice": area.coverage_notice,
+            },
+            "articles": [],
+            "detail": (
+                f"{area.display_name}领域尚未接入已核验的法规知识库，检索已停止。"
+                "请把需要的法律依据写成 [待核验]，并说明应由执业律师核对哪部法律；"
+                "不得凭记忆写出法条编号或条文原文。"
+            ),
+        }
     articles = search(
         query=args.get("query") or "",
         topics=args.get("topics") or None,
@@ -592,6 +613,22 @@ def handle_search_statutes(ctx: ToolContext, args: dict) -> dict:
 def handle_save_citation(ctx: ToolContext, args: dict) -> dict:
     from app.services.validation import commit_citation
 
+    case = ctx.session.get(Case, ctx.case_id)
+    area = area_for_case_type(getattr(case, "case_type", None) if case else None)
+    if not area.has_knowledge_base:
+        # Without a verified knowledge base there is nothing to confirm a
+        # citation against. Recording one would create a false "confirmed
+        # source", so the call is refused and the agent must use
+        # record_unverified instead.
+        return {
+            "ok": False,
+            "reason": "no_knowledge_base",
+            "practice_area": area.slug,
+            "detail": (
+                f"{area.display_name}领域尚未接入已核验的法规知识库，不能保存已确认出处。"
+                "请改用 record_unverified 记录待核验事项，由执业律师补充法律依据。"
+            ),
+        }
     kb_id = args.get("kb_id") or ""
     article = get_article(kb_id)
     if article is None:
