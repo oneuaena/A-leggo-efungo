@@ -14,6 +14,7 @@ REQUIRED_FIELDS = {
     "efango_intake": ["next_task"],
     "efango_gate": ["passed"],
     "efango_close": ["actions"],
+    "group_reply": ["replied", "answer"],
 }
 
 

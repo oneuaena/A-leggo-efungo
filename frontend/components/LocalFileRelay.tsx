@@ -73,7 +73,7 @@ export function LocalFileRelay({ onFiles, disabled = false, status, willUploadOn
             ref={inputRef}
             type="file"
             multiple
-            accept=".md,.txt,.pdf,.docx,.xlsx,.csv,.tsv,.json"
+            accept=".md,.txt,.pdf,.docx,.xlsx,.csv,.tsv,.json,.png,.jpg,.jpeg,.tif,.tiff,.webp,.bmp,.heic,.heif"
             className="sr-only"
             disabled={disabled}
             onChange={(event) => sendFiles(event.currentTarget.files)}

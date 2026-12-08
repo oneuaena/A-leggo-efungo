@@ -4,9 +4,13 @@
     "中华人民共和国劳动法（2018年修正）",
     "中华人民共和国劳动合同法（2012年修正）",
     "工资支付暂行规定（劳部发〔1994〕489号）",
-    "中华人民共和国劳动争议调解仲裁法（2007年）"
+    "中华人民共和国劳动争议调解仲裁法（2007年）",
+    "最高人民法院关于审理劳动争议案件适用法律问题的解释（二）（法释〔2025〕12号，最高人民法院官网全文）",
+    "保障农民工工资支付条例（国务院令第724号，全国人大国家法律法规数据库现行全文）",
+    "广东省工资支付条例（2016年9月29日修正文本，全国人大国家法律法规数据库）",
+    "深圳市员工工资支付条例（2025年第四次修正合并文本，全国人大国家法律法规数据库）"
   ],
-  "note": "条文正文仅收录公开法律文本。检索不到的问题必须标注[待核验]，不得补写条文。",
+  "note": "仅将所列官方全文中逐条核对的条文作为原文保存，并保留法域、来源、版本/生效日期和适用门槛。《劳动法》第八十二条所载60日期限为历史条文，不能用于现行劳动仲裁时效判断；工资支付暂行规定效力状态未完成官方核验，相关条目仅作待核验线索，不应作为现行法直接引用。未选择案件地点时只检索全国法，并提示本地规则需要核验。地方最低工资、平均工资数值未收录；不得把未列入的地方规则解释为不存在。农民工工资支付条例仅对农村居民身份的农民工适用，建设工程条款还需建设工程行业条件。法域冲突、劳动合同履行地或管辖地不确定以及个案例外均需人工审查。",
   "articles": [
     {
       "id": "labor-law-3",
@@ -20,7 +24,14 @@
       ],
       "source_url": "http://www.npc.gov.cn/npc/c2/c30834/201905/t20190521_296651.html",
       "version_date": "2018-12-29",
-      "needs_verification": false
+      "needs_verification": false,
+      "jurisdiction": "CN",
+      "effective_date": "1995-01-01",
+      "applicability": {
+        "population": "all_workers",
+        "industry": null,
+        "conditions": "全国范围内适用；案件事实及特别法适用条件仍需核验。"
+      }
     },
     {
       "id": "labor-law-16",
@@ -33,7 +44,14 @@
       ],
       "source_url": "http://www.npc.gov.cn/npc/c2/c30834/201905/t20190521_296651.html",
       "version_date": "2018-12-29",
-      "needs_verification": false
+      "needs_verification": false,
+      "jurisdiction": "CN",
+      "effective_date": "1995-01-01",
+      "applicability": {
+        "population": "all_workers",
+        "industry": null,
+        "conditions": "全国范围内适用；案件事实及特别法适用条件仍需核验。"
+      }
     },
     {
       "id": "labor-law-46",
@@ -47,7 +65,14 @@
       ],
       "source_url": "http://www.npc.gov.cn/npc/c2/c30834/201905/t20190521_296651.html",
       "version_date": "2018-12-29",
-      "needs_verification": false
+      "needs_verification": false,
+      "jurisdiction": "CN",
+      "effective_date": "1995-01-01",
+      "applicability": {
+        "population": "all_workers",
+        "industry": null,
+        "conditions": "全国范围内适用；案件事实及特别法适用条件仍需核验。"
+      }
     },
     {
       "id": "labor-law-48",
@@ -61,7 +86,14 @@
       ],
       "source_url": "http://www.npc.gov.cn/npc/c2/c30834/201905/t20190521_296651.html",
       "version_date": "2018-12-29",
-      "needs_verification": false
+      "needs_verification": false,
+      "jurisdiction": "CN",
+      "effective_date": "1995-01-01",
+      "applicability": {
+        "population": "all_workers",
+        "industry": null,
+        "conditions": "全国范围内适用；案件事实及特别法适用条件仍需核验。"
+      }
     },
     {
       "id": "labor-law-50",
@@ -76,7 +108,14 @@
       ],
       "source_url": "http://www.npc.gov.cn/npc/c2/c30834/201905/t20190521_296651.html",
       "version_date": "2018-12-29",
-      "needs_verification": false
+      "needs_verification": false,
+      "jurisdiction": "CN",
+      "effective_date": "1995-01-01",
+      "applicability": {
+        "population": "all_workers",
+        "industry": null,
+        "conditions": "全国范围内适用；案件事实及特别法适用条件仍需核验。"
+      }
     },
     {
       "id": "labor-law-82",
@@ -89,7 +128,16 @@
       ],
       "source_url": "http://www.npc.gov.cn/npc/c2/c30834/201905/t20190521_296651.html",
       "version_date": "2018-12-29",
-      "needs_verification": false
+      "needs_verification": true,
+      "jurisdiction": "CN",
+      "effective_date": "1995-01-01",
+      "applicability": {
+        "population": "historical_reference_only",
+        "industry": null,
+        "conditions": "仅用于识别旧法文本，不可作为现行劳动仲裁时效依据。"
+      },
+      "official_status": "historical_not_for_current_limitation",
+      "validity_note": "历史60日期限条文已不能用于现行劳动仲裁时效判断；现行时效应核对《劳动争议调解仲裁法》及适用规则。"
     },
     {
       "id": "labor-law-91",
@@ -104,7 +152,14 @@
       ],
       "source_url": "http://www.npc.gov.cn/npc/c2/c30834/201905/t20190521_296651.html",
       "version_date": "2018-12-29",
-      "needs_verification": false
+      "needs_verification": false,
+      "jurisdiction": "CN",
+      "effective_date": "1995-01-01",
+      "applicability": {
+        "population": "all_workers",
+        "industry": null,
+        "conditions": "全国范围内适用；案件事实及特别法适用条件仍需核验。"
+      }
     },
     {
       "id": "lcl-7",
@@ -117,7 +172,14 @@
       ],
       "source_url": "https://www.mohrss.gov.cn/xxgk2020/fdzdgknr/zcfg/fl/202011/t20201102_394622.html",
       "version_date": "2012-12-28",
-      "needs_verification": false
+      "needs_verification": false,
+      "jurisdiction": "CN",
+      "effective_date": "2013-07-01",
+      "applicability": {
+        "population": "all_workers",
+        "industry": null,
+        "conditions": "全国范围内适用；案件事实及特别法适用条件仍需核验。"
+      }
     },
     {
       "id": "lcl-10",
@@ -131,7 +193,14 @@
       ],
       "source_url": "https://www.mohrss.gov.cn/xxgk2020/fdzdgknr/zcfg/fl/202011/t20201102_394622.html",
       "version_date": "2012-12-28",
-      "needs_verification": false
+      "needs_verification": false,
+      "jurisdiction": "CN",
+      "effective_date": "2013-07-01",
+      "applicability": {
+        "population": "all_workers",
+        "industry": null,
+        "conditions": "全国范围内适用；案件事实及特别法适用条件仍需核验。"
+      }
     },
     {
       "id": "lcl-11",
@@ -145,7 +214,14 @@
       ],
       "source_url": "https://www.mohrss.gov.cn/xxgk2020/fdzdgknr/zcfg/fl/202011/t20201102_394622.html",
       "version_date": "2012-12-28",
-      "needs_verification": false
+      "needs_verification": false,
+      "jurisdiction": "CN",
+      "effective_date": "2013-07-01",
+      "applicability": {
+        "population": "all_workers",
+        "industry": null,
+        "conditions": "全国范围内适用；案件事实及特别法适用条件仍需核验。"
+      }
     },
     {
       "id": "lcl-17",
@@ -159,7 +235,14 @@
       ],
       "source_url": "https://www.mohrss.gov.cn/xxgk2020/fdzdgknr/zcfg/fl/202011/t20201102_394622.html",
       "version_date": "2012-12-28",
-      "needs_verification": false
+      "needs_verification": false,
+      "jurisdiction": "CN",
+      "effective_date": "2013-07-01",
+      "applicability": {
+        "population": "all_workers",
+        "industry": null,
+        "conditions": "全国范围内适用；案件事实及特别法适用条件仍需核验。"
+      }
     },
     {
       "id": "lcl-18",
@@ -172,7 +255,14 @@
       ],
       "source_url": "https://www.mohrss.gov.cn/xxgk2020/fdzdgknr/zcfg/fl/202011/t20201102_394622.html",
       "version_date": "2012-12-28",
-      "needs_verification": false
+      "needs_verification": false,
+      "jurisdiction": "CN",
+      "effective_date": "2013-07-01",
+      "applicability": {
+        "population": "all_workers",
+        "industry": null,
+        "conditions": "全国范围内适用；案件事实及特别法适用条件仍需核验。"
+      }
     },
     {
       "id": "lcl-30",
@@ -186,7 +276,14 @@
       ],
       "source_url": "https://www.mohrss.gov.cn/xxgk2020/fdzdgknr/zcfg/fl/202011/t20201102_394622.html",
       "version_date": "2012-12-28",
-      "needs_verification": false
+      "needs_verification": false,
+      "jurisdiction": "CN",
+      "effective_date": "2013-07-01",
+      "applicability": {
+        "population": "all_workers",
+        "industry": null,
+        "conditions": "全国范围内适用；案件事实及特别法适用条件仍需核验。"
+      }
     },
     {
       "id": "lcl-38",
@@ -201,7 +298,14 @@
       ],
       "source_url": "https://www.mohrss.gov.cn/xxgk2020/fdzdgknr/zcfg/fl/202011/t20201102_394622.html",
       "version_date": "2012-12-28",
-      "needs_verification": false
+      "needs_verification": false,
+      "jurisdiction": "CN",
+      "effective_date": "2013-07-01",
+      "applicability": {
+        "population": "all_workers",
+        "industry": null,
+        "conditions": "全国范围内适用；案件事实及特别法适用条件仍需核验。"
+      }
     },
     {
       "id": "lcl-46",
@@ -214,7 +318,14 @@
       ],
       "source_url": "https://www.mohrss.gov.cn/xxgk2020/fdzdgknr/zcfg/fl/202011/t20201102_394622.html",
       "version_date": "2012-12-28",
-      "needs_verification": false
+      "needs_verification": false,
+      "jurisdiction": "CN",
+      "effective_date": "2013-07-01",
+      "applicability": {
+        "population": "all_workers",
+        "industry": null,
+        "conditions": "全国范围内适用；案件事实及特别法适用条件仍需核验。"
+      }
     },
     {
       "id": "lcl-47",
@@ -227,7 +338,14 @@
       ],
       "source_url": "https://www.mohrss.gov.cn/xxgk2020/fdzdgknr/zcfg/fl/202011/t20201102_394622.html",
       "version_date": "2012-12-28",
-      "needs_verification": false
+      "needs_verification": false,
+      "jurisdiction": "CN",
+      "effective_date": "2013-07-01",
+      "applicability": {
+        "population": "all_workers",
+        "industry": null,
+        "conditions": "全国范围内适用；案件事实及特别法适用条件仍需核验。"
+      }
     },
     {
       "id": "lcl-82",
@@ -241,7 +359,14 @@
       ],
       "source_url": "https://www.mohrss.gov.cn/xxgk2020/fdzdgknr/zcfg/fl/202011/t20201102_394622.html",
       "version_date": "2012-12-28",
-      "needs_verification": false
+      "needs_verification": false,
+      "jurisdiction": "CN",
+      "effective_date": "2013-07-01",
+      "applicability": {
+        "population": "all_workers",
+        "industry": null,
+        "conditions": "全国范围内适用；案件事实及特别法适用条件仍需核验。"
+      }
     },
     {
       "id": "lcl-85",
@@ -256,7 +381,14 @@
       ],
       "source_url": "https://www.mohrss.gov.cn/xxgk2020/fdzdgknr/zcfg/fl/202011/t20201102_394622.html",
       "version_date": "2012-12-28",
-      "needs_verification": false
+      "needs_verification": false,
+      "jurisdiction": "CN",
+      "effective_date": "2013-07-01",
+      "applicability": {
+        "population": "all_workers",
+        "industry": null,
+        "conditions": "全国范围内适用；案件事实及特别法适用条件仍需核验。"
+      }
     },
     {
       "id": "wage-3",
@@ -270,7 +402,16 @@
       ],
       "source_url": "https://www.gov.cn/zhengce/2022-08/31/content_5711284.htm",
       "version_date": "1995-01-01",
-      "needs_verification": false
+      "needs_verification": true,
+      "jurisdiction": "CN",
+      "effective_date": "1995-01-01",
+      "applicability": {
+        "population": "all_workers",
+        "industry": null,
+        "conditions": "全国范围内适用；案件事实及特别法适用条件仍需核验。"
+      },
+      "official_status": "needs_manual_validity_check",
+      "validity_note": "本规定现行效力状态尚未在本知识库完成官方核验；检索结果仅供线索，不得直接作为现行依据。"
     },
     {
       "id": "wage-5",
@@ -283,7 +424,16 @@
       ],
       "source_url": "https://www.gov.cn/zhengce/2022-08/31/content_5711284.htm",
       "version_date": "1995-01-01",
-      "needs_verification": false
+      "needs_verification": true,
+      "jurisdiction": "CN",
+      "effective_date": "1995-01-01",
+      "applicability": {
+        "population": "all_workers",
+        "industry": null,
+        "conditions": "全国范围内适用；案件事实及特别法适用条件仍需核验。"
+      },
+      "official_status": "needs_manual_validity_check",
+      "validity_note": "本规定现行效力状态尚未在本知识库完成官方核验；检索结果仅供线索，不得直接作为现行依据。"
     },
     {
       "id": "wage-6",
@@ -297,7 +447,16 @@
       ],
       "source_url": "https://www.gov.cn/zhengce/2022-08/31/content_5711284.htm",
       "version_date": "1995-01-01",
-      "needs_verification": false
+      "needs_verification": true,
+      "jurisdiction": "CN",
+      "effective_date": "1995-01-01",
+      "applicability": {
+        "population": "all_workers",
+        "industry": null,
+        "conditions": "全国范围内适用；案件事实及特别法适用条件仍需核验。"
+      },
+      "official_status": "needs_manual_validity_check",
+      "validity_note": "本规定现行效力状态尚未在本知识库完成官方核验；检索结果仅供线索，不得直接作为现行依据。"
     },
     {
       "id": "wage-7",
@@ -311,7 +470,16 @@
       ],
       "source_url": "https://www.gov.cn/zhengce/2022-08/31/content_5711284.htm",
       "version_date": "1995-01-01",
-      "needs_verification": false
+      "needs_verification": true,
+      "jurisdiction": "CN",
+      "effective_date": "1995-01-01",
+      "applicability": {
+        "population": "all_workers",
+        "industry": null,
+        "conditions": "全国范围内适用；案件事实及特别法适用条件仍需核验。"
+      },
+      "official_status": "needs_manual_validity_check",
+      "validity_note": "本规定现行效力状态尚未在本知识库完成官方核验；检索结果仅供线索，不得直接作为现行依据。"
     },
     {
       "id": "wage-9",
@@ -325,7 +493,16 @@
       ],
       "source_url": "https://www.gov.cn/zhengce/2022-08/31/content_5711284.htm",
       "version_date": "1995-01-01",
-      "needs_verification": false
+      "needs_verification": true,
+      "jurisdiction": "CN",
+      "effective_date": "1995-01-01",
+      "applicability": {
+        "population": "all_workers",
+        "industry": null,
+        "conditions": "全国范围内适用；案件事实及特别法适用条件仍需核验。"
+      },
+      "official_status": "needs_manual_validity_check",
+      "validity_note": "本规定现行效力状态尚未在本知识库完成官方核验；检索结果仅供线索，不得直接作为现行依据。"
     },
     {
       "id": "wage-15",
@@ -338,7 +515,16 @@
       ],
       "source_url": "https://www.gov.cn/zhengce/2022-08/31/content_5711284.htm",
       "version_date": "1995-01-01",
-      "needs_verification": false
+      "needs_verification": true,
+      "jurisdiction": "CN",
+      "effective_date": "1995-01-01",
+      "applicability": {
+        "population": "all_workers",
+        "industry": null,
+        "conditions": "全国范围内适用；案件事实及特别法适用条件仍需核验。"
+      },
+      "official_status": "needs_manual_validity_check",
+      "validity_note": "本规定现行效力状态尚未在本知识库完成官方核验；检索结果仅供线索，不得直接作为现行依据。"
     },
     {
       "id": "wage-18",
@@ -353,7 +539,16 @@
       ],
       "source_url": "https://www.gov.cn/zhengce/2022-08/31/content_5711284.htm",
       "version_date": "1995-01-01",
-      "needs_verification": false
+      "needs_verification": true,
+      "jurisdiction": "CN",
+      "effective_date": "1995-01-01",
+      "applicability": {
+        "population": "all_workers",
+        "industry": null,
+        "conditions": "全国范围内适用；案件事实及特别法适用条件仍需核验。"
+      },
+      "official_status": "needs_manual_validity_check",
+      "validity_note": "本规定现行效力状态尚未在本知识库完成官方核验；检索结果仅供线索，不得直接作为现行依据。"
     },
     {
       "id": "wage-19",
@@ -367,7 +562,16 @@
       ],
       "source_url": "https://www.gov.cn/zhengce/2022-08/31/content_5711284.htm",
       "version_date": "1995-01-01",
-      "needs_verification": false
+      "needs_verification": true,
+      "jurisdiction": "CN",
+      "effective_date": "1995-01-01",
+      "applicability": {
+        "population": "all_workers",
+        "industry": null,
+        "conditions": "全国范围内适用；案件事实及特别法适用条件仍需核验。"
+      },
+      "official_status": "needs_manual_validity_check",
+      "validity_note": "本规定现行效力状态尚未在本知识库完成官方核验；检索结果仅供线索，不得直接作为现行依据。"
     },
     {
       "id": "arb-2",
@@ -383,7 +587,14 @@
       ],
       "source_url": "http://www.npc.gov.cn/zgrdw/npc/xinwen/lfgz/zxfl/2007-12/29/content_1387809.htm",
       "version_date": "2008-05-01",
-      "needs_verification": false
+      "needs_verification": false,
+      "jurisdiction": "CN",
+      "effective_date": "2008-05-01",
+      "applicability": {
+        "population": "all_workers",
+        "industry": null,
+        "conditions": "全国范围内适用；案件事实及特别法适用条件仍需核验。"
+      }
     },
     {
       "id": "arb-5",
@@ -396,7 +607,14 @@
       ],
       "source_url": "http://www.npc.gov.cn/zgrdw/npc/xinwen/lfgz/zxfl/2007-12/29/content_1387809.htm",
       "version_date": "2008-05-01",
-      "needs_verification": false
+      "needs_verification": false,
+      "jurisdiction": "CN",
+      "effective_date": "2008-05-01",
+      "applicability": {
+        "population": "all_workers",
+        "industry": null,
+        "conditions": "全国范围内适用；案件事实及特别法适用条件仍需核验。"
+      }
     },
     {
       "id": "arb-6",
@@ -410,7 +628,14 @@
       ],
       "source_url": "http://www.npc.gov.cn/zgrdw/npc/xinwen/lfgz/zxfl/2007-12/29/content_1387809.htm",
       "version_date": "2008-05-01",
-      "needs_verification": false
+      "needs_verification": false,
+      "jurisdiction": "CN",
+      "effective_date": "2008-05-01",
+      "applicability": {
+        "population": "all_workers",
+        "industry": null,
+        "conditions": "全国范围内适用；案件事实及特别法适用条件仍需核验。"
+      }
     },
     {
       "id": "arb-9",
@@ -424,7 +649,14 @@
       ],
       "source_url": "http://www.npc.gov.cn/zgrdw/npc/xinwen/lfgz/zxfl/2007-12/29/content_1387809.htm",
       "version_date": "2008-05-01",
-      "needs_verification": false
+      "needs_verification": false,
+      "jurisdiction": "CN",
+      "effective_date": "2008-05-01",
+      "applicability": {
+        "population": "all_workers",
+        "industry": null,
+        "conditions": "全国范围内适用；案件事实及特别法适用条件仍需核验。"
+      }
     },
     {
       "id": "arb-21",
@@ -437,7 +669,14 @@
       ],
       "source_url": "http://www.npc.gov.cn/zgrdw/npc/xinwen/lfgz/zxfl/2007-12/29/content_1387809.htm",
       "version_date": "2008-05-01",
-      "needs_verification": false
+      "needs_verification": false,
+      "jurisdiction": "CN",
+      "effective_date": "2008-05-01",
+      "applicability": {
+        "population": "all_workers",
+        "industry": null,
+        "conditions": "全国范围内适用；案件事实及特别法适用条件仍需核验。"
+      }
     },
     {
       "id": "arb-27",
@@ -450,7 +689,14 @@
       ],
       "source_url": "http://www.npc.gov.cn/zgrdw/npc/xinwen/lfgz/zxfl/2007-12/29/content_1387809.htm",
       "version_date": "2008-05-01",
-      "needs_verification": false
+      "needs_verification": false,
+      "jurisdiction": "CN",
+      "effective_date": "2008-05-01",
+      "applicability": {
+        "population": "all_workers",
+        "industry": null,
+        "conditions": "全国范围内适用；案件事实及特别法适用条件仍需核验。"
+      }
     },
     {
       "id": "arb-28",
@@ -464,7 +710,14 @@
       ],
       "source_url": "http://www.npc.gov.cn/zgrdw/npc/xinwen/lfgz/zxfl/2007-12/29/content_1387809.htm",
       "version_date": "2008-05-01",
-      "needs_verification": false
+      "needs_verification": false,
+      "jurisdiction": "CN",
+      "effective_date": "2008-05-01",
+      "applicability": {
+        "population": "all_workers",
+        "industry": null,
+        "conditions": "全国范围内适用；案件事实及特别法适用条件仍需核验。"
+      }
     },
     {
       "id": "arb-39",
@@ -478,7 +731,14 @@
       ],
       "source_url": "http://www.npc.gov.cn/zgrdw/npc/xinwen/lfgz/zxfl/2007-12/29/content_1387809.htm",
       "version_date": "2008-05-01",
-      "needs_verification": false
+      "needs_verification": false,
+      "jurisdiction": "CN",
+      "effective_date": "2008-05-01",
+      "applicability": {
+        "population": "all_workers",
+        "industry": null,
+        "conditions": "全国范围内适用；案件事实及特别法适用条件仍需核验。"
+      }
     },
     {
       "id": "arb-43",
@@ -491,7 +751,14 @@
       ],
       "source_url": "http://www.npc.gov.cn/zgrdw/npc/xinwen/lfgz/zxfl/2007-12/29/content_1387809.htm",
       "version_date": "2008-05-01",
-      "needs_verification": false
+      "needs_verification": false,
+      "jurisdiction": "CN",
+      "effective_date": "2008-05-01",
+      "applicability": {
+        "population": "all_workers",
+        "industry": null,
+        "conditions": "全国范围内适用；案件事实及特别法适用条件仍需核验。"
+      }
     },
     {
       "id": "arb-44",
@@ -505,7 +772,14 @@
       ],
       "source_url": "http://www.npc.gov.cn/zgrdw/npc/xinwen/lfgz/zxfl/2007-12/29/content_1387809.htm",
       "version_date": "2008-05-01",
-      "needs_verification": false
+      "needs_verification": false,
+      "jurisdiction": "CN",
+      "effective_date": "2008-05-01",
+      "applicability": {
+        "population": "all_workers",
+        "industry": null,
+        "conditions": "全国范围内适用；案件事实及特别法适用条件仍需核验。"
+      }
     },
     {
       "id": "arb-47",
@@ -519,7 +793,14 @@
       ],
       "source_url": "http://www.npc.gov.cn/zgrdw/npc/xinwen/lfgz/zxfl/2007-12/29/content_1387809.htm",
       "version_date": "2008-05-01",
-      "needs_verification": false
+      "needs_verification": false,
+      "jurisdiction": "CN",
+      "effective_date": "2008-05-01",
+      "applicability": {
+        "population": "all_workers",
+        "industry": null,
+        "conditions": "全国范围内适用；案件事实及特别法适用条件仍需核验。"
+      }
     },
     {
       "id": "arb-48",
@@ -533,7 +814,14 @@
       ],
       "source_url": "http://www.npc.gov.cn/zgrdw/npc/xinwen/lfgz/zxfl/2007-12/29/content_1387809.htm",
       "version_date": "2008-05-01",
-      "needs_verification": false
+      "needs_verification": false,
+      "jurisdiction": "CN",
+      "effective_date": "2008-05-01",
+      "applicability": {
+        "population": "all_workers",
+        "industry": null,
+        "conditions": "全国范围内适用；案件事实及特别法适用条件仍需核验。"
+      }
     },
     {
       "id": "labor-law-36",
@@ -547,7 +835,14 @@
       ],
       "source_url": "http://www.npc.gov.cn/npc/c2/c30834/201905/t20190521_296651.html",
       "version_date": "2018-12-29",
-      "needs_verification": false
+      "needs_verification": false,
+      "jurisdiction": "CN",
+      "effective_date": "1995-01-01",
+      "applicability": {
+        "population": "all_workers",
+        "industry": null,
+        "conditions": "全国范围内适用；案件事实及特别法适用条件仍需核验。"
+      }
     },
     {
       "id": "labor-law-38",
@@ -561,7 +856,14 @@
       ],
       "source_url": "http://www.npc.gov.cn/npc/c2/c30834/201905/t20190521_296651.html",
       "version_date": "2018-12-29",
-      "needs_verification": false
+      "needs_verification": false,
+      "jurisdiction": "CN",
+      "effective_date": "1995-01-01",
+      "applicability": {
+        "population": "all_workers",
+        "industry": null,
+        "conditions": "全国范围内适用；案件事实及特别法适用条件仍需核验。"
+      }
     },
     {
       "id": "labor-law-41",
@@ -575,7 +877,14 @@
       ],
       "source_url": "http://www.npc.gov.cn/npc/c2/c30834/201905/t20190521_296651.html",
       "version_date": "2018-12-29",
-      "needs_verification": false
+      "needs_verification": false,
+      "jurisdiction": "CN",
+      "effective_date": "1995-01-01",
+      "applicability": {
+        "population": "all_workers",
+        "industry": null,
+        "conditions": "全国范围内适用；案件事实及特别法适用条件仍需核验。"
+      }
     },
     {
       "id": "labor-law-44",
@@ -589,7 +898,14 @@
       ],
       "source_url": "http://www.npc.gov.cn/npc/c2/c30834/201905/t20190521_296651.html",
       "version_date": "2018-12-29",
-      "needs_verification": false
+      "needs_verification": false,
+      "jurisdiction": "CN",
+      "effective_date": "1995-01-01",
+      "applicability": {
+        "population": "all_workers",
+        "industry": null,
+        "conditions": "全国范围内适用；案件事实及特别法适用条件仍需核验。"
+      }
     },
     {
       "id": "lcl-14",
@@ -603,7 +919,14 @@
       ],
       "source_url": "https://www.mohrss.gov.cn/xxgk2020/fdzdgknr/zcfg/fl/202011/t20201102_394622.html",
       "version_date": "2012-12-28",
-      "needs_verification": false
+      "needs_verification": false,
+      "jurisdiction": "CN",
+      "effective_date": "2013-07-01",
+      "applicability": {
+        "population": "all_workers",
+        "industry": null,
+        "conditions": "全国范围内适用；案件事实及特别法适用条件仍需核验。"
+      }
     },
     {
       "id": "lcl-19",
@@ -617,7 +940,14 @@
       ],
       "source_url": "https://www.mohrss.gov.cn/xxgk2020/fdzdgknr/zcfg/fl/202011/t20201102_394622.html",
       "version_date": "2012-12-28",
-      "needs_verification": false
+      "needs_verification": false,
+      "jurisdiction": "CN",
+      "effective_date": "2013-07-01",
+      "applicability": {
+        "population": "all_workers",
+        "industry": null,
+        "conditions": "全国范围内适用；案件事实及特别法适用条件仍需核验。"
+      }
     },
     {
       "id": "lcl-20",
@@ -631,7 +961,14 @@
       ],
       "source_url": "https://www.mohrss.gov.cn/xxgk2020/fdzdgknr/zcfg/fl/202011/t20201102_394622.html",
       "version_date": "2012-12-28",
-      "needs_verification": false
+      "needs_verification": false,
+      "jurisdiction": "CN",
+      "effective_date": "2013-07-01",
+      "applicability": {
+        "population": "all_workers",
+        "industry": null,
+        "conditions": "全国范围内适用；案件事实及特别法适用条件仍需核验。"
+      }
     },
     {
       "id": "lcl-21",
@@ -645,7 +982,14 @@
       ],
       "source_url": "https://www.mohrss.gov.cn/xxgk2020/fdzdgknr/zcfg/fl/202011/t20201102_394622.html",
       "version_date": "2012-12-28",
-      "needs_verification": false
+      "needs_verification": false,
+      "jurisdiction": "CN",
+      "effective_date": "2013-07-01",
+      "applicability": {
+        "population": "all_workers",
+        "industry": null,
+        "conditions": "全国范围内适用；案件事实及特别法适用条件仍需核验。"
+      }
     },
     {
       "id": "lcl-36",
@@ -659,7 +1003,14 @@
       ],
       "source_url": "https://www.mohrss.gov.cn/xxgk2020/fdzdgknr/zcfg/fl/202011/t20201102_394622.html",
       "version_date": "2012-12-28",
-      "needs_verification": false
+      "needs_verification": false,
+      "jurisdiction": "CN",
+      "effective_date": "2013-07-01",
+      "applicability": {
+        "population": "all_workers",
+        "industry": null,
+        "conditions": "全国范围内适用；案件事实及特别法适用条件仍需核验。"
+      }
     },
     {
       "id": "lcl-39",
@@ -673,7 +1024,14 @@
       ],
       "source_url": "https://www.mohrss.gov.cn/xxgk2020/fdzdgknr/zcfg/fl/202011/t20201102_394622.html",
       "version_date": "2012-12-28",
-      "needs_verification": false
+      "needs_verification": false,
+      "jurisdiction": "CN",
+      "effective_date": "2013-07-01",
+      "applicability": {
+        "population": "all_workers",
+        "industry": null,
+        "conditions": "全国范围内适用；案件事实及特别法适用条件仍需核验。"
+      }
     },
     {
       "id": "lcl-40",
@@ -688,7 +1046,14 @@
       ],
       "source_url": "https://www.mohrss.gov.cn/xxgk2020/fdzdgknr/zcfg/fl/202011/t20201102_394622.html",
       "version_date": "2012-12-28",
-      "needs_verification": false
+      "needs_verification": false,
+      "jurisdiction": "CN",
+      "effective_date": "2013-07-01",
+      "applicability": {
+        "population": "all_workers",
+        "industry": null,
+        "conditions": "全国范围内适用；案件事实及特别法适用条件仍需核验。"
+      }
     },
     {
       "id": "lcl-42",
@@ -702,7 +1067,14 @@
       ],
       "source_url": "https://www.mohrss.gov.cn/xxgk2020/fdzdgknr/zcfg/fl/202011/t20201102_394622.html",
       "version_date": "2012-12-28",
-      "needs_verification": false
+      "needs_verification": false,
+      "jurisdiction": "CN",
+      "effective_date": "2013-07-01",
+      "applicability": {
+        "population": "all_workers",
+        "industry": null,
+        "conditions": "全国范围内适用；案件事实及特别法适用条件仍需核验。"
+      }
     },
     {
       "id": "lcl-43",
@@ -716,7 +1088,14 @@
       ],
       "source_url": "https://www.mohrss.gov.cn/xxgk2020/fdzdgknr/zcfg/fl/202011/t20201102_394622.html",
       "version_date": "2012-12-28",
-      "needs_verification": false
+      "needs_verification": false,
+      "jurisdiction": "CN",
+      "effective_date": "2013-07-01",
+      "applicability": {
+        "population": "all_workers",
+        "industry": null,
+        "conditions": "全国范围内适用；案件事实及特别法适用条件仍需核验。"
+      }
     },
     {
       "id": "lcl-48",
@@ -730,7 +1109,14 @@
       ],
       "source_url": "https://www.mohrss.gov.cn/xxgk2020/fdzdgknr/zcfg/fl/202011/t20201102_394622.html",
       "version_date": "2012-12-28",
-      "needs_verification": false
+      "needs_verification": false,
+      "jurisdiction": "CN",
+      "effective_date": "2013-07-01",
+      "applicability": {
+        "population": "all_workers",
+        "industry": null,
+        "conditions": "全国范围内适用；案件事实及特别法适用条件仍需核验。"
+      }
     },
     {
       "id": "lcl-50",
@@ -744,7 +1130,14 @@
       ],
       "source_url": "https://www.mohrss.gov.cn/xxgk2020/fdzdgknr/zcfg/fl/202011/t20201102_394622.html",
       "version_date": "2012-12-28",
-      "needs_verification": false
+      "needs_verification": false,
+      "jurisdiction": "CN",
+      "effective_date": "2013-07-01",
+      "applicability": {
+        "population": "all_workers",
+        "industry": null,
+        "conditions": "全国范围内适用；案件事实及特别法适用条件仍需核验。"
+      }
     },
     {
       "id": "lcl-87",
@@ -758,7 +1151,14 @@
       ],
       "source_url": "https://www.mohrss.gov.cn/xxgk2020/fdzdgknr/zcfg/fl/202011/t20201102_394622.html",
       "version_date": "2012-12-28",
-      "needs_verification": false
+      "needs_verification": false,
+      "jurisdiction": "CN",
+      "effective_date": "2013-07-01",
+      "applicability": {
+        "population": "all_workers",
+        "industry": null,
+        "conditions": "全国范围内适用；案件事实及特别法适用条件仍需核验。"
+      }
     },
     {
       "id": "wage-13",
@@ -772,7 +1172,16 @@
       ],
       "source_url": "https://www.gov.cn/zhengce/2022-08/31/content_5711284.htm",
       "version_date": "1995-01-01",
-      "needs_verification": false
+      "needs_verification": true,
+      "jurisdiction": "CN",
+      "effective_date": "1995-01-01",
+      "applicability": {
+        "population": "all_workers",
+        "industry": null,
+        "conditions": "全国范围内适用；案件事实及特别法适用条件仍需核验。"
+      },
+      "official_status": "needs_manual_validity_check",
+      "validity_note": "本规定现行效力状态尚未在本知识库完成官方核验；检索结果仅供线索，不得直接作为现行依据。"
     },
     {
       "id": "arb-29",
@@ -785,7 +1194,14 @@
       ],
       "source_url": "http://www.npc.gov.cn/zgrdw/npc/xinwen/lfgz/zxfl/2007-12/29/content_1387809.htm",
       "version_date": "2008-05-01",
-      "needs_verification": false
+      "needs_verification": false,
+      "jurisdiction": "CN",
+      "effective_date": "2008-05-01",
+      "applicability": {
+        "population": "all_workers",
+        "industry": null,
+        "conditions": "全国范围内适用；案件事实及特别法适用条件仍需核验。"
+      }
     },
     {
       "id": "arb-49",
@@ -799,8 +1215,1427 @@
       ],
       "source_url": "http://www.npc.gov.cn/zgrdw/npc/xinwen/lfgz/zxfl/2007-12/29/content_1387809.htm",
       "version_date": "2008-05-01",
-      "needs_verification": false
+      "needs_verification": false,
+      "jurisdiction": "CN",
+      "effective_date": "2008-05-01",
+      "applicability": {
+        "population": "all_workers",
+        "industry": null,
+        "conditions": "全国范围内适用；案件事实及特别法适用条件仍需核验。"
+      }
+    },
+    {
+      "id": "labor-dispute-interpretation-ii-1",
+      "statute": "最高人民法院关于审理劳动争议案件适用法律问题的解释（二）",
+      "article": "第一条",
+      "title": "第一条",
+      "text": "具备合法经营资格的承包人将承包业务转包或者分包给不具备合法经营资格的组织或者个人，该组织或者个人招用的劳动者请求确认承包人为承担用工主体责任单位，承担支付劳动报酬、认定工伤后的工伤保险待遇等责任的，人民法院依法予以支持。",
+      "topics": [
+        "labor_dispute",
+        "judicial_interpretation",
+        "employment_relationship",
+        "written_contract",
+        "double_wage",
+        "non_compete",
+        "termination",
+        "social_insurance",
+        "arbitration_limitation"
+      ],
+      "source_url": "https://www.court.gov.cn/zixun/xiangqing/472691.html",
+      "version_date": "2025-07-31",
+      "effective_date": "2025-09-01",
+      "jurisdiction": "CN",
+      "applicability": {
+        "population": "all_workers",
+        "industry": null,
+        "conditions": "劳动争议民事案件；依条文具体构成事实适用。"
+      },
+      "needs_verification": false,
+      "official_status": "effective"
+    },
+    {
+      "id": "labor-dispute-interpretation-ii-2",
+      "statute": "最高人民法院关于审理劳动争议案件适用法律问题的解释（二）",
+      "article": "第二条",
+      "title": "第二条",
+      "text": "不具备合法经营资格的组织或者个人挂靠具备合法经营资格的单位对外经营，该组织或者个人招用的劳动者请求确认被挂靠单位为承担用工主体责任单位，承担支付劳动报酬、认定工伤后的工伤保险待遇等责任的，人民法院依法予以支持。",
+      "topics": [
+        "labor_dispute",
+        "judicial_interpretation",
+        "employment_relationship",
+        "written_contract",
+        "double_wage",
+        "non_compete",
+        "termination",
+        "social_insurance",
+        "arbitration_limitation"
+      ],
+      "source_url": "https://www.court.gov.cn/zixun/xiangqing/472691.html",
+      "version_date": "2025-07-31",
+      "effective_date": "2025-09-01",
+      "jurisdiction": "CN",
+      "applicability": {
+        "population": "all_workers",
+        "industry": null,
+        "conditions": "劳动争议民事案件；依条文具体构成事实适用。"
+      },
+      "needs_verification": false,
+      "official_status": "effective"
+    },
+    {
+      "id": "labor-dispute-interpretation-ii-3",
+      "statute": "最高人民法院关于审理劳动争议案件适用法律问题的解释（二）",
+      "article": "第三条",
+      "title": "第三条",
+      "text": "劳动者被多个存在关联关系的单位交替或者同时用工，其请求确认劳动关系的，人民法院按照下列情形分别处理：\n（一）已订立书面劳动合同，劳动者请求按照劳动合同确认劳动关系的，人民法院依法予以支持；\n（二）未订立书面劳动合同的，根据用工管理行为，综合考虑工作时间、工作内容、劳动报酬支付、社会保险费缴纳等因素确认劳动关系。\n劳动者请求符合前款第二项规定情形的关联单位共同承担支付劳动报酬、福利待遇等责任的，人民法院依法予以支持，但关联单位之间依法对劳动者的劳动报酬、福利待遇等作出约定且经劳动者同意的除外。",
+      "topics": [
+        "labor_dispute",
+        "judicial_interpretation",
+        "employment_relationship",
+        "written_contract",
+        "double_wage",
+        "non_compete",
+        "termination",
+        "social_insurance",
+        "arbitration_limitation"
+      ],
+      "source_url": "https://www.court.gov.cn/zixun/xiangqing/472691.html",
+      "version_date": "2025-07-31",
+      "effective_date": "2025-09-01",
+      "jurisdiction": "CN",
+      "applicability": {
+        "population": "all_workers",
+        "industry": null,
+        "conditions": "劳动争议民事案件；依条文具体构成事实适用。"
+      },
+      "needs_verification": false,
+      "official_status": "effective"
+    },
+    {
+      "id": "labor-dispute-interpretation-ii-4",
+      "statute": "最高人民法院关于审理劳动争议案件适用法律问题的解释（二）",
+      "article": "第四条",
+      "title": "第四条",
+      "text": "外国人与中华人民共和国境内的用人单位建立用工关系，有下列情形之一，外国人请求确认与用人单位存在劳动关系的，人民法院依法予以支持：\n（一）已取得永久居留资格的；\n（二）已取得工作许可且在中国境内合法停留居留的；\n（三）按照国家有关规定办理相关手续的。",
+      "topics": [
+        "labor_dispute",
+        "judicial_interpretation",
+        "employment_relationship",
+        "written_contract",
+        "double_wage",
+        "non_compete",
+        "termination",
+        "social_insurance",
+        "arbitration_limitation"
+      ],
+      "source_url": "https://www.court.gov.cn/zixun/xiangqing/472691.html",
+      "version_date": "2025-07-31",
+      "effective_date": "2025-09-01",
+      "jurisdiction": "CN",
+      "applicability": {
+        "population": "all_workers",
+        "industry": null,
+        "conditions": "劳动争议民事案件；依条文具体构成事实适用。"
+      },
+      "needs_verification": false,
+      "official_status": "effective"
+    },
+    {
+      "id": "labor-dispute-interpretation-ii-5",
+      "statute": "最高人民法院关于审理劳动争议案件适用法律问题的解释（二）",
+      "article": "第五条",
+      "title": "第五条",
+      "text": "依法设立的外国企业常驻代表机构可以作为劳动争议案件的当事人。当事人申请追加外国企业参加诉讼的，人民法院依法予以支持。",
+      "topics": [
+        "labor_dispute",
+        "judicial_interpretation",
+        "employment_relationship",
+        "written_contract",
+        "double_wage",
+        "non_compete",
+        "termination",
+        "social_insurance",
+        "arbitration_limitation"
+      ],
+      "source_url": "https://www.court.gov.cn/zixun/xiangqing/472691.html",
+      "version_date": "2025-07-31",
+      "effective_date": "2025-09-01",
+      "jurisdiction": "CN",
+      "applicability": {
+        "population": "all_workers",
+        "industry": null,
+        "conditions": "劳动争议民事案件；依条文具体构成事实适用。"
+      },
+      "needs_verification": false,
+      "official_status": "effective"
+    },
+    {
+      "id": "labor-dispute-interpretation-ii-6",
+      "statute": "最高人民法院关于审理劳动争议案件适用法律问题的解释（二）",
+      "article": "第六条",
+      "title": "第六条",
+      "text": "用人单位未依法与劳动者订立书面劳动合同，应当支付劳动者的二倍工资按月计算；不满一个月的，按该月实际工作日计算。",
+      "topics": [
+        "labor_dispute",
+        "judicial_interpretation",
+        "employment_relationship",
+        "written_contract",
+        "double_wage",
+        "non_compete",
+        "termination",
+        "social_insurance",
+        "arbitration_limitation"
+      ],
+      "source_url": "https://www.court.gov.cn/zixun/xiangqing/472691.html",
+      "version_date": "2025-07-31",
+      "effective_date": "2025-09-01",
+      "jurisdiction": "CN",
+      "applicability": {
+        "population": "all_workers",
+        "industry": null,
+        "conditions": "劳动争议民事案件；依条文具体构成事实适用。"
+      },
+      "needs_verification": false,
+      "official_status": "effective"
+    },
+    {
+      "id": "labor-dispute-interpretation-ii-7",
+      "statute": "最高人民法院关于审理劳动争议案件适用法律问题的解释（二）",
+      "article": "第七条",
+      "title": "第七条",
+      "text": "劳动者以用人单位未订立书面劳动合同为由，请求用人单位支付二倍工资的，人民法院依法予以支持，但用人单位举证证明存在下列情形之一的除外：\n（一）因不可抗力导致未订立的；\n（二）因劳动者本人故意或者重大过失未订立的；\n（三）法律、行政法规规定的其他情形。",
+      "topics": [
+        "labor_dispute",
+        "judicial_interpretation",
+        "employment_relationship",
+        "written_contract",
+        "double_wage",
+        "non_compete",
+        "termination",
+        "social_insurance",
+        "arbitration_limitation"
+      ],
+      "source_url": "https://www.court.gov.cn/zixun/xiangqing/472691.html",
+      "version_date": "2025-07-31",
+      "effective_date": "2025-09-01",
+      "jurisdiction": "CN",
+      "applicability": {
+        "population": "all_workers",
+        "industry": null,
+        "conditions": "劳动争议民事案件；依条文具体构成事实适用。"
+      },
+      "needs_verification": false,
+      "official_status": "effective"
+    },
+    {
+      "id": "labor-dispute-interpretation-ii-8",
+      "statute": "最高人民法院关于审理劳动争议案件适用法律问题的解释（二）",
+      "article": "第八条",
+      "title": "第八条",
+      "text": "劳动合同期满，有下列情形之一的，人民法院认定劳动合同期限依法自动续延，不属于用人单位未订立书面劳动合同的情形：\n（一）劳动合同法第四十二条规定的用人单位不得解除劳动合同的；\n（二）劳动合同法实施条例第十七条规定的服务期尚未到期的；\n（三）工会法第十九条规定的任期未届满的。",
+      "topics": [
+        "labor_dispute",
+        "judicial_interpretation",
+        "employment_relationship",
+        "written_contract",
+        "double_wage",
+        "non_compete",
+        "termination",
+        "social_insurance",
+        "arbitration_limitation"
+      ],
+      "source_url": "https://www.court.gov.cn/zixun/xiangqing/472691.html",
+      "version_date": "2025-07-31",
+      "effective_date": "2025-09-01",
+      "jurisdiction": "CN",
+      "applicability": {
+        "population": "all_workers",
+        "industry": null,
+        "conditions": "劳动争议民事案件；依条文具体构成事实适用。"
+      },
+      "needs_verification": false,
+      "official_status": "effective"
+    },
+    {
+      "id": "labor-dispute-interpretation-ii-9",
+      "statute": "最高人民法院关于审理劳动争议案件适用法律问题的解释（二）",
+      "article": "第九条",
+      "title": "第九条",
+      "text": "有证据证明存在劳动合同法第十四条第三款规定的“视为用人单位与劳动者已订立无固定期限劳动合同”情形，劳动者请求与用人单位订立书面劳动合同的，人民法院依法予以支持；劳动者以用人单位未及时补订书面劳动合同为由，请求用人单位支付视为已与劳动者订立无固定期限劳动合同期间二倍工资的，人民法院不予支持。",
+      "topics": [
+        "labor_dispute",
+        "judicial_interpretation",
+        "employment_relationship",
+        "written_contract",
+        "double_wage",
+        "non_compete",
+        "termination",
+        "social_insurance",
+        "arbitration_limitation"
+      ],
+      "source_url": "https://www.court.gov.cn/zixun/xiangqing/472691.html",
+      "version_date": "2025-07-31",
+      "effective_date": "2025-09-01",
+      "jurisdiction": "CN",
+      "applicability": {
+        "population": "all_workers",
+        "industry": null,
+        "conditions": "劳动争议民事案件；依条文具体构成事实适用。"
+      },
+      "needs_verification": false,
+      "official_status": "effective"
+    },
+    {
+      "id": "labor-dispute-interpretation-ii-10",
+      "statute": "最高人民法院关于审理劳动争议案件适用法律问题的解释（二）",
+      "article": "第十条",
+      "title": "第十条",
+      "text": "有下列情形之一的，人民法院应认定为符合劳动合同法第十四条第二款第三项“连续订立二次固定期限劳动合同”的规定：\n（一）用人单位与劳动者协商延长劳动合同期限累计达到一年以上，延长期限届满的；\n（二）用人单位与劳动者约定劳动合同期满后自动续延，续延期限届满的；\n（三）劳动者非因本人原因仍在原工作场所、工作岗位工作，用人单位变换劳动合同订立主体，但继续对劳动者进行劳动管理，合同期限届满的；\n（四）以其他违反诚信原则的规避行为再次订立劳动合同，期限届满的。",
+      "topics": [
+        "labor_dispute",
+        "judicial_interpretation",
+        "employment_relationship",
+        "written_contract",
+        "double_wage",
+        "non_compete",
+        "termination",
+        "social_insurance",
+        "arbitration_limitation"
+      ],
+      "source_url": "https://www.court.gov.cn/zixun/xiangqing/472691.html",
+      "version_date": "2025-07-31",
+      "effective_date": "2025-09-01",
+      "jurisdiction": "CN",
+      "applicability": {
+        "population": "all_workers",
+        "industry": null,
+        "conditions": "劳动争议民事案件；依条文具体构成事实适用。"
+      },
+      "needs_verification": false,
+      "official_status": "effective"
+    },
+    {
+      "id": "labor-dispute-interpretation-ii-11",
+      "statute": "最高人民法院关于审理劳动争议案件适用法律问题的解释（二）",
+      "article": "第十一条",
+      "title": "第十一条",
+      "text": "劳动合同期满后，劳动者仍在用人单位工作，用人单位未表示异议超过一个月，劳动者请求用人单位以原条件续订劳动合同的，人民法院依法予以支持。\n符合订立无固定期限劳动合同情形，劳动者请求用人单位以原条件订立无固定期限劳动合同的，人民法院依法予以支持。\n用人单位解除劳动合同，劳动者请求用人单位依法承担解除劳动合同法律后果的，人民法院依法予以支持。",
+      "topics": [
+        "labor_dispute",
+        "judicial_interpretation",
+        "employment_relationship",
+        "written_contract",
+        "double_wage",
+        "non_compete",
+        "termination",
+        "social_insurance",
+        "arbitration_limitation"
+      ],
+      "source_url": "https://www.court.gov.cn/zixun/xiangqing/472691.html",
+      "version_date": "2025-07-31",
+      "effective_date": "2025-09-01",
+      "jurisdiction": "CN",
+      "applicability": {
+        "population": "all_workers",
+        "industry": null,
+        "conditions": "劳动争议民事案件；依条文具体构成事实适用。"
+      },
+      "needs_verification": false,
+      "official_status": "effective"
+    },
+    {
+      "id": "labor-dispute-interpretation-ii-12",
+      "statute": "最高人民法院关于审理劳动争议案件适用法律问题的解释（二）",
+      "article": "第十二条",
+      "title": "第十二条",
+      "text": "除向劳动者支付正常劳动报酬外，用人单位与劳动者约定服务期限并提供特殊待遇，劳动者违反约定提前解除劳动合同且不符合劳动合同法第三十八条规定的单方解除劳动合同情形时，用人单位请求劳动者承担赔偿损失责任的，人民法院可以综合考虑实际损失、当事人的过错程度、已经履行的年限等因素确定劳动者应当承担的赔偿责任。",
+      "topics": [
+        "labor_dispute",
+        "judicial_interpretation",
+        "employment_relationship",
+        "written_contract",
+        "double_wage",
+        "non_compete",
+        "termination",
+        "social_insurance",
+        "arbitration_limitation"
+      ],
+      "source_url": "https://www.court.gov.cn/zixun/xiangqing/472691.html",
+      "version_date": "2025-07-31",
+      "effective_date": "2025-09-01",
+      "jurisdiction": "CN",
+      "applicability": {
+        "population": "all_workers",
+        "industry": null,
+        "conditions": "劳动争议民事案件；依条文具体构成事实适用。"
+      },
+      "needs_verification": false,
+      "official_status": "effective"
+    },
+    {
+      "id": "labor-dispute-interpretation-ii-13",
+      "statute": "最高人民法院关于审理劳动争议案件适用法律问题的解释（二）",
+      "article": "第十三条",
+      "title": "第十三条",
+      "text": "劳动者未知悉、接触用人单位的商业秘密和与知识产权相关的保密事项，劳动者请求确认竞业限制条款不生效的，人民法院依法予以支持。\n竞业限制条款约定的竞业限制范围、地域、期限等内容与劳动者知悉、接触的商业秘密和与知识产权相关的保密事项不相适应，劳动者请求确认竞业限制条款超过合理比例部分无效的，人民法院依法予以支持。",
+      "topics": [
+        "labor_dispute",
+        "judicial_interpretation",
+        "employment_relationship",
+        "written_contract",
+        "double_wage",
+        "non_compete",
+        "termination",
+        "social_insurance",
+        "arbitration_limitation"
+      ],
+      "source_url": "https://www.court.gov.cn/zixun/xiangqing/472691.html",
+      "version_date": "2025-07-31",
+      "effective_date": "2025-09-01",
+      "jurisdiction": "CN",
+      "applicability": {
+        "population": "all_workers",
+        "industry": null,
+        "conditions": "劳动争议民事案件；依条文具体构成事实适用。"
+      },
+      "needs_verification": false,
+      "official_status": "effective"
+    },
+    {
+      "id": "labor-dispute-interpretation-ii-14",
+      "statute": "最高人民法院关于审理劳动争议案件适用法律问题的解释（二）",
+      "article": "第十四条",
+      "title": "第十四条",
+      "text": "用人单位与高级管理人员、高级技术人员和其他负有保密义务的人员约定在职期间竞业限制条款，劳动者以不得约定在职期间竞业限制、未支付经济补偿为由请求确认竞业限制条款无效的，人民法院不予支持。",
+      "topics": [
+        "labor_dispute",
+        "judicial_interpretation",
+        "employment_relationship",
+        "written_contract",
+        "double_wage",
+        "non_compete",
+        "termination",
+        "social_insurance",
+        "arbitration_limitation"
+      ],
+      "source_url": "https://www.court.gov.cn/zixun/xiangqing/472691.html",
+      "version_date": "2025-07-31",
+      "effective_date": "2025-09-01",
+      "jurisdiction": "CN",
+      "applicability": {
+        "population": "all_workers",
+        "industry": null,
+        "conditions": "劳动争议民事案件；依条文具体构成事实适用。"
+      },
+      "needs_verification": false,
+      "official_status": "effective"
+    },
+    {
+      "id": "labor-dispute-interpretation-ii-15",
+      "statute": "最高人民法院关于审理劳动争议案件适用法律问题的解释（二）",
+      "article": "第十五条",
+      "title": "第十五条",
+      "text": "劳动者违反有效的竞业限制约定，用人单位请求劳动者按照约定返还已经支付的经济补偿并支付违约金的，人民法院依法予以支持。",
+      "topics": [
+        "labor_dispute",
+        "judicial_interpretation",
+        "employment_relationship",
+        "written_contract",
+        "double_wage",
+        "non_compete",
+        "termination",
+        "social_insurance",
+        "arbitration_limitation"
+      ],
+      "source_url": "https://www.court.gov.cn/zixun/xiangqing/472691.html",
+      "version_date": "2025-07-31",
+      "effective_date": "2025-09-01",
+      "jurisdiction": "CN",
+      "applicability": {
+        "population": "all_workers",
+        "industry": null,
+        "conditions": "劳动争议民事案件；依条文具体构成事实适用。"
+      },
+      "needs_verification": false,
+      "official_status": "effective"
+    },
+    {
+      "id": "labor-dispute-interpretation-ii-16",
+      "statute": "最高人民法院关于审理劳动争议案件适用法律问题的解释（二）",
+      "article": "第十六条",
+      "title": "第十六条",
+      "text": "用人单位违法解除或者终止劳动合同后，有下列情形之一的，人民法院可以认定为劳动合同法第四十八条规定的“劳动合同已经不能继续履行”：\n（一）劳动合同在仲裁或者诉讼过程中期满且不存在应当依法续订、续延劳动合同情形的；\n（二）劳动者开始依法享受基本养老保险待遇的；\n（三）用人单位被宣告破产的；\n（四）用人单位解散的，但因合并或者分立需要解散的除外；\n（五）劳动者已经与其他用人单位建立劳动关系，对完成用人单位的工作任务造成严重影响，或者经用人单位提出，不与其他用人单位解除劳动合同的；\n（六）存在劳动合同客观不能履行的其他情形的。",
+      "topics": [
+        "labor_dispute",
+        "judicial_interpretation",
+        "employment_relationship",
+        "written_contract",
+        "double_wage",
+        "non_compete",
+        "termination",
+        "social_insurance",
+        "arbitration_limitation"
+      ],
+      "source_url": "https://www.court.gov.cn/zixun/xiangqing/472691.html",
+      "version_date": "2025-07-31",
+      "effective_date": "2025-09-01",
+      "jurisdiction": "CN",
+      "applicability": {
+        "population": "all_workers",
+        "industry": null,
+        "conditions": "劳动争议民事案件；依条文具体构成事实适用。"
+      },
+      "needs_verification": false,
+      "official_status": "effective"
+    },
+    {
+      "id": "labor-dispute-interpretation-ii-17",
+      "statute": "最高人民法院关于审理劳动争议案件适用法律问题的解释（二）",
+      "article": "第十七条",
+      "title": "第十七条",
+      "text": "用人单位未按照国务院安全生产监督管理部门、卫生行政部门的规定组织从事接触职业病危害作业的劳动者进行离岗前的职业健康检查，劳动者在双方解除劳动合同后请求继续履行劳动合同的，人民法院依法予以支持，但有下列情形之一的除外：\n（一）一审法庭辩论终结前，用人单位已经组织劳动者进行职业健康检查且经检查劳动者未患职业病的；\n（二）一审法庭辩论终结前，用人单位组织劳动者进行职业健康检查，劳动者无正当理由拒绝检查的。",
+      "topics": [
+        "labor_dispute",
+        "judicial_interpretation",
+        "employment_relationship",
+        "written_contract",
+        "double_wage",
+        "non_compete",
+        "termination",
+        "social_insurance",
+        "arbitration_limitation"
+      ],
+      "source_url": "https://www.court.gov.cn/zixun/xiangqing/472691.html",
+      "version_date": "2025-07-31",
+      "effective_date": "2025-09-01",
+      "jurisdiction": "CN",
+      "applicability": {
+        "population": "all_workers",
+        "industry": null,
+        "conditions": "劳动争议民事案件；依条文具体构成事实适用。"
+      },
+      "needs_verification": false,
+      "official_status": "effective"
+    },
+    {
+      "id": "labor-dispute-interpretation-ii-18",
+      "statute": "最高人民法院关于审理劳动争议案件适用法律问题的解释（二）",
+      "article": "第十八条",
+      "title": "第十八条",
+      "text": "用人单位违法解除、终止可以继续履行的劳动合同，劳动者请求用人单位支付违法解除、终止决定作出后至劳动合同继续履行前一日工资的，用人单位应当按照劳动者提供正常劳动时的工资标准向劳动者支付上述期间的工资。\n用人单位、劳动者对于劳动合同解除、终止都有过错的，应当各自承担相应的责任。",
+      "topics": [
+        "labor_dispute",
+        "judicial_interpretation",
+        "employment_relationship",
+        "written_contract",
+        "double_wage",
+        "non_compete",
+        "termination",
+        "social_insurance",
+        "arbitration_limitation"
+      ],
+      "source_url": "https://www.court.gov.cn/zixun/xiangqing/472691.html",
+      "version_date": "2025-07-31",
+      "effective_date": "2025-09-01",
+      "jurisdiction": "CN",
+      "applicability": {
+        "population": "all_workers",
+        "industry": null,
+        "conditions": "劳动争议民事案件；依条文具体构成事实适用。"
+      },
+      "needs_verification": false,
+      "official_status": "effective"
+    },
+    {
+      "id": "labor-dispute-interpretation-ii-19",
+      "statute": "最高人民法院关于审理劳动争议案件适用法律问题的解释（二）",
+      "article": "第十九条",
+      "title": "第十九条",
+      "text": "用人单位与劳动者约定或者劳动者向用人单位承诺无需缴纳社会保险费的，人民法院应当认定该约定或者承诺无效。用人单位未依法缴纳社会保险费，劳动者根据劳动合同法第三十八条第一款第三项规定请求解除劳动合同、由用人单位支付经济补偿的，人民法院依法予以支持。\n有前款规定情形，用人单位依法补缴社会保险费后，请求劳动者返还已支付的社会保险费补偿的，人民法院依法予以支持。",
+      "topics": [
+        "labor_dispute",
+        "judicial_interpretation",
+        "employment_relationship",
+        "written_contract",
+        "double_wage",
+        "non_compete",
+        "termination",
+        "social_insurance",
+        "arbitration_limitation"
+      ],
+      "source_url": "https://www.court.gov.cn/zixun/xiangqing/472691.html",
+      "version_date": "2025-07-31",
+      "effective_date": "2025-09-01",
+      "jurisdiction": "CN",
+      "applicability": {
+        "population": "all_workers",
+        "industry": null,
+        "conditions": "劳动争议民事案件；依条文具体构成事实适用。"
+      },
+      "needs_verification": false,
+      "official_status": "effective"
+    },
+    {
+      "id": "labor-dispute-interpretation-ii-20",
+      "statute": "最高人民法院关于审理劳动争议案件适用法律问题的解释（二）",
+      "article": "第二十条",
+      "title": "第二十条",
+      "text": "当事人在仲裁期间因自身原因未提出仲裁时效抗辩，在一审或者二审诉讼期间提出仲裁时效抗辩的，人民法院不予支持。当事人基于新的证据能够证明对方当事人请求权的仲裁时效期间届满的，人民法院应予支持。\n当事人未按照前款规定提出仲裁时效抗辩，以仲裁时效期间届满为由申请再审或者提出再审抗辩的，人民法院不予支持。",
+      "topics": [
+        "labor_dispute",
+        "judicial_interpretation",
+        "employment_relationship",
+        "written_contract",
+        "double_wage",
+        "non_compete",
+        "termination",
+        "social_insurance",
+        "arbitration_limitation"
+      ],
+      "source_url": "https://www.court.gov.cn/zixun/xiangqing/472691.html",
+      "version_date": "2025-07-31",
+      "effective_date": "2025-09-01",
+      "jurisdiction": "CN",
+      "applicability": {
+        "population": "all_workers",
+        "industry": null,
+        "conditions": "劳动争议民事案件；依条文具体构成事实适用。"
+      },
+      "needs_verification": false,
+      "official_status": "effective"
+    },
+    {
+      "id": "labor-dispute-interpretation-ii-21",
+      "statute": "最高人民法院关于审理劳动争议案件适用法律问题的解释（二）",
+      "article": "第二十一条",
+      "title": "第二十一条",
+      "text": "本解释自2025年9月1日起施行。《最高人民法院关于审理劳动争议案件适用法律问题的解释（一）》（法释〔2020〕26号）第三十二条第一款同时废止。最高人民法院此前发布的司法解释与本解释不一致的，以本解释为准。",
+      "topics": [
+        "labor_dispute",
+        "judicial_interpretation",
+        "employment_relationship",
+        "written_contract",
+        "double_wage",
+        "non_compete",
+        "termination",
+        "social_insurance",
+        "arbitration_limitation"
+      ],
+      "source_url": "https://www.court.gov.cn/zixun/xiangqing/472691.html",
+      "version_date": "2025-07-31",
+      "effective_date": "2025-09-01",
+      "jurisdiction": "CN",
+      "applicability": {
+        "population": "all_workers",
+        "industry": null,
+        "conditions": "劳动争议民事案件；依条文具体构成事实适用。"
+      },
+      "needs_verification": false,
+      "official_status": "effective"
+    },
+    {
+      "id": "migrant-wage-protection-第二条",
+      "statute": "保障农民工工资支付条例",
+      "article": "第二条",
+      "title": "第二条",
+      "text": "保障农民工工资支付，适用本条例。\n本条例所称农民工，是指为用人单位提供劳动的农村居民。\n本条例所称工资，是指农民工为用人单位提供劳动后应当获得的劳动报酬。",
+      "topics": [
+        "migrant_worker",
+        "scope"
+      ],
+      "source_url": "https://flk.npc.gov.cn/law-search/search/flfgDetails?bbbs=ff808081774c7a3d01776c41674315b2",
+      "version_date": "2019-12-30",
+      "effective_date": "2020-05-01",
+      "jurisdiction": "CN",
+      "applicability": {
+        "population": "rural_worker",
+        "industry": null,
+        "conditions": "仅在劳动者为农村居民且为用人单位提供劳动、属于本条例所称农民工时适用。"
+      },
+      "needs_verification": false,
+      "official_status": "effective"
+    },
+    {
+      "id": "migrant-wage-protection-第三条",
+      "statute": "保障农民工工资支付条例",
+      "article": "第三条",
+      "title": "第三条",
+      "text": "农民工有按时足额获得工资的权利。任何单位和个人不得拖欠农民工工资。\n农民工应当遵守劳动纪律和职业道德，执行劳动安全卫生规程，完成劳动任务。",
+      "topics": [
+        "migrant_worker",
+        "wage_arrears"
+      ],
+      "source_url": "https://flk.npc.gov.cn/law-search/search/flfgDetails?bbbs=ff808081774c7a3d01776c41674315b2",
+      "version_date": "2019-12-30",
+      "effective_date": "2020-05-01",
+      "jurisdiction": "CN",
+      "applicability": {
+        "population": "rural_worker",
+        "industry": null,
+        "conditions": "仅在劳动者为农村居民且为用人单位提供劳动、属于本条例所称农民工时适用。"
+      },
+      "needs_verification": false,
+      "official_status": "effective"
+    },
+    {
+      "id": "migrant-wage-protection-第十条",
+      "statute": "保障农民工工资支付条例",
+      "article": "第十条",
+      "title": "第十条",
+      "text": "被拖欠工资的农民工有权依法投诉，或者申请劳动争议调解仲裁和提起诉讼。\n任何单位和个人对拖欠农民工工资的行为，有权向人力资源社会保障行政部门或者其他有关部门举报。\n人力资源社会保障行政部门和其他有关部门应当公开举报投诉电话、网站等渠道，依法接受对拖欠农民工工资行为的举报、投诉。对于举报、投诉的处理实行首问负责制，属于本部门受理的，应当依法及时处理；不属于本部门受理的，应当及时转送相关部门，相关部门应当依法及时处理，并将处理结果告知举报、投诉人。\n第二章　工资支付形式与周期",
+      "topics": [
+        "migrant_worker",
+        "complaint",
+        "arbitration"
+      ],
+      "source_url": "https://flk.npc.gov.cn/law-search/search/flfgDetails?bbbs=ff808081774c7a3d01776c41674315b2",
+      "version_date": "2019-12-30",
+      "effective_date": "2020-05-01",
+      "jurisdiction": "CN",
+      "applicability": {
+        "population": "rural_worker",
+        "industry": null,
+        "conditions": "仅在劳动者为农村居民且为用人单位提供劳动、属于本条例所称农民工时适用。"
+      },
+      "needs_verification": false,
+      "official_status": "effective"
+    },
+    {
+      "id": "migrant-wage-protection-第十一条",
+      "statute": "保障农民工工资支付条例",
+      "article": "第十一条",
+      "title": "第十一条",
+      "text": "农民工工资应当以货币形式，通过银行转账或者现金支付给农民工本人，不得以实物或者有价证券等其他形式替代。",
+      "topics": [
+        "migrant_worker",
+        "wage_payment_form"
+      ],
+      "source_url": "https://flk.npc.gov.cn/law-search/search/flfgDetails?bbbs=ff808081774c7a3d01776c41674315b2",
+      "version_date": "2019-12-30",
+      "effective_date": "2020-05-01",
+      "jurisdiction": "CN",
+      "applicability": {
+        "population": "rural_worker",
+        "industry": null,
+        "conditions": "仅在劳动者为农村居民且为用人单位提供劳动、属于本条例所称农民工时适用。"
+      },
+      "needs_verification": false,
+      "official_status": "effective"
+    },
+    {
+      "id": "migrant-wage-protection-第十二条",
+      "statute": "保障农民工工资支付条例",
+      "article": "第十二条",
+      "title": "第十二条",
+      "text": "用人单位应当按照与农民工书面约定或者依法制定的规章制度规定的工资支付周期和具体支付日期足额支付工资。",
+      "topics": [
+        "migrant_worker",
+        "wage_payment_cycle"
+      ],
+      "source_url": "https://flk.npc.gov.cn/law-search/search/flfgDetails?bbbs=ff808081774c7a3d01776c41674315b2",
+      "version_date": "2019-12-30",
+      "effective_date": "2020-05-01",
+      "jurisdiction": "CN",
+      "applicability": {
+        "population": "rural_worker",
+        "industry": null,
+        "conditions": "仅在劳动者为农村居民且为用人单位提供劳动、属于本条例所称农民工时适用。"
+      },
+      "needs_verification": false,
+      "official_status": "effective"
+    },
+    {
+      "id": "migrant-wage-protection-第十四条",
+      "statute": "保障农民工工资支付条例",
+      "article": "第十四条",
+      "title": "第十四条",
+      "text": "用人单位与农民工书面约定或者依法制定的规章制度规定的具体支付日期，可以在农民工提供劳动的当期或者次期。具体支付日期遇法定节假日或者休息日的，应当在法定节假日或者休息日前支付。\n用人单位因不可抗力未能在支付日期支付工资的，应当在不可抗力消除后及时支付。",
+      "topics": [
+        "migrant_worker",
+        "wage_payment_cycle"
+      ],
+      "source_url": "https://flk.npc.gov.cn/law-search/search/flfgDetails?bbbs=ff808081774c7a3d01776c41674315b2",
+      "version_date": "2019-12-30",
+      "effective_date": "2020-05-01",
+      "jurisdiction": "CN",
+      "applicability": {
+        "population": "rural_worker",
+        "industry": null,
+        "conditions": "仅在劳动者为农村居民且为用人单位提供劳动、属于本条例所称农民工时适用。"
+      },
+      "needs_verification": false,
+      "official_status": "effective"
+    },
+    {
+      "id": "migrant-wage-protection-第十五条",
+      "statute": "保障农民工工资支付条例",
+      "article": "第十五条",
+      "title": "第十五条",
+      "text": "用人单位应当按照工资支付周期编制书面工资支付台账，并至少保存3年。\n书面工资支付台账应当包括用人单位名称，支付周期，支付日期，支付对象姓名、身份证号码、联系方式，工作时间，应发工资项目及数额，代扣、代缴、扣除项目和数额，实发工资数额，银行代发工资凭证或者农民工签字等内容。\n用人单位向农民工支付工资时，应当提供农民工本人的工资清单。\n第三章　工资清偿",
+      "topics": [
+        "migrant_worker",
+        "wage_records"
+      ],
+      "source_url": "https://flk.npc.gov.cn/law-search/search/flfgDetails?bbbs=ff808081774c7a3d01776c41674315b2",
+      "version_date": "2019-12-30",
+      "effective_date": "2020-05-01",
+      "jurisdiction": "CN",
+      "applicability": {
+        "population": "rural_worker",
+        "industry": null,
+        "conditions": "仅在劳动者为农村居民且为用人单位提供劳动、属于本条例所称农民工时适用。"
+      },
+      "needs_verification": false,
+      "official_status": "effective"
+    },
+    {
+      "id": "migrant-wage-protection-第十八条",
+      "statute": "保障农民工工资支付条例",
+      "article": "第十八条",
+      "title": "第十八条",
+      "text": "用工单位使用个人、不具备合法经营资格的单位或者未依法取得劳务派遣许可证的单位派遣的农民工，拖欠农民工工资的，由用工单位清偿，并可以依法进行追偿。",
+      "topics": [
+        "migrant_worker",
+        "payment_responsibility"
+      ],
+      "source_url": "https://flk.npc.gov.cn/law-search/search/flfgDetails?bbbs=ff808081774c7a3d01776c41674315b2",
+      "version_date": "2019-12-30",
+      "effective_date": "2020-05-01",
+      "jurisdiction": "CN",
+      "applicability": {
+        "population": "rural_worker",
+        "industry": null,
+        "conditions": "仅在劳动者为农村居民且为用人单位提供劳动、属于本条例所称农民工时适用。"
+      },
+      "needs_verification": false,
+      "official_status": "effective"
+    },
+    {
+      "id": "migrant-wage-protection-第十九条",
+      "statute": "保障农民工工资支付条例",
+      "article": "第十九条",
+      "title": "第十九条",
+      "text": "用人单位将工作任务发包给个人或者不具备合法经营资格的单位，导致拖欠所招用农民工工资的，依照有关法律规定执行。\n用人单位允许个人、不具备合法经营资格或者未取得相应资质的单位以用人单位的名义对外经营，导致拖欠所招用农民工工资的，由用人单位清偿，并可以依法进行追偿。",
+      "topics": [
+        "migrant_worker",
+        "construction",
+        "payment_responsibility"
+      ],
+      "source_url": "https://flk.npc.gov.cn/law-search/search/flfgDetails?bbbs=ff808081774c7a3d01776c41674315b2",
+      "version_date": "2019-12-30",
+      "effective_date": "2020-05-01",
+      "jurisdiction": "CN",
+      "applicability": {
+        "population": "rural_worker",
+        "industry": "construction",
+        "conditions": "仅在劳动者为农村居民且为用人单位提供劳动、属于本条例所称农民工时适用。本条还要求属于建设工程领域。"
+      },
+      "needs_verification": false,
+      "official_status": "effective"
+    },
+    {
+      "id": "migrant-wage-protection-第三十条",
+      "statute": "保障农民工工资支付条例",
+      "article": "第三十条",
+      "title": "第三十条",
+      "text": "分包单位对所招用农民工的实名制管理和工资支付负直接责任。\n施工总承包单位对分包单位劳动用工和工资发放等情况进行监督。\n分包单位拖欠农民工工资的，由施工总承包单位先行清偿，再依法进行追偿。\n工程建设项目转包，拖欠农民工工资的，由施工总承包单位先行清偿，再依法进行追偿。",
+      "topics": [
+        "migrant_worker",
+        "construction",
+        "wage_records"
+      ],
+      "source_url": "https://flk.npc.gov.cn/law-search/search/flfgDetails?bbbs=ff808081774c7a3d01776c41674315b2",
+      "version_date": "2019-12-30",
+      "effective_date": "2020-05-01",
+      "jurisdiction": "CN",
+      "applicability": {
+        "population": "rural_worker",
+        "industry": "construction",
+        "conditions": "仅在劳动者为农村居民且为用人单位提供劳动、属于本条例所称农民工时适用。本条还要求属于建设工程领域。"
+      },
+      "needs_verification": false,
+      "official_status": "effective"
+    },
+    {
+      "id": "migrant-wage-protection-第三十六条",
+      "statute": "保障农民工工资支付条例",
+      "article": "第三十六条",
+      "title": "第三十六条",
+      "text": "建设单位或者施工总承包单位将建设工程发包或者分包给个人或者不具备合法经营资格的单位，导致拖欠农民工工资的，由建设单位或者施工总承包单位清偿。\n施工单位允许其他单位和个人以施工单位的名义对外承揽建设工程，导致拖欠农民工工资的，由施工单位清偿。",
+      "topics": [
+        "migrant_worker",
+        "construction",
+        "payment_responsibility"
+      ],
+      "source_url": "https://flk.npc.gov.cn/law-search/search/flfgDetails?bbbs=ff808081774c7a3d01776c41674315b2",
+      "version_date": "2019-12-30",
+      "effective_date": "2020-05-01",
+      "jurisdiction": "CN",
+      "applicability": {
+        "population": "rural_worker",
+        "industry": "construction",
+        "conditions": "仅在劳动者为农村居民且为用人单位提供劳动、属于本条例所称农民工时适用。本条还要求属于建设工程领域。"
+      },
+      "needs_verification": false,
+      "official_status": "effective"
+    },
+    {
+      "id": "migrant-wage-protection-第四十二条",
+      "statute": "保障农民工工资支付条例",
+      "article": "第四十二条",
+      "title": "第四十二条",
+      "text": "人力资源社会保障行政部门作出责令支付被拖欠的农民工工资的决定，相关单位不支付的，可以依法申请人民法院强制执行。",
+      "topics": [
+        "migrant_worker",
+        "administrative_remedy"
+      ],
+      "source_url": "https://flk.npc.gov.cn/law-search/search/flfgDetails?bbbs=ff808081774c7a3d01776c41674315b2",
+      "version_date": "2019-12-30",
+      "effective_date": "2020-05-01",
+      "jurisdiction": "CN",
+      "applicability": {
+        "population": "rural_worker",
+        "industry": null,
+        "conditions": "仅在劳动者为农村居民且为用人单位提供劳动、属于本条例所称农民工时适用。"
+      },
+      "needs_verification": false,
+      "official_status": "effective"
+    },
+    {
+      "id": "migrant-wage-protection-第五十条",
+      "statute": "保障农民工工资支付条例",
+      "article": "第五十条",
+      "title": "第五十条",
+      "text": "农民工与用人单位就拖欠工资存在争议，用人单位应当提供依法由其保存的劳动合同、职工名册、工资支付台账和清单等材料；不提供的，依法承担不利后果。",
+      "topics": [
+        "migrant_worker",
+        "burden_of_proof"
+      ],
+      "source_url": "https://flk.npc.gov.cn/law-search/search/flfgDetails?bbbs=ff808081774c7a3d01776c41674315b2",
+      "version_date": "2019-12-30",
+      "effective_date": "2020-05-01",
+      "jurisdiction": "CN",
+      "applicability": {
+        "population": "rural_worker",
+        "industry": null,
+        "conditions": "仅在劳动者为农村居民且为用人单位提供劳动、属于本条例所称农民工时适用。"
+      },
+      "needs_verification": false,
+      "official_status": "effective"
+    },
+    {
+      "id": "guangdong-wage-payment-第二条",
+      "statute": "广东省工资支付条例",
+      "article": "第二条",
+      "title": "第二条",
+      "text": "本条例适用于本省行政区域内的企业、民办非企业单位、个体经济组织、基金会、会计师事务所、律师事务所等组织（以下统称用人单位）和与之建立劳动关系的劳动者。\n国家机关、事业单位、社会团体和与之建立劳动关系的劳动者，依照本条例执行。",
+      "topics": [
+        "scope"
+      ],
+      "source_url": "https://flk.npc.gov.cn/law-search/search/flfgDetails?bbbs=4028abcc6127779301612845bb5c04fa",
+      "version_date": "2016-09-29",
+      "effective_date": "2016-09-29",
+      "jurisdiction": "GD",
+      "applicability": {
+        "population": "labor_relationship",
+        "industry": null,
+        "conditions": "用人单位位于广东省行政区域内且与劳动者建立劳动关系；深圳适用深圳市现行特别文本时同时检索。"
+      },
+      "needs_verification": false,
+      "official_status": "effective"
+    },
+    {
+      "id": "guangdong-wage-payment-第四条",
+      "statute": "广东省工资支付条例",
+      "article": "第四条",
+      "title": "第四条",
+      "text": "工资支付实行按时足额、优先支付原则。\n劳动者在法定工作时间或者劳动合同约定的工作时间内提供正常劳动的，用人单位确定其工资标准不得低于当地最低工资标准。",
+      "topics": [
+        "wage_payment_cycle",
+        "wage_priority"
+      ],
+      "source_url": "https://flk.npc.gov.cn/law-search/search/flfgDetails?bbbs=4028abcc6127779301612845bb5c04fa",
+      "version_date": "2016-09-29",
+      "effective_date": "2016-09-29",
+      "jurisdiction": "GD",
+      "applicability": {
+        "population": "labor_relationship",
+        "industry": null,
+        "conditions": "用人单位位于广东省行政区域内且与劳动者建立劳动关系；深圳适用深圳市现行特别文本时同时检索。"
+      },
+      "needs_verification": false,
+      "official_status": "effective"
+    },
+    {
+      "id": "guangdong-wage-payment-第七条",
+      "statute": "广东省工资支付条例",
+      "article": "第七条",
+      "title": "第七条",
+      "text": "用人单位应当依法制定本单位的工资支付制度，并书面告知本单位全体劳动者。\n工资支付制度包括如下事项：\n（一）工资的分配形式、项目、标准及其确定、调整办法；\n（二）工资支付的周期和日期；\n（三）加班、延长工作时间和特殊情况下的工资及支付办法；\n（四）工资的代扣、代缴及扣除事项；\n（五）其他有关事项。\n劳动者有权向用人单位查询有关工资支付制度的内容。",
+      "topics": [
+        "wage_system"
+      ],
+      "source_url": "https://flk.npc.gov.cn/law-search/search/flfgDetails?bbbs=4028abcc6127779301612845bb5c04fa",
+      "version_date": "2016-09-29",
+      "effective_date": "2016-09-29",
+      "jurisdiction": "GD",
+      "applicability": {
+        "population": "labor_relationship",
+        "industry": null,
+        "conditions": "用人单位位于广东省行政区域内且与劳动者建立劳动关系；深圳适用深圳市现行特别文本时同时检索。"
+      },
+      "needs_verification": false,
+      "official_status": "effective"
+    },
+    {
+      "id": "guangdong-wage-payment-第八条",
+      "statute": "广东省工资支付条例",
+      "article": "第八条",
+      "title": "第八条",
+      "text": "用人单位与劳动者应当在劳动合同中依法约定正常工作时间工资，约定的工资不得低于所在地政府公布的本年度最低工资标准。\n未约定的或者约定不明确的，以用人单位所在地县级人民政府公布的上年度职工月平均工资作为正常工作时间工资；实际支付的工资高于当地政府公布的上年度职工月平均工资的，实际支付的工资视为与劳动者约定的正常工作时间工资。",
+      "topics": [
+        "remuneration",
+        "minimum_wage"
+      ],
+      "source_url": "https://flk.npc.gov.cn/law-search/search/flfgDetails?bbbs=4028abcc6127779301612845bb5c04fa",
+      "version_date": "2016-09-29",
+      "effective_date": "2016-09-29",
+      "jurisdiction": "GD",
+      "applicability": {
+        "population": "labor_relationship",
+        "industry": null,
+        "conditions": "用人单位位于广东省行政区域内且与劳动者建立劳动关系；深圳适用深圳市现行特别文本时同时检索。"
+      },
+      "needs_verification": false,
+      "official_status": "effective"
+    },
+    {
+      "id": "guangdong-wage-payment-第十条",
+      "statute": "广东省工资支付条例",
+      "article": "第十条",
+      "title": "第十条",
+      "text": "用人单位应当以货币形式按照确定的工资支付周期足额支付工资，不得拖欠或者克扣。\n实行月、周、日、小时工资制的，工资支付周期可以按月、周、日、小时确定。\n实行计件工资制或者以完成一定任务计发工资的，工资支付周期可以按计件或者完成工作任务情况约定，但支付周期超过一个月的，用人单位应当按照约定每月支付工资。\n实行年薪制或者按考核周期支付工资的，用人单位应当按照约定每月支付工资，年终或者考核周期届满时应当结算并付清工资。",
+      "topics": [
+        "wage_payment_form",
+        "wage_arrears"
+      ],
+      "source_url": "https://flk.npc.gov.cn/law-search/search/flfgDetails?bbbs=4028abcc6127779301612845bb5c04fa",
+      "version_date": "2016-09-29",
+      "effective_date": "2016-09-29",
+      "jurisdiction": "GD",
+      "applicability": {
+        "population": "labor_relationship",
+        "industry": null,
+        "conditions": "用人单位位于广东省行政区域内且与劳动者建立劳动关系；深圳适用深圳市现行特别文本时同时检索。"
+      },
+      "needs_verification": false,
+      "official_status": "effective"
+    },
+    {
+      "id": "guangdong-wage-payment-第十一条",
+      "statute": "广东省工资支付条例",
+      "article": "第十一条",
+      "title": "第十一条",
+      "text": "用人单位应当将工资直接支付给劳动者本人。劳动者本人因故不能领取工资时，可以委托他人代领，但应当出具委托书。\n用人单位委托银行代发工资的，应当在约定的工资支付日将劳动者的工资足额存入其本人账户。",
+      "topics": [
+        "wage_payment_form"
+      ],
+      "source_url": "https://flk.npc.gov.cn/law-search/search/flfgDetails?bbbs=4028abcc6127779301612845bb5c04fa",
+      "version_date": "2016-09-29",
+      "effective_date": "2016-09-29",
+      "jurisdiction": "GD",
+      "applicability": {
+        "population": "labor_relationship",
+        "industry": null,
+        "conditions": "用人单位位于广东省行政区域内且与劳动者建立劳动关系；深圳适用深圳市现行特别文本时同时检索。"
+      },
+      "needs_verification": false,
+      "official_status": "effective"
+    },
+    {
+      "id": "guangdong-wage-payment-第十二条",
+      "statute": "广东省工资支付条例",
+      "article": "第十二条",
+      "title": "第十二条",
+      "text": "用人单位与劳动者应当在劳动合同中明确约定工资支付周期和支付日期。\n用人单位应当按照约定的日期支付劳动者工资；遇法定休假日或者休息日，应当提前在最近的工作日支付。",
+      "topics": [
+        "wage_payment_cycle"
+      ],
+      "source_url": "https://flk.npc.gov.cn/law-search/search/flfgDetails?bbbs=4028abcc6127779301612845bb5c04fa",
+      "version_date": "2016-09-29",
+      "effective_date": "2016-09-29",
+      "jurisdiction": "GD",
+      "applicability": {
+        "population": "labor_relationship",
+        "industry": null,
+        "conditions": "用人单位位于广东省行政区域内且与劳动者建立劳动关系；深圳适用深圳市现行特别文本时同时检索。"
+      },
+      "needs_verification": false,
+      "official_status": "effective"
+    },
+    {
+      "id": "guangdong-wage-payment-第十三条",
+      "statute": "广东省工资支付条例",
+      "article": "第十三条",
+      "title": "第十三条",
+      "text": "用人单位与劳动者依法终止或者解除劳动关系的，应当在终止或者解除劳动关系当日结清并一次性支付劳动者工资。",
+      "topics": [
+        "termination",
+        "wage_payment_cycle"
+      ],
+      "source_url": "https://flk.npc.gov.cn/law-search/search/flfgDetails?bbbs=4028abcc6127779301612845bb5c04fa",
+      "version_date": "2016-09-29",
+      "effective_date": "2016-09-29",
+      "jurisdiction": "GD",
+      "applicability": {
+        "population": "labor_relationship",
+        "industry": null,
+        "conditions": "用人单位位于广东省行政区域内且与劳动者建立劳动关系；深圳适用深圳市现行特别文本时同时检索。"
+      },
+      "needs_verification": false,
+      "official_status": "effective"
+    },
+    {
+      "id": "guangdong-wage-payment-第十五条",
+      "statute": "广东省工资支付条例",
+      "article": "第十五条",
+      "title": "第十五条",
+      "text": "因劳动者过错造成用人单位直接经济损失，依法应当承担赔偿责任的，用人单位可以从其工资中扣除赔偿费，但应当提前书面告知扣除原因及数额；未书面告知的不得扣除。扣除赔偿费后的月工资余额不得低于当地最低工资标准。",
+      "topics": [
+        "wage_deduction"
+      ],
+      "source_url": "https://flk.npc.gov.cn/law-search/search/flfgDetails?bbbs=4028abcc6127779301612845bb5c04fa",
+      "version_date": "2016-09-29",
+      "effective_date": "2016-09-29",
+      "jurisdiction": "GD",
+      "applicability": {
+        "population": "labor_relationship",
+        "industry": null,
+        "conditions": "用人单位位于广东省行政区域内且与劳动者建立劳动关系；深圳适用深圳市现行特别文本时同时检索。"
+      },
+      "needs_verification": false,
+      "official_status": "effective"
+    },
+    {
+      "id": "guangdong-wage-payment-第十六条",
+      "statute": "广东省工资支付条例",
+      "article": "第十六条",
+      "title": "第十六条",
+      "text": "用人单位应当按照工资支付周期如实编制工资支付台账。工资支付台账应当至少保存二年。\n工资支付台账应当包括支付日期、支付周期、支付对象姓名、工作时间、应发工资项目及数额，代扣、代缴、扣除项目和数额，实发工资数额，银行代发工资凭证或者劳动者签名等内容。",
+      "topics": [
+        "wage_records"
+      ],
+      "source_url": "https://flk.npc.gov.cn/law-search/search/flfgDetails?bbbs=4028abcc6127779301612845bb5c04fa",
+      "version_date": "2016-09-29",
+      "effective_date": "2016-09-29",
+      "jurisdiction": "GD",
+      "applicability": {
+        "population": "labor_relationship",
+        "industry": null,
+        "conditions": "用人单位位于广东省行政区域内且与劳动者建立劳动关系；深圳适用深圳市现行特别文本时同时检索。"
+      },
+      "needs_verification": false,
+      "official_status": "effective"
+    },
+    {
+      "id": "guangdong-wage-payment-第十七条",
+      "statute": "广东省工资支付条例",
+      "article": "第十七条",
+      "title": "第十七条",
+      "text": "用人单位支付工资时，应当向劳动者提供其本人的工资清单。\n用人单位延长劳动者工作时间或者在休息日、法定休假日安排劳动者工作的，应当在工资清单中列明相应的工资报酬；未列明且无法举证已支付的，视为未支付相应的工资报酬。\n工资清单项目及数额应当与工资支付台账相一致。\n劳动者有权查询和核对本人工资清单。",
+      "topics": [
+        "wage_statement"
+      ],
+      "source_url": "https://flk.npc.gov.cn/law-search/search/flfgDetails?bbbs=4028abcc6127779301612845bb5c04fa",
+      "version_date": "2016-09-29",
+      "effective_date": "2016-09-29",
+      "jurisdiction": "GD",
+      "applicability": {
+        "population": "labor_relationship",
+        "industry": null,
+        "conditions": "用人单位位于广东省行政区域内且与劳动者建立劳动关系；深圳适用深圳市现行特别文本时同时检索。"
+      },
+      "needs_verification": false,
+      "official_status": "effective"
+    },
+    {
+      "id": "guangdong-wage-payment-第二十条",
+      "statute": "广东省工资支付条例",
+      "article": "第二十条",
+      "title": "第二十条",
+      "text": "用人单位安排劳动者加班或者延长工作时间，应当按照下列标准支付劳动者加班或者延长工作时间的工资报酬：\n（一）工作日安排劳动者延长工作时间的，支付不低于劳动者本人日或者小时正常工作时间工资的百分之一百五十的工资报酬；\n（二）休息日安排劳动者工作又不能安排补休的，支付不低于劳动者本人日或者小时正常工作时间工资的百分之二百的工资报酬；\n（三）法定休假日安排劳动者工作的，支付不低于劳动者本人日或者小时正常工作时间工资的百分之三百的工资报酬。",
+      "topics": [
+        "overtime"
+      ],
+      "source_url": "https://flk.npc.gov.cn/law-search/search/flfgDetails?bbbs=4028abcc6127779301612845bb5c04fa",
+      "version_date": "2016-09-29",
+      "effective_date": "2016-09-29",
+      "jurisdiction": "GD",
+      "applicability": {
+        "population": "labor_relationship",
+        "industry": null,
+        "conditions": "用人单位位于广东省行政区域内且与劳动者建立劳动关系；深圳适用深圳市现行特别文本时同时检索。"
+      },
+      "needs_verification": false,
+      "official_status": "effective"
+    },
+    {
+      "id": "guangdong-wage-payment-第二十二条",
+      "statute": "广东省工资支付条例",
+      "article": "第二十二条",
+      "title": "第二十二条",
+      "text": "经人力资源社会保障部门批准实行综合计算工时工作制的，劳动者在综合计算周期内实际工作时间超过该周期内累计法定工作时间的部分，视为延长工作时间，用人单位应当依照本条例第二十条第（一）项的规定支付工资。在法定休假日安排劳动者工作的，用人单位应当依照本条例第二十条第（三）项的规定支付工资。",
+      "topics": [
+        "overtime",
+        "working_hours"
+      ],
+      "source_url": "https://flk.npc.gov.cn/law-search/search/flfgDetails?bbbs=4028abcc6127779301612845bb5c04fa",
+      "version_date": "2016-09-29",
+      "effective_date": "2016-09-29",
+      "jurisdiction": "GD",
+      "applicability": {
+        "population": "labor_relationship",
+        "industry": null,
+        "conditions": "用人单位位于广东省行政区域内且与劳动者建立劳动关系；深圳适用深圳市现行特别文本时同时检索。"
+      },
+      "needs_verification": false,
+      "official_status": "effective"
+    },
+    {
+      "id": "guangdong-wage-payment-第二十九条",
+      "statute": "广东省工资支付条例",
+      "article": "第二十九条",
+      "title": "第二十九条",
+      "text": "用人单位解除劳动关系的决定被裁决撤销或者判决无效的，应当支付劳动者在被违法解除劳动关系期间的工资，其工资标准为劳动者本人前十二个月的平均正常工作时间工资；劳动者已领取失业保险金的，应当全部退回社会保险经办机构。\n对前款规定的期间有争议的，可以由劳动人事争议仲裁委员会或者人民法院予以裁决。",
+      "topics": [
+        "illegal_termination",
+        "wage_payment"
+      ],
+      "source_url": "https://flk.npc.gov.cn/law-search/search/flfgDetails?bbbs=4028abcc6127779301612845bb5c04fa",
+      "version_date": "2016-09-29",
+      "effective_date": "2016-09-29",
+      "jurisdiction": "GD",
+      "applicability": {
+        "population": "labor_relationship",
+        "industry": null,
+        "conditions": "用人单位位于广东省行政区域内且与劳动者建立劳动关系；深圳适用深圳市现行特别文本时同时检索。"
+      },
+      "needs_verification": false,
+      "official_status": "effective"
+    },
+    {
+      "id": "guangdong-wage-payment-第四十七条",
+      "statute": "广东省工资支付条例",
+      "article": "第四十七条",
+      "title": "第四十七条",
+      "text": "用人单位有下列情形之一的，劳动者有权向人力资源社会保障部门举报投诉：\n（一）拖欠或者克扣劳动者工资的；\n（二）支付劳动者工资低于当地最低工资标准的；\n（三）拒不支付或者不按规定支付劳动者加班或者延长工作时间工资的；\n（四）其他侵害劳动者合法工资报酬权益的行为。",
+      "topics": [
+        "complaint",
+        "wage_arrears"
+      ],
+      "source_url": "https://flk.npc.gov.cn/law-search/search/flfgDetails?bbbs=4028abcc6127779301612845bb5c04fa",
+      "version_date": "2016-09-29",
+      "effective_date": "2016-09-29",
+      "jurisdiction": "GD",
+      "applicability": {
+        "population": "labor_relationship",
+        "industry": null,
+        "conditions": "用人单位位于广东省行政区域内且与劳动者建立劳动关系；深圳适用深圳市现行特别文本时同时检索。"
+      },
+      "needs_verification": false,
+      "official_status": "effective"
+    },
+    {
+      "id": "guangdong-wage-payment-第四十八条",
+      "statute": "广东省工资支付条例",
+      "article": "第四十八条",
+      "title": "第四十八条",
+      "text": "因工资支付发生争议，用人单位负有举证责任。用人单位拒绝提供或者在规定时间内不能提供有关工资支付凭证等证据材料的，人力资源社会保障部门、劳动人事争议仲裁委员会或者人民法院可以按照劳动者提供的工资数额及其他有关证据作出认定。\n用人单位和劳动者都不能对工资数额举证的，由劳动争议仲裁委员会或者人民法院参照本单位同岗位的平均工资或者当地在岗职工平均工资水平，按照有利于劳动者的原则计算确定。",
+      "topics": [
+        "burden_of_proof",
+        "wage_records"
+      ],
+      "source_url": "https://flk.npc.gov.cn/law-search/search/flfgDetails?bbbs=4028abcc6127779301612845bb5c04fa",
+      "version_date": "2016-09-29",
+      "effective_date": "2016-09-29",
+      "jurisdiction": "GD",
+      "applicability": {
+        "population": "labor_relationship",
+        "industry": null,
+        "conditions": "用人单位位于广东省行政区域内且与劳动者建立劳动关系；深圳适用深圳市现行特别文本时同时检索。"
+      },
+      "needs_verification": false,
+      "official_status": "effective"
+    },
+    {
+      "id": "shenzhen-wage-payment-第五条",
+      "statute": "深圳市员工工资支付条例",
+      "article": "第五条",
+      "title": "第五条",
+      "text": "用人单位应当按时、足额支付员工工资。",
+      "topics": [
+        "wage_payment_cycle"
+      ],
+      "source_url": "https://flk.npc.gov.cn/law-search/search/flfgDetails?bbbs=ff8081819b697249019bc4885b332ea9",
+      "version_date": "2025-12-04",
+      "effective_date": "2025-12-05",
+      "jurisdiction": "440300",
+      "applicability": {
+        "population": "labor_relationship",
+        "industry": null,
+        "conditions": "用人单位位于深圳市行政区域内且与员工形成劳动关系。深圳最新合并修正文本；与全国/广东规则存在适用冲突时人工审查。"
+      },
+      "needs_verification": false,
+      "official_status": "effective"
+    },
+    {
+      "id": "shenzhen-wage-payment-第六条",
+      "statute": "深圳市员工工资支付条例",
+      "article": "第六条",
+      "title": "第六条",
+      "text": "工资应当以货币形式支付，不得以实物等非货币形式支付。\n用人单位应当至少每月向员工支付一次工资。",
+      "topics": [
+        "wage_payment_form"
+      ],
+      "source_url": "https://flk.npc.gov.cn/law-search/search/flfgDetails?bbbs=ff8081819b697249019bc4885b332ea9",
+      "version_date": "2025-12-04",
+      "effective_date": "2025-12-05",
+      "jurisdiction": "440300",
+      "applicability": {
+        "population": "labor_relationship",
+        "industry": null,
+        "conditions": "用人单位位于深圳市行政区域内且与员工形成劳动关系。深圳最新合并修正文本；与全国/广东规则存在适用冲突时人工审查。"
+      },
+      "needs_verification": false,
+      "official_status": "effective"
+    },
+    {
+      "id": "shenzhen-wage-payment-第十一条",
+      "statute": "深圳市员工工资支付条例",
+      "article": "第十一条",
+      "title": "第十一条",
+      "text": "工资支付周期不超过一个月的，约定的工资支付日不得超过支付周期期满后第七日；工资支付周期超过一个月不满一年的，约定的工资支付日不得超过支付周期期满后的一个月；工资支付周期在一年以上的，约定的工资支付日不得超过支付周期期满后的六个月。\n工资支付周期为一个月的，自用工之日起至约定的工资支付日不满一个月的工资，用人单位可以在首个工资支付日按日折算支付，也可以在下一个工资支付日合并支付，具体由用人单位与员工协商确定。\n工资支付日遇法定休假节日或者休息日的，应当在之前的工作日支付。",
+      "topics": [
+        "wage_payment_cycle"
+      ],
+      "source_url": "https://flk.npc.gov.cn/law-search/search/flfgDetails?bbbs=ff8081819b697249019bc4885b332ea9",
+      "version_date": "2025-12-04",
+      "effective_date": "2025-12-05",
+      "jurisdiction": "440300",
+      "applicability": {
+        "population": "labor_relationship",
+        "industry": null,
+        "conditions": "用人单位位于深圳市行政区域内且与员工形成劳动关系。深圳最新合并修正文本；与全国/广东规则存在适用冲突时人工审查。"
+      },
+      "needs_verification": false,
+      "official_status": "effective"
+    },
+    {
+      "id": "shenzhen-wage-payment-第十五条",
+      "statute": "深圳市员工工资支付条例",
+      "article": "第十五条",
+      "title": "第十五条",
+      "text": "用人单位支付工资应当制作工资支付表。\n工资支付表应当有支付单位名称、工资计发时段、发放时间、员工姓名、正常工作时间、加班时间、正常工作时间工资、加班工资等应发项目以及扣除的项目、金额及其工资账号等记录。\n工资支付表至少应当保存三年。\n用人单位支付员工工资时应当以纸质或者电子形式向员工提供一份本人的工资清单。工资清单的内容应当与工资支付表一致，员工对工资清单表示异议的，用人单位应当予以答复。",
+      "topics": [
+        "wage_records",
+        "wage_statement"
+      ],
+      "source_url": "https://flk.npc.gov.cn/law-search/search/flfgDetails?bbbs=ff8081819b697249019bc4885b332ea9",
+      "version_date": "2025-12-04",
+      "effective_date": "2025-12-05",
+      "jurisdiction": "440300",
+      "applicability": {
+        "population": "labor_relationship",
+        "industry": null,
+        "conditions": "用人单位位于深圳市行政区域内且与员工形成劳动关系。深圳最新合并修正文本；与全国/广东规则存在适用冲突时人工审查。"
+      },
+      "needs_verification": false,
+      "official_status": "effective"
+    },
+    {
+      "id": "shenzhen-wage-payment-第十八条",
+      "statute": "深圳市员工工资支付条例",
+      "article": "第十八条",
+      "title": "第十八条",
+      "text": "用人单位有下列情形之一的，应当按照下列标准支付员工加班工资：\n（一）安排员工在正常工作时间以外工作的，按照不低于员工本人正常工作时间工资的百分之一百五十支付；\n（二）安排员工在休息日工作，又不能安排补休的，按照不低于员工本人正常工作时间工资的百分之二百支付；\n（三）安排员工在法定休假节日工作的，按照不低于员工本人正常工作时间工资的百分之三百支付。",
+      "topics": [
+        "overtime"
+      ],
+      "source_url": "https://flk.npc.gov.cn/law-search/search/flfgDetails?bbbs=ff8081819b697249019bc4885b332ea9",
+      "version_date": "2025-12-04",
+      "effective_date": "2025-12-05",
+      "jurisdiction": "440300",
+      "applicability": {
+        "population": "labor_relationship",
+        "industry": null,
+        "conditions": "用人单位位于深圳市行政区域内且与员工形成劳动关系。深圳最新合并修正文本；与全国/广东规则存在适用冲突时人工审查。"
+      },
+      "needs_verification": false,
+      "official_status": "effective"
+    },
+    {
+      "id": "shenzhen-wage-payment-第三十五条",
+      "statute": "深圳市员工工资支付条例",
+      "article": "第三十五条",
+      "title": "第三十五条",
+      "text": "本条例所称最低工资，是指员工在正常工作时间内提供了正常劳动后，用人单位应当支付的最低限额的劳动报酬。但是，下列各项不得作为最低工资的构成部分：\n（一）加班工资；\n（二）中班、夜班、高温、低温、井下、有毒有害等特殊工作条件下的补助；\n（三）按照规定不属于工资的其他费用。",
+      "topics": [
+        "minimum_wage"
+      ],
+      "source_url": "https://flk.npc.gov.cn/law-search/search/flfgDetails?bbbs=ff8081819b697249019bc4885b332ea9",
+      "version_date": "2025-12-04",
+      "effective_date": "2025-12-05",
+      "jurisdiction": "440300",
+      "applicability": {
+        "population": "labor_relationship",
+        "industry": null,
+        "conditions": "用人单位位于深圳市行政区域内且与员工形成劳动关系。深圳最新合并修正文本；与全国/广东规则存在适用冲突时人工审查。"
+      },
+      "needs_verification": false,
+      "official_status": "effective"
+    },
+    {
+      "id": "shenzhen-wage-payment-第四十五条",
+      "statute": "深圳市员工工资支付条例",
+      "article": "第四十五条",
+      "title": "第四十五条",
+      "text": "员工认为用人单位有下列情形之一，侵犯其合法工资报酬权益的，有权向人力资源主管部门投诉：\n（一）支付的工资低于最低工资标准的；\n（二）克扣或者无故拖欠员工工资的；\n（三）法定代表人或者经营负责人转移财产或者逃避、隐匿，可能影响员工工资支付的；\n（四）其他可能影响员工工资支付的。",
+      "topics": [
+        "complaint"
+      ],
+      "source_url": "https://flk.npc.gov.cn/law-search/search/flfgDetails?bbbs=ff8081819b697249019bc4885b332ea9",
+      "version_date": "2025-12-04",
+      "effective_date": "2025-12-05",
+      "jurisdiction": "440300",
+      "applicability": {
+        "population": "labor_relationship",
+        "industry": null,
+        "conditions": "用人单位位于深圳市行政区域内且与员工形成劳动关系。深圳最新合并修正文本；与全国/广东规则存在适用冲突时人工审查。"
+      },
+      "needs_verification": false,
+      "official_status": "effective"
+    },
+    {
+      "id": "shenzhen-wage-payment-第五十三条",
+      "statute": "深圳市员工工资支付条例",
+      "article": "第五十三条",
+      "title": "第五十三条",
+      "text": "用人单位有下列情形之一的，由人力资源主管部门责令限期改正；逾期未改正的，可以视情节轻重处三万元以上五万元以下的罚款：\n（一）支付员工工资低于最低工资标准的；\n（二）克扣或者无故拖欠员工工资的；\n（三）以实物等非货币形式支付员工工资的。\n有前款第一项、第二项规定情形的，人力资源主管部门还应当依法责令用人单位向员工加付赔偿金。",
+      "topics": [
+        "administrative_remedy"
+      ],
+      "source_url": "https://flk.npc.gov.cn/law-search/search/flfgDetails?bbbs=ff8081819b697249019bc4885b332ea9",
+      "version_date": "2025-12-04",
+      "effective_date": "2025-12-05",
+      "jurisdiction": "440300",
+      "applicability": {
+        "population": "labor_relationship",
+        "industry": null,
+        "conditions": "用人单位位于深圳市行政区域内且与员工形成劳动关系。深圳最新合并修正文本；与全国/广东规则存在适用冲突时人工审查。"
+      },
+      "needs_verification": false,
+      "official_status": "effective"
     }
   ],
-  "provenance_note": "source_url 只填写本次核对过正文的官方页面。国家法律法规数据库详情页未能在无脚本环境下核到稳定链接，故不填写猜测的 flk 编号。未能核对的字段为 null，并将 needs_verification 标为 true。"
+  "provenance_note": "最高法解释（二）全文采自 https://www.court.gov.cn/zixun/xiangqing/472691.html；其余新加入全文采自全国人大国家法律法规数据库所对应 bbbs 记录的正式 DOCX 下载文本。地方条文仅收录明确列出的条号，不代表相应法规已完整覆盖。"
 }

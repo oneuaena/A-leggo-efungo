@@ -12,6 +12,69 @@ from app.config import BACKEND_ROOT
 
 KB_PATH = BACKEND_ROOT / "data" / "labor_law_kb.json"
 
+REGION_LABELS = {
+    "UNSET": "地点未设置",
+    "CN": "全国法",
+    "GD": "广东省",
+    "440300": "深圳市",
+    "330100": "杭州市",
+    "310000": "上海市",
+}
+REGION_CODES = frozenset(REGION_LABELS)
+REGION_ARTICLE_JURISDICTIONS = {
+    "UNSET": frozenset({"CN"}),
+    "CN": frozenset({"CN"}),
+    "GD": frozenset({"CN", "GD"}),
+    "440300": frozenset({"CN", "GD", "440300"}),
+    "330100": frozenset({"CN"}),
+    "310000": frozenset({"CN"}),
+}
+
+
+def normalize_region_code(region_code: str | None) -> str:
+    candidate = (region_code or "UNSET").strip().upper()
+    return candidate if candidate in REGION_CODES else "UNSET"
+
+
+def region_coverage(region_code: str | None) -> dict[str, str]:
+    code = normalize_region_code(region_code)
+    statuses = {
+        "UNSET": (
+            "needs_location",
+            "案件地点未设置：当前仅检索全国法，请补充劳动合同履行地并核验地方规则。",
+        ),
+        "CN": ("national_only", "当前仅检索全国法；如案件涉及地方规则，请设置实际劳动合同履行地。"),
+        "GD": (
+            "partial_official_text",
+            "已检索全国法和已核对的广东省工资支付条文；地方覆盖不完整。若履行地在深圳，请改选深圳；其他地方规则仍需核验。",
+        ),
+        "440300": (
+            "partial_official_text",
+            "已检索全国法、广东省工资支付条文和已核对的深圳市条文；知识库仅覆盖列出的条款，冲突和其他地方规则需人工核验。",
+        ),
+        "330100": (
+            "needs_review",
+            "已按杭州地点过滤为全国法；杭州地方规则尚未纳入已核验知识库，需人工核验。",
+        ),
+        "310000": (
+            "needs_review",
+            "已按上海地点过滤为全国法；上海地方规则尚未纳入已核验知识库，需人工核验。",
+        ),
+    }
+    status, notice = statuses[code]
+    return {
+        "region_code": code,
+        "region_label": REGION_LABELS[code],
+        "local_coverage_status": status,
+        "local_coverage_notice": notice,
+    }
+
+
+def _in_region(item: dict, region_code: str | None) -> bool:
+    code = normalize_region_code(region_code)
+    jurisdiction = item.get("jurisdiction") or "CN"
+    return jurisdiction in REGION_ARTICLE_JURISDICTIONS[code]
+
 _CN_DIGITS = "零一二三四五六七八九"
 
 _LEGAL_SYNONYMS: dict[str, list[str]] = {
@@ -167,8 +230,8 @@ def known_article_labels() -> set[str]:
     return labels
 
 
-def list_kb_meta() -> dict:
-    articles = load_articles()
+def list_kb_meta(*, region_code: str | None = "UNSET") -> dict:
+    articles = [item for item in load_articles() if _in_region(item, region_code)]
     statutes = sorted({item.get("statute") or "" for item in articles if item.get("statute")})
     topics = sorted({topic for item in articles for topic in (item.get("topics") or [])})
     return {
@@ -183,9 +246,12 @@ def browse_articles(
     statute: str | None = None,
     topic: str | None = None,
     limit: int = 100,
+    region_code: str | None = "UNSET",
 ) -> list[dict]:
     out = []
     for item in load_articles():
+        if not _in_region(item, region_code):
+            continue
         if statute and statute not in (item.get("statute") or ""):
             continue
         if topic and topic not in (item.get("topics") or []):
@@ -211,6 +277,7 @@ def search(
     article: str | None = None,
     statute: str | None = None,
     limit: int = 8,
+    region_code: str | None = "UNSET",
 ) -> list[dict]:
     topics = topics or []
     needle = (query or "").strip()
@@ -236,6 +303,8 @@ def search(
     k1, b = 1.4, 0.75
 
     for i, item in enumerate(articles):
+        if not _in_region(item, region_code):
+            continue
         item_statute = item.get("statute") or ""
         item_art = item.get("article") or ""
         if norm_article and norm_article not in item_art and item_art != norm_article:

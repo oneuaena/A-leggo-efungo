@@ -14,7 +14,7 @@ from app.audit import write_audit
 from app.config import BACKEND_ROOT
 from app.db import session as open_session
 from app.llm_client import LLMClient, LLMError
-from app.law_kb import search as search_law_kb
+from app.law_kb import REGION_CODES, normalize_region_code, search as search_law_kb
 from app.message_bus import message_payload, publish
 from app.models import ActionItem, AgentTask, AuditLog, Case, DomainEvent, Evidence, Message
 from app.schemas import MessageCreate, StreamMessageCreate
@@ -304,9 +304,13 @@ def _build_model_messages(db, case: Case, agent, skill_prompt: str | None) -> li
             "text": article.get("text"),
             "source_url": article.get("source_url"),
             "version_date": article.get("version_date"),
+            "effective_date": article.get("effective_date"),
+            "jurisdiction": article.get("jurisdiction"),
+            "applicability": article.get("applicability"),
+            "official_status": article.get("official_status"),
             "needs_verification": article.get("needs_verification", True),
         }
-        for article in search_law_kb(query=current_query, limit=4)
+        for article in search_law_kb(query=current_query, limit=4, region_code=case.region_code)
     ]
     evidence_rows = db.exec(
         select(Evidence).where(Evidence.case_id == case.id).order_by(Evidence.created_at.desc())
@@ -540,12 +544,16 @@ async def bootstrap_chat(body: StreamMessageCreate, request: Request):
     text = body.body.strip()
     if not text:
         raise HTTPException(status_code=422, detail="请输入要开始的内容")
+    region_code = (body.region_code or "UNSET").strip().upper()
+    if region_code not in REGION_CODES:
+        raise HTTPException(status_code=400, detail=f"不支持的案件地点代码：{body.region_code}")
     with open_session() as db:
         skill_prompt = _skill_prompt(db, body.skill_slug)
         case = Case(
             id=str(uuid4()),
             title=_case_title_from_first_message(text),
             case_type=_case_type_from_first_message(text),
+            region_code=region_code,
             status="intake",
             lifecycle_stage="接受委托",
             summary=text[:12000],
@@ -559,7 +567,7 @@ async def bootstrap_chat(body: StreamMessageCreate, request: Request):
             case_id=case.id,
             actor="user",
             action="case_created",
-            payload={"title": case.title, "case_type": case.case_type, "origin": "chat"},
+            payload={"title": case.title, "case_type": case.case_type, "origin": "chat", "region_code": region_code},
             commit=False,
         )
         db.commit()
@@ -625,6 +633,7 @@ async def bootstrap_chat_with_files(
     request: Request,
     body: str = Form(..., min_length=1, max_length=12000),
     skill_slug: str | None = Form(default=None),
+    region_code: str = Form(default="UNSET"),
     files: list[UploadFile] | None = File(default=None),
 ):
     """Create a chat case, save explicitly selected files, then answer or delegate."""
@@ -634,6 +643,9 @@ async def bootstrap_chat_with_files(
     text = body.strip()
     if not text:
         raise HTTPException(status_code=422, detail="请输入要开始的内容")
+    region_code = (region_code or "UNSET").strip().upper()
+    if region_code not in REGION_CODES:
+        raise HTTPException(status_code=400, detail=f"不支持的案件地点代码：{region_code}")
 
     picked = files or []
     if len(picked) > 10:
@@ -675,6 +687,7 @@ async def bootstrap_chat_with_files(
             id=str(uuid4()),
             title=_case_title_from_first_message(text),
             case_type=_case_type_from_first_message(text),
+            region_code=region_code,
             status="intake",
             lifecycle_stage="接受委托",
             summary=text[:12000],
@@ -688,7 +701,7 @@ async def bootstrap_chat_with_files(
             case_id=case.id,
             actor="user",
             action="case_created",
-            payload={"title": case.title, "case_type": case.case_type, "origin": "chat"},
+            payload={"title": case.title, "case_type": case.case_type, "origin": "chat", "region_code": region_code},
             commit=False,
         )
         db.commit()

@@ -27,7 +27,8 @@ export function SearchPanel({
   const [kbTopic, setKbTopic] = useState("");
   const [statutes, setStatutes] = useState<string[]>([]);
   const [topics, setTopics] = useState<string[]>([]);
-  const [kbTotal, setKbTotal] = useState(57);
+  const [kbTotal, setKbTotal] = useState(0);
+  const [kbCoverage, setKbCoverage] = useState({ region_label: "全国法", local_coverage_status: "needs_location", local_coverage_notice: "案件地点未设置：当前仅检索全国法，请补充劳动合同履行地并核验地方规则。" });
   const [articles, setArticles] = useState<KbArticle[]>([]);
   const [kbLoading, setKbLoading] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -47,11 +48,17 @@ export function SearchPanel({
         statute: statVal || undefined,
         topic: topicVal || undefined,
         limit: 60,
+        caseId,
       });
       setKbTotal(res.total);
       setStatutes(res.statutes);
       setTopics(res.topics);
       setArticles(res.articles);
+      setKbCoverage({
+        region_label: res.region_label,
+        local_coverage_status: res.local_coverage_status,
+        local_coverage_notice: res.local_coverage_notice,
+      });
     } catch (e) {
       setErr(e instanceof Error ? e.message : "法规检索失败");
     } finally {
@@ -61,7 +68,7 @@ export function SearchPanel({
 
   useEffect(() => {
     void runKb("", "", "");
-  }, []);
+  }, [caseId]);
 
   async function runCaseSearch(e?: React.FormEvent) {
     e?.preventDefault();
@@ -88,7 +95,7 @@ export function SearchPanel({
               mode === "kb" ? "bg-[#1f3a5f] text-white" : "bg-slate-100 text-slate-700"
             }`}
           >
-            国家劳动法知识库检索（共 {kbTotal} 条官方条文）
+            当前案件法条检索（共 {kbTotal} 条，{kbCoverage.region_label}）
           </button>
           <button
             onClick={() => setMode("case")}
@@ -106,6 +113,9 @@ export function SearchPanel({
 
       {mode === "kb" && (
         <div className="space-y-4">
+          <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-950">
+            {kbCoverage.local_coverage_notice}
+          </div>
           <form
             className="rounded-lg border border-line bg-white p-4 shadow-sm"
             onSubmit={(e) => {
@@ -197,7 +207,7 @@ export function SearchPanel({
                     </span>
                     {art.title && <span className="text-xs font-medium text-slate-700">{art.title}</span>}
                     <span className="rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-medium text-emerald-800">
-                      {art.needs_verification ? "待核验" : "官方原文"}
+                      {art.needs_verification || art.official_status !== "effective" ? "待核验/历史线索" : "官方原文"}
                     </span>
                     <span className="font-mono text-[10px] text-slate-400">{art.id}</span>
                   </div>
@@ -223,7 +233,7 @@ export function SearchPanel({
                     ))}
                   </div>
                   <span>
-                    施行/版本日期：{art.version_date} ·{" "}
+                    法域：{art.jurisdiction} · 版本：{art.version_date} · 施行：{art.effective_date} ·{" "}
                     <a
                       href={art.source_url}
                       target="_blank"
@@ -234,6 +244,7 @@ export function SearchPanel({
                     </a>
                   </span>
                 </div>
+                {art.validity_note && <p className="mt-2 text-[11px] font-medium text-amber-800">{art.validity_note}</p>}
               </article>
             ))}
             {articles.length === 0 && !kbLoading && (

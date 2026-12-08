@@ -24,6 +24,9 @@ PLATFORM_TOOL_NAMES = frozenset(
         "dispatch_pipeline",
         "notify_user",
         "reply_user",
+        "create_subbot",
+        "create_bot_group",
+        "post_bot_group_message",
     }
 )
 
@@ -72,6 +75,9 @@ EFANGO_TOOLS = [
     "dispatch_pipeline",
     "notify_user",
     "reply_user",
+    "create_subbot",
+    "create_bot_group",
+    "post_bot_group_message",
 ]
 
 EVIDENCE_TOOLS = [
@@ -83,6 +89,9 @@ EVIDENCE_TOOLS = [
     "post_war_room",
     "cite_evidence",
     "reply_user",
+    "create_subbot",
+    "create_bot_group",
+    "post_bot_group_message",
 ]
 
 RESEARCH_TOOLS = [
@@ -94,6 +103,9 @@ RESEARCH_TOOLS = [
     "post_war_room",
     "cite_evidence",
     "reply_user",
+    "create_subbot",
+    "create_bot_group",
+    "post_bot_group_message",
 ]
 
 ADVERSARIAL_TOOLS = [
@@ -105,6 +117,9 @@ ADVERSARIAL_TOOLS = [
     "post_war_room",
     "cite_evidence",
     "reply_user",
+    "create_subbot",
+    "create_bot_group",
+    "post_bot_group_message",
 ]
 
 REVIEW_TOOLS = [
@@ -116,4 +131,7 @@ REVIEW_TOOLS = [
     "post_war_room",
     "cite_evidence",
     "reply_user",
+    "create_subbot",
+    "create_bot_group",
+    "post_bot_group_message",
 ]

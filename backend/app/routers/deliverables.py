@@ -1,16 +1,193 @@
+import hashlib
+import json
+from typing import Literal
 from urllib.parse import quote
+from uuid import uuid4
 
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import Response
+from pydantic import BaseModel, Field
+from sqlmodel import select
 
+from app.audit import write_audit
+from app.clock import now_iso
 from app.db import session as open_session
-from app.models import Case
+from app.models import Case, LawyerReviewHistory
 from app.services.delivery import DISCLAIMER, build_evidence_schedule
 from app.services.docx_export import markdown_to_docx_bytes
 
 router = APIRouter(prefix="/api/cases", tags=["deliverables"])
 
 _READY_STATUSES = {"approved", "archived"}
+
+
+class LawyerReviewWrite(BaseModel):
+    reviewer_name: str = Field(min_length=1, max_length=120)
+    license_number: str | None = Field(default=None, max_length=80)
+    outcome: Literal["approved", "changes_required"]
+    notes: str | None = Field(default=None, max_length=4000)
+
+
+def _document_hash(case: Case) -> str | None:
+    if not case.plan_markdown or not case.application_markdown:
+        return None
+    serialized = json.dumps(
+        [case.plan_markdown, case.application_markdown], ensure_ascii=False, separators=(",", ":")
+    )
+    return hashlib.sha256(serialized.encode("utf-8")).hexdigest()
+
+
+def _legacy_review_row(case: Case) -> LawyerReviewHistory | None:
+    if (
+        case.lawyer_review_status not in {"approved", "changes_required"}
+        or not case.lawyer_review_reviewer_name
+        or not case.lawyer_reviewed_at
+        or not case.lawyer_review_document_hash
+    ):
+        return None
+    return LawyerReviewHistory(
+        id=f"legacy-{case.id}-{case.lawyer_reviewed_at}",
+        case_id=case.id,
+        reviewer_name=case.lawyer_review_reviewer_name,
+        license_number=case.lawyer_review_license_number,
+        outcome=case.lawyer_review_outcome or case.lawyer_review_status,
+        notes=case.lawyer_review_notes,
+        document_hash=case.lawyer_review_document_hash,
+        identity_verified=False,
+        reviewed_at=case.lawyer_reviewed_at,
+    )
+
+
+def _ensure_legacy_review(db, case: Case) -> None:
+    """Preserve the pre-history single review row when an existing case is first read."""
+    legacy = _legacy_review_row(case)
+    if legacy is None:
+        return
+    existing = db.exec(
+        select(LawyerReviewHistory).where(
+            LawyerReviewHistory.case_id == case.id,
+            LawyerReviewHistory.document_hash == legacy.document_hash,
+            LawyerReviewHistory.reviewed_at == legacy.reviewed_at,
+        )
+    ).first()
+    if existing is None:
+        db.add(legacy)
+        db.commit()
+
+
+def _lawyer_review_payload(db, case: Case) -> dict:
+    current_hash = _document_hash(case)
+    _ensure_legacy_review(db, case)
+    rows = db.exec(
+        select(LawyerReviewHistory)
+        .where(LawyerReviewHistory.case_id == case.id)
+        .order_by(LawyerReviewHistory.reviewed_at.desc(), LawyerReviewHistory.id.desc())
+        .limit(100)
+    ).all()
+    current_row = None
+    if current_hash is not None:
+        current_row = db.exec(
+            select(LawyerReviewHistory)
+            .where(
+                LawyerReviewHistory.case_id == case.id,
+                LawyerReviewHistory.document_hash == current_hash,
+            )
+            .order_by(LawyerReviewHistory.reviewed_at.desc(), LawyerReviewHistory.id.desc())
+        ).first()
+    current = current_row or None
+    history = [
+        {
+            "id": row.id,
+            "reviewer_name": row.reviewer_name,
+            "license_number": row.license_number,
+            "outcome": row.outcome,
+            "notes": row.notes,
+            "reviewed_at": row.reviewed_at,
+            "document_hash": row.document_hash,
+            "identity_verified": False,
+            "is_current_document": current_hash is not None and row.document_hash == current_hash,
+        }
+        for row in rows
+    ]
+    return {
+        "status": current.outcome if current is not None else "not_reviewed",
+        "reviewer_name": current.reviewer_name if current is not None else None,
+        "license_number": current.license_number if current is not None else None,
+        "outcome": current.outcome if current is not None else None,
+        "notes": current.notes if current is not None else None,
+        "reviewed_at": current.reviewed_at if current is not None else None,
+        "document_hash": current_hash,
+        "identity_verified": False,
+        "history": history,
+    }
+
+
+@router.get("/{case_id}/lawyer-review")
+def get_lawyer_review(case_id: str) -> dict:
+    with open_session() as db:
+        case = db.get(Case, case_id)
+        if case is None or case.status == "deleting":
+            raise HTTPException(status_code=404, detail="案件不存在")
+        return _lawyer_review_payload(db, case)
+
+
+@router.post("/{case_id}/lawyer-review")
+def record_lawyer_review(case_id: str, body: LawyerReviewWrite) -> dict:
+    reviewer_name = body.reviewer_name.strip()
+    license_number = (body.license_number or "").strip() or None
+    notes = (body.notes or "").strip() or None
+    if not reviewer_name:
+        raise HTTPException(status_code=422, detail="请填写复核人姓名")
+
+    with open_session() as db:
+        case = db.get(Case, case_id)
+        if case is None or case.status == "deleting":
+            raise HTTPException(status_code=404, detail="案件不存在")
+        if case.status not in _READY_STATUSES or not case.plan_markdown or not case.application_markdown:
+            raise HTTPException(status_code=409, detail="AI 独立审查通过并生成文书草稿后，才能记录人工复核")
+
+        document_hash = _document_hash(case)
+        assert document_hash is not None
+        stamp = now_iso()
+        _ensure_legacy_review(db, case)
+        db.add(
+            LawyerReviewHistory(
+                id=str(uuid4()),
+                case_id=case_id,
+                reviewer_name=reviewer_name,
+                license_number=license_number,
+                outcome=body.outcome,
+                notes=notes,
+                document_hash=document_hash,
+                identity_verified=False,
+                reviewed_at=stamp,
+            )
+        )
+        case.lawyer_review_status = body.outcome
+        case.lawyer_review_reviewer_name = reviewer_name
+        case.lawyer_review_license_number = license_number
+        case.lawyer_review_outcome = body.outcome
+        case.lawyer_review_notes = notes
+        case.lawyer_reviewed_at = stamp
+        case.lawyer_review_document_hash = document_hash
+        db.add(case)
+        write_audit(
+            db,
+            case_id=case_id,
+            actor="user",
+            action="lawyer_review_recorded",
+            payload={
+                "outcome": body.outcome,
+                "document_hash": document_hash,
+                "license_number_provided": bool(license_number),
+                "notes_provided": bool(notes),
+                "identity_verified": False,
+            },
+            commit=False,
+        )
+        db.commit()
+        db.refresh(case)
+        return _lawyer_review_payload(db, case)
 
 
 def _ensure_ready(case: Case | None) -> Case:

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import re
 import unicodedata
 from pathlib import Path
@@ -14,7 +15,7 @@ from app.agents.prompts import load_prompt
 from app.audit import write_audit
 from app.clock import now_iso
 from app.message_bus import notify_user, publish
-from app.models import AgentDefinition
+from app.models import AgentDefinition, AgentTask, BotGroup
 from app.tools.catalog import (
     ADVERSARIAL_TOOLS,
     DELEGABLE_TOOLS,
@@ -77,6 +78,7 @@ RESERVED_NAMES = {item["display_name"] for item in BUILTIN_SPECS} | {
 }
 
 SPAWN_CAP = 5
+SUBBOT_MAX_DEPTH = 2
 
 # In-process mirror rebuilt from SQLite on startup. Dispatch still checks the database.
 _subscriptions: dict[tuple[str, str], bool] = {}
@@ -256,6 +258,29 @@ def _spawned_count(session: Session, case_id: str) -> int:
     return len(rows)
 
 
+def agent_depth(session: Session, case_id: str, slug: str) -> int | None:
+    """Return a spawned bot's depth from a builtin/user root; detect broken loops."""
+    current = resolve_definition(session, case_id, slug)
+    if current is None:
+        return None
+    depth = 0
+    seen: set[str] = set()
+    while current.origin == "spawned":
+        if current.slug in seen:
+            return None
+        seen.add(current.slug)
+        depth += 1
+        parent_slug = (current.created_by or "").strip()
+        if not parent_slug or parent_slug in {"efango", "user"}:
+            break
+        parent = resolve_definition(session, case_id, parent_slug)
+        if parent is None:
+            # Old records and user-created bots have no AgentDefinition parent.
+            break
+        current = parent
+    return depth
+
+
 def spawn_agent(
     session: Session,
     *,
@@ -266,11 +291,38 @@ def spawn_agent(
     tool_allowlist: list[str] | None,
     created_by: str,
     tool_denylist: list[str] | None = None,
+    parent_slug: str | None = None,
 ) -> dict:
     clean_name = (name or "").strip()
     clean_role = (role or "").strip()
     clean_mandate = (mandate or "").strip()
-    if created_by not in {"efango", "user"}:
+    parent = None
+    parent_depth = None
+    if parent_slug is not None:
+        created_by = (parent_slug or "").strip()
+        parent = resolve_definition(session, case_id, created_by)
+        if parent is not None:
+            session.refresh(parent)
+        parent_depth = agent_depth(session, case_id, created_by)
+        if parent is None or parent.status != "active" or parent_depth is None:
+            write_audit(
+                session,
+                case_id=case_id,
+                actor=created_by or "unknown",
+                action="subbot_rejected",
+                payload={"reason": "parent_not_active_or_invalid", "parent_slug": created_by},
+            )
+            return {"ok": False, "reason": "创建者必须是本案启用中的 Bot"}
+        if parent_depth >= SUBBOT_MAX_DEPTH:
+            write_audit(
+                session,
+                case_id=case_id,
+                actor=created_by,
+                action="subbot_rejected",
+                payload={"reason": "depth_cap", "parent_slug": created_by, "depth": parent_depth},
+            )
+            return {"ok": False, "reason": f"子 Bot 最多嵌套 {SUBBOT_MAX_DEPTH} 层"}
+    elif created_by not in {"efango", "user"}:
         created_by = "efango"
     if not clean_name or not clean_role or not clean_mandate:
         write_audit(
@@ -343,12 +395,16 @@ def spawn_agent(
         write_audit(
             session,
             case_id=case_id,
-            actor="efango",
-            action="spawn_rejected",
+            actor=created_by if parent_slug else "efango",
+            action="subbot_rejected" if parent_slug else "spawn_rejected",
             payload={"reason": "cap", "name": clean_name, "cap": SPAWN_CAP},
         )
         return {"ok": False, "reason": f"本案专员已达 {SPAWN_CAP} 人上限，未创建新专员"}
     allowlist, stripped = _delegable_allowlist(granted, denied)
+    child_depth = (parent_depth + 1) if parent_depth is not None else None
+    if child_depth is not None and child_depth >= SUBBOT_MAX_DEPTH and "create_subbot" in allowlist:
+        allowlist.remove("create_subbot")
+        stripped.append("create_subbot")
     if stripped:
         write_audit(
             session,
@@ -362,7 +418,9 @@ def spawn_agent(
         f"角色：{clean_role}\n"
         f"任务授权：{clean_mandate}\n\n"
         "硬性规则：\n"
-        "- 你不是 Efango，不能擅自对用户信道发言，不能创建或停用其他 Bot，不能把策略规则标成已验证。\n"
+        "- 你不是 Efango，不能擅自对用户信道发言、调用 spawn_agent 或 disable_agent，不能把策略规则标成已验证。\n"
+        "- 只有 create_subbot 出现在你的工具白名单中时，才可为独立并行子任务创建子 Bot；最多两层、每案增补 Bot 总数最多五名。\n"
+        "- 只有 create_bot_group 出现在白名单中时才可创建群聊；一条开场消息只让其他成员各回复一次，普通群消息不会继续派发。\n"
         f"- 你只能使用这些工具：{', '.join(allowlist) or '（尚未授权，调用任何工具都会被拒绝）'}。"
         "白名单以外的调用会被执行层拒绝并写入审计。拒绝列表优先于允许列表。\n"
         "- 法律结论只能依据本地劳动法规知识库的检索结果，写明法规名称和条文编号。检索不到就写[待核验]，禁止编造法条或判例。\n"
@@ -389,7 +447,7 @@ def spawn_agent(
         session,
         case_id=case_id,
         actor=created_by,
-        action="spawn_agent",
+        action="subbot_created" if parent_slug else "spawn_agent",
         payload={
             "id": row.id,
             "slug": slug,
@@ -397,6 +455,8 @@ def spawn_agent(
             "role": clean_role,
             "reason": clean_mandate,
             "tools": allowlist,
+            "parent_slug": parent_slug,
+            "depth": child_depth,
         },
         commit=False,
     )
@@ -467,6 +527,59 @@ def disable_agent(session: Session, *, case_id: str, agent_id: str, actor: str) 
     row.status = "disabled"
     row.disabled_by = "user" if actor == "user" else "efango"
     session.add(row)
+    changed_groups: dict[str, bool] = {}
+    active_groups = session.exec(
+        select(BotGroup).where(BotGroup.case_id == case_id, BotGroup.status == "active")
+    ).all()
+    for group in active_groups:
+        members = list(group.member_slugs or [])
+        if row.slug not in members:
+            continue
+        members = [slug for slug in members if slug != row.slug]
+        group.member_slugs = members
+        if len(members) < 2:
+            group.status = "archived"
+        session.add(group)
+        changed_groups[group.id] = group.status == "archived"
+        write_audit(
+            session,
+            case_id=case_id,
+            actor=actor,
+            action="bot_group_member_removed",
+            payload={"group_id": group.id, "member_slug": row.slug, "status": group.status},
+            commit=False,
+        )
+    if changed_groups:
+        tasks = session.exec(
+            select(AgentTask).where(
+                AgentTask.case_id == case_id,
+                AgentTask.task_kind == "group_reply",
+                AgentTask.status.in_(["queued", "waiting_dep"]),
+            )
+        ).all()
+        for task in tasks:
+            try:
+                task_input = json.loads(task.input_ref or "{}")
+            except json.JSONDecodeError:
+                continue
+            group_id = task_input.get("group_id")
+            if group_id not in changed_groups:
+                continue
+            if task.agent_id != row.slug and not changed_groups[group_id]:
+                continue
+            task.status = "suspended"
+            task.updated_at = now_iso()
+            session.add(task)
+        for group_id, archived in changed_groups.items():
+            if archived:
+                write_audit(
+                    session,
+                    case_id=case_id,
+                    actor=actor,
+                    action="bot_group_archived",
+                    payload={"group_id": group_id, "reason": "fewer_than_two_active_members"},
+                    commit=False,
+                )
     write_audit(
         session,
         case_id=case_id,

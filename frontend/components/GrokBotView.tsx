@@ -804,7 +804,7 @@ export function GrokBotView({
                       ref={fileRef}
                       type="file"
                       multiple
-                        accept=".md,.txt,.pdf,.docx,.xlsx,.csv,.tsv,.json"
+                        accept=".md,.txt,.pdf,.docx,.xlsx,.csv,.tsv,.json,.png,.jpg,.jpeg,.tif,.tiff,.webp,.bmp,.heic,.heif"
                       className="hidden"
                       onChange={(event) => {
                         if (event.target.files) void receiveFiles(event.target.files);

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from sqlmodel import Session, select
 
+from app.law_kb import region_coverage
 from app.models import (
     ActionItem,
     AgentDefinition,
@@ -81,10 +82,12 @@ def case_summary(session: Session, case: Case) -> dict:
         and case.application_markdown
         and case.status in {"approved", "archived"}
     )
+    coverage = region_coverage(getattr(case, "region_code", None))
     return {
         "id": case.id,
         "title": case.title,
         "case_type": case.case_type,
+        **coverage,
         "status": case.status,
         "lifecycle_stage": case.lifecycle_stage,
         "summary": case.summary,

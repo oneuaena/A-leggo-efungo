@@ -8,7 +8,7 @@ from fastapi import APIRouter, HTTPException
 from sqlmodel import Session, select
 
 from app.db import session as open_session
-from app.law_kb import browse_articles, list_kb_meta, search as kb_search
+from app.law_kb import browse_articles, list_kb_meta, region_coverage, search as kb_search
 from app.models import Case, Evidence, FactNode, LegalCitation, Message
 
 router = APIRouter(tags=["search"])
@@ -92,28 +92,38 @@ def search_kb(
     statute: str = "",
     topic: str = "",
     limit: int = 20,
+    case_id: str | None = None,
 ) -> dict:
-    meta = list_kb_meta()
+    region_code = "UNSET"
+    if case_id:
+        with open_session() as db:
+            case = db.get(Case, case_id)
+            if case is None:
+                raise HTTPException(status_code=404, detail="案件不存在")
+            region_code = case.region_code or "UNSET"
+    meta = list_kb_meta(region_code=region_code)
     q_clean = (q or "").strip()
     stat_clean = (statute or "").strip() or None
     topic_clean = (topic or "").strip() or None
     bounded = max(1, min(100, limit))
     if not q_clean and not stat_clean and not topic_clean:
-        articles = browse_articles(limit=bounded)
+        articles = browse_articles(limit=bounded, region_code=region_code)
     elif not q_clean:
-        articles = browse_articles(statute=stat_clean, topic=topic_clean, limit=bounded)
+        articles = browse_articles(statute=stat_clean, topic=topic_clean, limit=bounded, region_code=region_code)
     else:
         articles = kb_search(
             query=q_clean,
             topics=[topic_clean] if topic_clean else None,
             statute=stat_clean,
             limit=bounded,
+            region_code=region_code,
         )
     return {
         "query": q_clean,
         "total": meta["total"],
         "statutes": meta["statutes"],
         "topics": meta["topics"],
+        **region_coverage(region_code),
         "articles": articles,
     }
 

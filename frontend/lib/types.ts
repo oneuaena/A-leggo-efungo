@@ -6,6 +6,10 @@ export type CaseSummary = {
   id: string;
   title: string;
   case_type: CaseType | string;
+  region_code: string;
+  region_label: string;
+  local_coverage_status: string;
+  local_coverage_notice: string;
   status: string;
   lifecycle_stage: string;
   summary: string;
@@ -119,6 +123,31 @@ export type DeliverablesResponse = {
   disclaimer: string;
 };
 
+export type LawyerReviewOutcome = "approved" | "changes_required";
+export type LawyerReviewStatus = "not_reviewed" | LawyerReviewOutcome;
+export type LawyerReviewHistoryEntry = {
+  id: string;
+  reviewer_name: string;
+  license_number: string | null;
+  outcome: LawyerReviewOutcome;
+  notes: string | null;
+  reviewed_at: string;
+  document_hash: string;
+  identity_verified: false;
+  is_current_document: boolean;
+};
+export type LawyerReviewRecord = {
+  status: LawyerReviewStatus;
+  reviewer_name: string | null;
+  license_number: string | null;
+  outcome: LawyerReviewOutcome | null;
+  notes: string | null;
+  reviewed_at: string | null;
+  document_hash: string | null;
+  identity_verified: false;
+  history: LawyerReviewHistoryEntry[];
+};
+
 export type KbArticle = {
   id: string;
   statute: string;
@@ -128,7 +157,12 @@ export type KbArticle = {
   text: string;
   source_url: string;
   version_date: string;
+  effective_date: string;
+  jurisdiction: string;
+  applicability: Record<string, string | null>;
+  official_status: string;
   needs_verification: boolean;
+  validity_note?: string;
 };
 
 export type KbSearchResponse = {
@@ -136,6 +170,10 @@ export type KbSearchResponse = {
   total: number;
   statutes: string[];
   topics: string[];
+  region_code: string;
+  region_label: string;
+  local_coverage_status: string;
+  local_coverage_notice: string;
   articles: KbArticle[];
 };
 
@@ -241,6 +279,46 @@ export type ChatMessage = {
   dedupe_key: string | null;
   read_at: string | null;
   created_at: string;
+};
+
+export type BotGroup = {
+  id: string;
+  case_id: string;
+  name: string;
+  purpose: string;
+  member_slugs: string[];
+  created_by: string;
+  status: string;
+  created_at: string;
+};
+
+export type BotGroupMessage = {
+  id: string;
+  case_id: string;
+  channel: string;
+  sender: string;
+  body: string;
+  created_at: string;
+};
+
+export type BotGroupTask = {
+  id: string;
+  agent_id: string;
+  status: string;
+  progress: number;
+  trigger_message_id: string;
+  reply_message_id: string | null;
+};
+
+export type BotGroupCreateResponse = {
+  group: BotGroup;
+  initial_message: BotGroupMessage | null;
+  tasks: BotGroupTask[];
+};
+
+export type BotGroupMessageResponse = {
+  message: BotGroupMessage;
+  tasks: BotGroupTask[];
 };
 
 export type AuditEntry = {

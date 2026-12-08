@@ -25,12 +25,34 @@ class Case(SQLModel, table=True):
     summary: str = ""
     origin: str = "manual"
     case_type: str = Field(default="wage_arrears")
+    region_code: str = Field(default="UNSET", index=True)
     plan_markdown: Optional[str] = None
     application_markdown: Optional[str] = None
     reminder_sent: bool = Field(default=False)
     wait_batch_id: str = Field(default="")
     halted: bool = Field(default=False)
     model_status: list = Field(default_factory=_json_list, sa_column=Column(JSON))
+    lawyer_review_status: str = Field(default="not_reviewed", index=True)
+    lawyer_review_reviewer_name: Optional[str] = None
+    lawyer_review_license_number: Optional[str] = None
+    lawyer_review_outcome: Optional[str] = None
+    lawyer_review_notes: Optional[str] = None
+    lawyer_reviewed_at: Optional[str] = None
+    lawyer_review_document_hash: Optional[str] = None
+
+
+class LawyerReviewHistory(SQLModel, table=True):
+    """Append-only declarations of human review, bound to an exact document hash."""
+
+    id: str = Field(primary_key=True)
+    case_id: str = Field(index=True)
+    reviewer_name: str
+    license_number: Optional[str] = None
+    outcome: str
+    notes: Optional[str] = None
+    document_hash: str = Field(index=True)
+    identity_verified: bool = Field(default=False)
+    reviewed_at: str = Field(default_factory=now_iso, index=True)
 
 
 class Evidence(SQLModel, table=True):
@@ -146,6 +168,19 @@ class AgentDefinition(SQLModel, table=True):
     case_id: Optional[str] = Field(default=None, index=True)
     created_at: str = Field(default_factory=now_iso)
     disabled_by: Optional[str] = None
+
+
+class BotGroup(SQLModel, table=True):
+    """A case-scoped group chat shared by a bounded roster of bots."""
+
+    id: str = Field(primary_key=True)
+    case_id: str = Field(index=True)
+    name: str
+    purpose: str = ""
+    member_slugs: list = Field(default_factory=_json_list, sa_column=Column(JSON))
+    created_by: str
+    status: str = Field(default="active", index=True)
+    created_at: str = Field(default_factory=now_iso)
 
 
 class DomainEvent(SQLModel, table=True):

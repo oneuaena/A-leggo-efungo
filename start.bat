@@ -3,12 +3,12 @@ setlocal
 cd /d "%~dp0"
 where python >nul 2>nul
 if errorlevel 1 (
-  echo 需要 Python 3.10 或更高版本。
+  echo 需要 64 位 Python 3.10、3.11 或 3.12（x86_64）。
   exit /b 1
 )
-python -c "import sys; raise SystemExit(0 if sys.version_info ^>= (3,10) else 1)" >nul 2>nul
+python -c "import platform,sys; raise SystemExit(0 if sys.version_info.major == 3 and 10 ^<= sys.version_info.minor ^< 13 and platform.machine().lower() == 'amd64' else 1)" >nul 2>nul
 if errorlevel 1 (
-  echo 需要 Python 3.10 或更高版本。
+  echo 需要 64 位 Python 3.10、3.11 或 3.12（x86_64）。
   exit /b 1
 )
 where node >nul 2>nul
@@ -40,7 +40,15 @@ if not defined FRONTEND_PORT set FRONTEND_PORT=3000
 python -m venv backend\.venv
 call backend\.venv\Scripts\activate
 pip install -r backend\requirements.txt
-if errorlevel 1 exit /b 1
+if errorlevel 1 (
+  echo 后端依赖安装失败。中文 OCR 支持 Windows x64 的 Python 3.10–3.12，请检查网络和平台兼容性后重试。
+  exit /b 1
+)
+python -c "import numpy, PIL, pypdfium2, rapidocr_onnxruntime" >nul 2>nul
+if errorlevel 1 (
+  echo 本机中文 OCR 依赖安装或加载失败。请检查网络、Windows x64 Python 3.10–3.12 和平台兼容性后重试。
+  exit /b 1
+)
 if not exist frontend\node_modules (
   pushd frontend
   call npm ci

@@ -9,9 +9,10 @@ from sqlmodel import select
 
 from app.audit import write_audit
 from app.clock import now_iso
-from app.law_kb import get_article, search
+from app.law_kb import get_article, region_coverage, search
 from app.message_bus import emit, notify_user, publish
 from app.models import ActionItem, AgentDefinition, Case, Evidence, FactNode, LegalCitation
+from app.services.bot_groups import create_bot_group, post_bot_group_message
 from app.services.dossier import (
     evidence_dicts,
     existing_fact_keys,
@@ -262,15 +263,17 @@ def handle_list_facts(ctx: ToolContext, args: dict) -> dict:
 
 
 def handle_search_statutes(ctx: ToolContext, args: dict) -> dict:
-    del ctx
+    case = ctx.session.get(Case, ctx.case_id)
+    region_code = getattr(case, "region_code", None) if case else None
     articles = search(
         query=args.get("query") or "",
         topics=args.get("topics") or None,
         article=args.get("article"),
         statute=args.get("statute"),
         limit=int(args.get("limit") or 6),
+        region_code=region_code,
     )
-    return {"ok": True, "articles": articles}
+    return {"ok": True, "coverage": region_coverage(region_code), "articles": articles}
 
 
 def handle_save_citation(ctx: ToolContext, args: dict) -> dict:
@@ -561,6 +564,77 @@ def handle_spawn_agent(ctx: ToolContext, args: dict) -> dict:
     return result
 
 
+def handle_create_subbot(ctx: ToolContext, args: dict) -> dict:
+    if ctx.task_kind == "efango_intake":
+        return {"ok": False, "error": "建档阶段不能创建子 Bot；先完成案件 intake 和首轮分工"}
+    parent = resolve_definition(ctx.session, ctx.case_id, ctx.agent_slug)
+    if parent is not None:
+        ctx.session.refresh(parent)
+    if parent is None or parent.status != "active":
+        return {"ok": False, "error": "创建者必须是本案启用中的 Bot"}
+    mandate = (args.get("mandate") or "").strip()
+    result = spawn_agent(
+        ctx.session,
+        case_id=ctx.case_id,
+        name=args.get("name") or "",
+        role=args.get("role") or "",
+        mandate=mandate,
+        tool_allowlist=list(args.get("tool_allowlist") or []),
+        tool_denylist=list(args.get("tool_denylist") or []),
+        created_by=ctx.agent_slug,
+        parent_slug=ctx.agent_slug,
+    )
+    if not result.get("ok"):
+        return result
+    task = add_task(
+        ctx.session,
+        case_id=ctx.case_id,
+        agent_id=result["slug"],
+        task_kind="specialist_work",
+        input_ref=mandate,
+        expected_output="完成父 Bot 授权的单一子任务，并提交结构化结果。",
+    )
+    write_audit(
+        ctx.session,
+        case_id=ctx.case_id,
+        actor=ctx.agent_slug,
+        action="subbot_initial_task",
+        payload={"parent_slug": ctx.agent_slug, "child_slug": result["slug"], "task_id": task.id},
+    )
+    ctx.enqueue(task.id)
+    return {**result, "task_id": task.id}
+
+
+def handle_create_bot_group(ctx: ToolContext, args: dict) -> dict:
+    result = create_bot_group(
+        ctx.session,
+        case_id=ctx.case_id,
+        name=args.get("name") or "",
+        purpose=args.get("purpose") or "",
+        member_slugs=list(args.get("member_slugs") or []),
+        created_by=ctx.agent_slug,
+        creator_name=ctx.display_name,
+        initial_message=args.get("initial_message") or "",
+        enqueue=ctx.enqueue,
+    )
+    return result
+
+
+def handle_post_bot_group_message(ctx: ToolContext, args: dict) -> dict:
+    return post_bot_group_message(
+        ctx.session,
+        case_id=ctx.case_id,
+        group_id=(args.get("group_id") or "").strip(),
+        sender=ctx.agent_slug,
+        sender_name=ctx.display_name,
+        body=args.get("body") or "",
+        enqueue=ctx.enqueue,
+        # Ordinary bot posts never dispatch another wave; only an opening post
+        # passed to create_bot_group can wake the other group members.
+        trigger_replies=False,
+    )
+
+
 def handle_disable_agent(ctx: ToolContext, args: dict) -> dict:
     if ctx.task_kind == "efango_intake":
         return {"ok": False, "error": "建档阶段不能执行该操作，请只使用 dispatch_pipeline(wave='first') 启动首轮流水线"}
@@ -654,6 +728,9 @@ HANDLERS: dict[str, Handler] = {
     "create_action_item": handle_create_action_item,
     "set_case_status": handle_set_case_status,
     "spawn_agent": handle_spawn_agent,
+    "create_subbot": handle_create_subbot,
+    "create_bot_group": handle_create_bot_group,
+    "post_bot_group_message": handle_post_bot_group_message,
     "disable_agent": handle_disable_agent,
     "dispatch_task": handle_dispatch_task,
     "dispatch_pipeline": handle_dispatch_pipeline,

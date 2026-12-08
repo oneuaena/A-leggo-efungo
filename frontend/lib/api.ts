@@ -5,11 +5,18 @@ import {
   type CaseSearchResponse,
   type CaseSummary,
   type ChatMessage,
+  type BotGroup,
+  type BotGroupCreateResponse,
+  type BotGroupMessage,
+  type BotGroupMessageResponse,
+  type BotGroupTask,
   type DeliverablesResponse,
   type DemoScenario,
   type EvidenceDetail,
   type HearingDrill,
   type KbSearchResponse,
+  type LawyerReviewRecord,
+  type LawyerReviewOutcome,
   type StrategyRule,
 } from "./types";
 
@@ -36,12 +43,17 @@ export async function listCases(): Promise<CaseSummary[]> {
   return parse(await fetch(`${API_BASE}/api/cases`));
 }
 
-export async function createCase(title: string, caseType = "wage_arrears", summary = ""): Promise<CaseSummary> {
+export async function createCase(
+  title: string,
+  caseType = "wage_arrears",
+  summary = "",
+  regionCode = "UNSET",
+): Promise<CaseSummary> {
   return parse(
     await fetch(`${API_BASE}/api/cases`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ title, case_type: caseType, summary }),
+      body: JSON.stringify({ title, case_type: caseType, summary, region_code: regionCode }),
     }),
   );
 }
@@ -63,6 +75,16 @@ export async function getCase(id: string): Promise<CaseDetail> {
   return parse(await fetch(`${API_BASE}/api/cases/${id}`));
 }
 
+export async function updateCaseRegion(id: string, regionCode: string): Promise<CaseSummary> {
+  return parse(
+    await fetch(`${API_BASE}/api/cases/${encodeURIComponent(id)}/region`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ region_code: regionCode }),
+    }),
+  );
+}
+
 export async function deleteCase(id: string): Promise<void> {
   await parse(await fetch(`${API_BASE}/api/cases/${id}`, { method: "DELETE" }));
 }
@@ -81,6 +103,74 @@ export async function getMessages(id: string, channel = "user"): Promise<ChatMes
 export async function getWarRoom(id: string): Promise<ChatMessage[]> {
   const data = await parse<{ messages: ChatMessage[] }>(await fetch(`${API_BASE}/api/cases/${id}/war-room`));
   return data.messages;
+}
+
+export async function listBotGroups(caseId: string): Promise<BotGroup[]> {
+  const data = await parse<{ groups: BotGroup[] }>(
+    await fetch(`${API_BASE}/api/cases/${encodeURIComponent(caseId)}/bot-groups`),
+  );
+  return data.groups;
+}
+
+export async function createBotGroup(
+  caseId: string,
+  input: { name: string; purpose?: string; member_slugs: string[]; initial_message?: string },
+): Promise<BotGroupCreateResponse> {
+  return parse(
+    await fetch(`${API_BASE}/api/cases/${encodeURIComponent(caseId)}/bot-groups`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+    }),
+  );
+}
+
+export async function archiveBotGroup(caseId: string, groupId: string): Promise<BotGroup> {
+  const data = await parse<{ group: BotGroup }>(
+    await fetch(
+      `${API_BASE}/api/cases/${encodeURIComponent(caseId)}/bot-groups/${encodeURIComponent(groupId)}/archive`,
+      { method: "POST" },
+    ),
+  );
+  return data.group;
+}
+
+export async function restoreBotGroup(caseId: string, groupId: string): Promise<BotGroup> {
+  const data = await parse<{ group: BotGroup }>(
+    await fetch(
+      `${API_BASE}/api/cases/${encodeURIComponent(caseId)}/bot-groups/${encodeURIComponent(groupId)}/restore`,
+      { method: "POST" },
+    ),
+  );
+  return data.group;
+}
+
+export async function getBotGroupMessages(
+  caseId: string,
+  groupId: string,
+): Promise<{ messages: BotGroupMessage[]; tasks: BotGroupTask[] }> {
+  return parse(
+    await fetch(
+      `${API_BASE}/api/cases/${encodeURIComponent(caseId)}/bot-groups/${encodeURIComponent(groupId)}/messages`,
+    ),
+  );
+}
+
+export async function postBotGroupMessage(
+  caseId: string,
+  groupId: string,
+  body: string,
+): Promise<BotGroupMessageResponse> {
+  return parse(
+    await fetch(
+      `${API_BASE}/api/cases/${encodeURIComponent(caseId)}/bot-groups/${encodeURIComponent(groupId)}/messages`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ body }),
+      },
+    ),
+  );
 }
 
 export async function postMessage(id: string, body: string, agentSlug: string): Promise<void> {
@@ -184,12 +274,13 @@ async function startChatStream(
   body: string,
   skillSlug: string | undefined,
   handlers: ChatStreamHandlers,
+  extra: Record<string, unknown> = {},
 ): Promise<void> {
   await consumeChatStream(
     await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
-      body: JSON.stringify({ body, skill_slug: skillSlug || null }),
+      body: JSON.stringify({ body, skill_slug: skillSlug || null, ...extra }),
     }),
     handlers,
   );
@@ -208,8 +299,9 @@ export async function bootstrapChat(
   body: string,
   skillSlug: string | undefined,
   handlers: ChatStreamHandlers,
+  regionCode = "UNSET",
 ): Promise<void> {
-  return startChatStream(`${API_BASE}/api/chat/bootstrap`, body, skillSlug, handlers);
+  return startChatStream(`${API_BASE}/api/chat/bootstrap`, body, skillSlug, handlers, { region_code: regionCode });
 }
 
 export async function bootstrapChatWithFiles(
@@ -217,10 +309,12 @@ export async function bootstrapChatWithFiles(
   skillSlug: string | undefined,
   files: File[],
   handlers: ChatStreamHandlers,
+  regionCode = "UNSET",
 ): Promise<void> {
   const form = new FormData();
   form.append("body", body);
   form.append("skill_slug", skillSlug || "");
+  form.append("region_code", regionCode);
   for (const file of files) form.append("files", file, file.name);
   const response = await fetch(`${API_BASE}/api/chat/bootstrap-with-files`, {
     method: "POST",
@@ -439,6 +533,28 @@ export async function getDeliverables(id: string): Promise<DeliverablesResponse>
   return parse(await fetch(`${API_BASE}/api/cases/${id}/deliverables`));
 }
 
+export async function getLawyerReview(caseId: string): Promise<LawyerReviewRecord> {
+  return parse(await fetch(`${API_BASE}/api/cases/${caseId}/lawyer-review`));
+}
+
+export async function submitLawyerReview(
+  caseId: string,
+  input: {
+    reviewer_name: string;
+    license_number?: string;
+    outcome: LawyerReviewOutcome;
+    notes?: string;
+  },
+): Promise<LawyerReviewRecord> {
+  return parse(
+    await fetch(`${API_BASE}/api/cases/${caseId}/lawyer-review`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+    }),
+  );
+}
+
 export function deliverablesExportUrl(
   caseId: string,
   doc: "plan" | "application" | "evidence_schedule" | "all" = "all",
@@ -452,12 +568,14 @@ export async function searchKb(params: {
   statute?: string;
   topic?: string;
   limit?: number;
+  caseId?: string | null;
 }): Promise<KbSearchResponse> {
   const qs = new URLSearchParams();
   if (params.q) qs.set("q", params.q);
   if (params.statute) qs.set("statute", params.statute);
   if (params.topic) qs.set("topic", params.topic);
   if (params.limit) qs.set("limit", String(params.limit));
+  if (params.caseId) qs.set("case_id", params.caseId);
   return parse(await fetch(`${API_BASE}/api/kb/search?${qs.toString()}`));
 }
 

@@ -30,6 +30,7 @@ import {
   stopRun,
   submitAction,
   submitSupplement,
+  updateCaseRegion,
   uploadEvidence,
   uploadEvidenceBatch,
   type BotRoutine,
@@ -62,8 +63,18 @@ import { StrategyAuditPanel } from "./StrategyAuditPanel";
 import { GrokBotView } from "./GrokBotView";
 import { BotRoutineManager } from "./BotRoutineManager";
 import { BotSkillManager } from "./BotSkillManager";
+import { BotGroupsPanel } from "./BotGroupsPanel";
 
-type Tab = "chat" | "war" | "dossier" | "search" | "hearing" | "audit";
+type Tab = "chat" | "war" | "groups" | "dossier" | "search" | "hearing" | "audit";
+
+const REGION_OPTIONS = [
+  ["UNSET", "未设置（仅全国法）"],
+  ["CN", "全国 / 地点待细化"],
+  ["GD", "广东省（深圳请单独选择）"],
+  ["440300", "深圳市"],
+  ["330100", "杭州市（地方规则待核）"],
+  ["310000", "上海市（地方规则待核）"],
+] as const;
 
 export function Workspace() {
   const [cases, setCases] = useState<CaseSummary[]>([]);
@@ -98,6 +109,7 @@ export function Workspace() {
   const [skillManagerOpen, setSkillManagerOpen] = useState(false);
   const [title, setTitle] = useState("");
   const [newCaseType, setNewCaseType] = useState<CaseType>("wage_arrears");
+  const [newRegionCode, setNewRegionCode] = useState("UNSET");
   const [health, setHealth] = useState<"unknown" | "down" | "ready" | "nokey">("unknown");
   const [error, setError] = useState("");
   const [attention, setAttention] = useState<string | null>(null);
@@ -274,8 +286,8 @@ export function Workspace() {
     try {
       if (selected) await streamChatMessage(selected, messageBody, skillSlug, handlers);
       else if (filesToAttach.length > 0) {
-        await bootstrapChatWithFiles(messageBody, skillSlug, filesToAttach, handlers);
-      } else await bootstrapChat(messageBody, skillSlug, handlers);
+        await bootstrapChatWithFiles(messageBody, skillSlug, filesToAttach, handlers, newRegionCode);
+      } else await bootstrapChat(messageBody, skillSlug, handlers, newRegionCode);
       if (activeCaseId) {
         await refreshCase(activeCaseId);
         await refreshLists();
@@ -585,6 +597,37 @@ export function Workspace() {
           )}
         </div>
 
+        {detail ? (
+          <label className="flex items-center gap-1.5 text-[11px] text-slate-600">
+            <span>劳动合同履行地</span>
+            <select
+              className="max-w-[190px] rounded border border-line bg-white px-2 py-1 text-xs text-slate-700"
+              value={detail.region_code || "UNSET"}
+              disabled={busy}
+              onChange={(event) => {
+                const regionCode = event.target.value;
+                void guard(async () => {
+                  await updateCaseRegion(detail.id, regionCode);
+                  await Promise.all([refreshCase(detail.id), refreshLists()]);
+                });
+              }}
+            >
+              {REGION_OPTIONS.map(([code, label]) => <option key={code} value={code}>{label}</option>)}
+            </select>
+          </label>
+        ) : (
+          <label className="flex items-center gap-1.5 text-[11px] text-slate-600">
+            <span>新聊天地点</span>
+            <select
+              className="max-w-[190px] rounded border border-line bg-white px-2 py-1 text-xs text-slate-700"
+              value={newRegionCode}
+              onChange={(event) => setNewRegionCode(event.target.value)}
+            >
+              {REGION_OPTIONS.map(([code, label]) => <option key={code} value={code}>{label}</option>)}
+            </select>
+          </label>
+        )}
+
         <div className="flex flex-wrap items-center gap-2">
           <button
             className="rounded border border-line bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
@@ -660,6 +703,12 @@ export function Workspace() {
         </div>
       </header>
 
+      {detail && (
+        <div className="border-b border-amber-200 bg-amber-50 px-4 py-2 text-xs text-amber-950">
+          {detail.local_coverage_notice}
+        </div>
+      )}
+
       {attention && tab !== "chat" && (
         <button
           className="border-b border-amber-200 bg-amber-50 px-4 py-2 text-left text-xs font-medium text-amber-900"
@@ -698,7 +747,7 @@ export function Workspace() {
               event.preventDefault();
               if (!title.trim()) return;
               void guard(async () => {
-                const created = await createCase(title.trim(), newCaseType);
+                const created = await createCase(title.trim(), newCaseType, "", newRegionCode);
                 setTitle("");
                 setSelected(created.id);
                 setTab("dossier");
@@ -728,6 +777,14 @@ export function Workspace() {
                 建档
               </button>
             </div>
+            <select
+              className="w-full rounded border border-line bg-white px-2 py-1.5 text-xs text-slate-700"
+              aria-label="案件劳动合同履行地"
+              value={newRegionCode}
+              onChange={(event) => setNewRegionCode(event.target.value)}
+            >
+              {REGION_OPTIONS.map(([code, label]) => <option key={code} value={code}>{label}</option>)}
+            </select>
           </form>
 
           <div className="mb-1.5 text-[11px] font-medium text-slate-500">案卷列表 ({cases.length})</div>
@@ -805,6 +862,7 @@ export function Workspace() {
               [
                 ["chat", "客户对话"],
                 ["war", "内部讨论室"],
+                ["groups", "Bot 群聊"],
                 ["dossier", "案卷与交付物"],
                 ["search", "全卷与法条检索"],
                 ["hearing", "模拟庭审预演"],
@@ -832,8 +890,8 @@ export function Workspace() {
               <div className="rounded-lg border border-slate-200 bg-white p-8 text-center shadow-sm">
                 <h2 className="text-base font-semibold text-[#1f3a5f]">欢迎使用 A-leggo Efango 数字律所工作台</h2>
                 <p className="mt-2 text-xs text-slate-600">
-                  你可以在左上角新建案件并上传多格式材料（PDF / Word .docx / Excel .xlsx / CSV / Markdown），
-                  也可以从右上角选择三类典型劳动争议演示案卷直接体验，或随时切换至「全卷与法条检索」查阅 57 条官方劳动法条文。
+                  你可以在左上角新建案件并上传多格式材料（PDF / Word .docx / Excel .xlsx / CSV / Markdown / 图片）。
+                  也可以从右上角选择三类典型劳动争议演示案卷直接体验，或随时切换至「全卷与法条检索」查阅按案件地点筛选的劳动法条文和覆盖提示。
                 </p>
               </div>
             ) : null}
@@ -960,6 +1018,8 @@ export function Workspace() {
               </div>
             )}
 
+            {detail && tab === "groups" && <BotGroupsPanel caseId={detail.id} agents={detail.agents} />}
+
             {detail && tab === "dossier" && (
               <DossierView
                 detail={detail}
@@ -1014,7 +1074,12 @@ export function Workspace() {
                 </div>
                 <div className="mt-0.5 text-xs text-slate-500">{item.role}</div>
                 {item.origin === "spawned" && (
-                  <div className="mt-0.5 text-[11px] text-navy">由 {item.created_by === "user" ? "你" : "Efango"} 创建</div>
+                  <div className="mt-0.5 text-[11px] text-navy">
+                    由 {item.created_by === "user"
+                      ? "你"
+                      : detail?.agents.find((agent) => agent.slug === item.created_by)?.display_name || item.created_by} 创建
+                    {item.created_by !== "user" && item.created_by !== "efango" ? " · 子 Bot" : ""}
+                  </div>
                 )}
                 {item.last_task_status === "done" && <div className="mt-0.5 text-[11px] text-slate-400">本轮已完成</div>}
                 {item.origin === "spawned" && item.status === "active" && (
@@ -1090,7 +1155,7 @@ export function Workspace() {
                   <input
                     name="file"
                     type="file"
-                    accept=".pdf,.docx,.xlsx,.csv,.tsv,.txt,.md,.json"
+                    accept=".pdf,.docx,.xlsx,.csv,.tsv,.txt,.md,.json,.png,.jpg,.jpeg,.tif,.tiff,.webp,.bmp,.heic,.heif"
                     className="mt-1.5 w-full text-xs"
                   />
                 )}
@@ -1237,7 +1302,7 @@ export function Workspace() {
                         <input
                           name="file"
                           type="file"
-                          accept=".pdf,.docx,.xlsx,.csv,.tsv,.txt,.md,.json"
+                          accept=".pdf,.docx,.xlsx,.csv,.tsv,.txt,.md,.json,.png,.jpg,.jpeg,.tif,.tiff,.webp,.bmp,.heic,.heif"
                           className="mt-2 w-full text-xs"
                         />
                       )}

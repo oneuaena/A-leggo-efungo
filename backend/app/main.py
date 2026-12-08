@@ -23,6 +23,7 @@ from app.routers import (
     audit,
     bots,
     bot_features,
+    bot_groups,
     cases,
     chat,
     deliverables,
@@ -167,6 +168,7 @@ def create_app() -> FastAPI:
     app.include_router(strategy.router)
     app.include_router(bots.router)
     app.include_router(bot_features.router)
+    app.include_router(bot_groups.router)
     app.include_router(deliverables.router)
     app.include_router(war_room.router)
     app.include_router(search.router)

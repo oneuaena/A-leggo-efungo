@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import traceback
 
@@ -12,6 +13,7 @@ from app.agents.adversarial import run_adversarial
 from app.agents.efango import run_efango
 from app.agents.evidence import run_evidence
 from app.agents.reply import run_direct_reply
+from app.agents.group_reply import run_group_reply
 from app.agents.research import run_research
 from app.agents.review import run_review
 from app.agents.spawned import run_spawned
@@ -21,13 +23,18 @@ from app.clock import now_iso, parse_iso, reminder_after_seconds
 from app.db import session as open_session
 from app.limits import max_war_room_messages, task_timeout_seconds
 from app.message_bus import emit, notify_user
-from app.models import AgentTask, Case, Message
+from app.models import AgentDefinition, AgentTask, BotGroup, Case, Message
 from app.services.acceptance import output_acceptable
 from app.services.intake import is_supplement_root
 from app.services.roster import ensure_builtins, resolve_definition, resubscribe_active
 from app.services.tasks import deps_satisfied, enqueue_ready
 
 logger = logging.getLogger("efango.engine")
+
+
+def _is_interactive_task(task: AgentTask) -> bool:
+    """User and bounded group replies may run while the case is waiting or halted."""
+    return task.task_kind.endswith("user_reply") or task.task_kind == "group_reply"
 
 
 def _war_room_count(db, case_id: str) -> int:
@@ -152,7 +159,7 @@ def _extend_pending_supplement_barriers(db, case_id: str, *, finished_task_id: s
         for row in rows
         if row.id != finished_task_id
         and row.status in {"queued", "running", "waiting_dep"}
-        and not row.task_kind.endswith("user_reply")
+        and not _is_interactive_task(row)
     }
     changed = False
     for root in roots:
@@ -262,9 +269,9 @@ class EventEngine:
                 case = db.get(Case, task.case_id)
                 if case is None:
                     continue
-                is_user_reply = task.task_kind.endswith("user_reply")
+                is_interactive = _is_interactive_task(task)
                 is_supplement = is_supplement_root(task)
-                if not is_user_reply and (
+                if not is_interactive and (
                     case.halted or (case.status == "waiting_user" and not is_supplement)
                 ):
                     task.status = "suspended"
@@ -289,9 +296,9 @@ class EventEngine:
                 case = db.get(Case, task.case_id)
                 if case is None:
                     continue
-                is_user_reply = task.task_kind.endswith("user_reply")
+                is_interactive = _is_interactive_task(task)
                 is_supplement = is_supplement_root(task)
-                if not is_user_reply and (
+                if not is_interactive and (
                     case.halted or (case.status == "waiting_user" and not is_supplement)
                 ):
                     continue
@@ -367,10 +374,10 @@ class EventEngine:
                 db.commit()
                 return
             self.running_cases[task_id] = case.id
-            is_user_reply = task.task_kind.endswith("user_reply")
+            is_interactive = _is_interactive_task(task)
             is_supplement = is_supplement_root(task)
             if case.status == "deleting" or (
-                not is_user_reply
+                not is_interactive
                 and (case.halted or (case.status == "waiting_user" and not is_supplement))
             ):
                 task.status = "suspended"
@@ -383,7 +390,7 @@ class EventEngine:
                     payload={"task_id": task.id, "phase": "suspended", "agent": task.agent_id},
                 )
                 return
-            if not task.task_kind.endswith("user_reply") and _war_room_count(db, case.id) >= max_war_room_messages():
+            if not is_interactive and _war_room_count(db, case.id) >= max_war_room_messages():
                 _stop_run(
                     db,
                     case,
@@ -453,7 +460,9 @@ class EventEngine:
             ctx = RunContext(db, case, task, definition, self.enqueue_task)
 
             async def _invoke() -> None:
-                if task.task_kind.endswith("user_reply") and definition.origin == "builtin" and definition.slug != "efango":
+                if task.task_kind == "group_reply":
+                    await run_group_reply(ctx)
+                elif task.task_kind.endswith("user_reply") and definition.origin == "builtin" and definition.slug != "efango":
                     await run_direct_reply(ctx)
                 elif definition.origin == "spawned":
                     await run_spawned(ctx)
@@ -466,6 +475,32 @@ class EventEngine:
             try:
                 await asyncio.wait_for(_invoke(), timeout=task_timeout_seconds())
             except asyncio.TimeoutError:
+                if task.task_kind == "group_reply":
+                    task.status = "failed"
+                    task.updated_at = now_iso()
+                    db.add(task)
+                    write_audit(
+                        db,
+                        case_id=case.id,
+                        actor=definition.slug,
+                        action="group_reply_timeout",
+                        payload={"task_id": task.id, "task_kind": task.task_kind},
+                        commit=False,
+                    )
+                    emit(
+                        db,
+                        case_id=case.id,
+                        event_type="task",
+                        payload={
+                            "phase": "end",
+                            "task_id": task.id,
+                            "agent": definition.slug,
+                            "task_kind": task.task_kind,
+                            "status": "failed",
+                            "reason": "timeout",
+                        },
+                    )
+                    return
                 _stop_run(
                     db,
                     case,
@@ -477,7 +512,13 @@ class EventEngine:
                 return
             db.refresh(case)
             task = db.get(AgentTask, task_id)
-            if case.halted and task is not None and not task.task_kind.endswith("user_reply"):
+            if case.status == "deleting" and task is not None and task.task_kind == "group_reply":
+                task.status = "suspended"
+                task.updated_at = now_iso()
+                db.add(task)
+                db.commit()
+                return
+            if case.halted and task is not None and not _is_interactive_task(task):
                 if task is not None and task.status == "running":
                     task.status = "suspended"
                     task.updated_at = now_iso()
@@ -498,6 +539,38 @@ class EventEngine:
                     if reply is None or not (reply.body or "").strip():
                         ok = False
                         reason = "专员没有通过 reply_user 工具在用户信道发布回复"
+                if ok and task.task_kind == "group_reply":
+                    try:
+                        group_input = json.loads(task.input_ref or "{}")
+                    except json.JSONDecodeError:
+                        group_input = {}
+                    group_id = group_input.get("group_id")
+                    trigger_id = group_input.get("trigger_message_id")
+                    reply = None
+                    if isinstance(group_id, str) and isinstance(trigger_id, str):
+                        group = db.get(BotGroup, group_id)
+                        if group is not None:
+                            db.refresh(group)
+                        definition = resolve_definition(db, case.id, task.agent_id)
+                        if definition is not None:
+                            db.refresh(definition)
+                        if group is None or group.status != "active" or definition is None or definition.status != "active":
+                            task.status = "suspended"
+                            task.updated_at = now_iso()
+                            db.add(task)
+                            db.commit()
+                            return
+                        reply = db.exec(
+                            select(Message).where(
+                                Message.case_id == case.id,
+                                Message.channel == f"group:{group_id}",
+                                Message.sender == task.agent_id,
+                                Message.addresses_message_id == trigger_id,
+                            )
+                        ).first()
+                    if reply is None or not (reply.body or "").strip():
+                        ok = False
+                        reason = "群聊成员没有把回复写入触发消息所属的群组频道"
                 if not ok:
                     task.attempts = int(task.attempts or 0) + 1
                     task.updated_at = now_iso()
@@ -567,6 +640,31 @@ class EventEngine:
         except Exception as exc:
             logger.exception("task %s failed", task_id)
             task = db.get(AgentTask, task_id)
+            if task is not None and task.task_kind == "group_reply" and task.status != "done":
+                task.status = "failed"
+                task.updated_at = now_iso()
+                db.add(task)
+                write_audit(
+                    db,
+                    case_id=task.case_id,
+                    actor="engine",
+                    action="group_reply_failed",
+                    payload={"task_id": task.id, "error": str(exc)[:240]},
+                    commit=False,
+                )
+                emit(
+                    db,
+                    case_id=task.case_id,
+                    event_type="task",
+                    payload={
+                        "phase": "end",
+                        "task_id": task.id,
+                        "agent": task.agent_id,
+                        "task_kind": task.task_kind,
+                        "status": "failed",
+                    },
+                )
+                return
             if task is not None and task.status != "done":
                 task.status = "failed"
                 task.updated_at = now_iso()

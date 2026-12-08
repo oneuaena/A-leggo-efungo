@@ -3,11 +3,11 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 cd "$ROOT"
 if ! command -v python3 >/dev/null 2>&1; then
-  echo "需要 Python 3.10 或更高版本。"
+  echo "需要 64 位 Python 3.10、3.11 或 3.12（x86_64）。"
   exit 1
 fi
-python3 -c 'import sys; raise SystemExit(0 if sys.version_info >= (3, 10) else 1)' || {
-  echo "需要 Python 3.10 或更高版本。"
+python3 -c 'import platform, sys; system=platform.system(); machine=platform.machine().lower(); mac_version=tuple(int(part) for part in platform.mac_ver()[0].split(".")[:2] if part.isdigit()); supported=(system == "Linux" and machine in ("x86_64", "aarch64", "arm64")) or (system == "Darwin" and machine in ("x86_64", "arm64") and mac_version >= (13, 0)); raise SystemExit(0 if (3, 10) <= sys.version_info[:2] < (3, 13) and supported else 1)' || {
+  echo "需要 64 位 Python 3.10–3.12：Linux x86_64/aarch64（glibc 2.27+）或 macOS 13+（Intel/Apple Silicon）。"
   exit 1
 }
 if ! command -v node >/dev/null 2>&1 || ! command -v npm >/dev/null 2>&1; then
@@ -29,7 +29,14 @@ set +a
 python3 -m venv backend/.venv
 # shellcheck disable=SC1091
 source backend/.venv/bin/activate
-pip install -r backend/requirements.txt
+if ! pip install -r backend/requirements.txt; then
+  echo "后端依赖安装失败。中文 OCR 支持 Python 3.10–3.12：Linux x86_64/aarch64（glibc 2.27+）或 macOS 13+。请检查网络和平台兼容性后重试。"
+  exit 1
+fi
+python3 -c 'import numpy, PIL, pypdfium2, rapidocr_onnxruntime' || {
+  echo "本机中文 OCR 依赖安装或加载失败。请检查网络、Python 3.10–3.12 和支持的平台后重试。"
+  exit 1
+}
 if [[ ! -x backend/.venv/bin/uvicorn ]]; then
   echo "后端依赖安装失败。"
   exit 1

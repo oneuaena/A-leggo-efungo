@@ -12,6 +12,7 @@ from app.audit import write_audit
 from app.clock import now, now_iso
 from app.config import BACKEND_ROOT
 from app.db import session as open_session
+from app.law_kb import REGION_CODES, normalize_region_code
 from app.message_bus import notify_user
 from app.models import (
     ActionItem,
@@ -19,16 +20,18 @@ from app.models import (
     AgentTask,
     AuditLog,
     BotRoutine,
+    BotGroup,
     Case,
     DomainEvent,
     Evidence,
     FactNode,
     HearingDrill,
+    LawyerReviewHistory,
     LegalCitation,
     Message,
     StrategyRule,
 )
-from app.schemas import CaseCreate
+from app.schemas import CaseCreate, CaseRegionUpdate
 from app.services.analytics import build_case_analytics
 from app.services.case_service import case_detail, case_summary
 from app.services.demo import attach_supplement, create_demo_case, list_demo_scenarios
@@ -163,11 +166,15 @@ def create_case(body: CaseCreate) -> dict:
     case_type = (body.case_type or "wage_arrears").strip()
     if case_type not in _VALID_CASE_TYPES:
         raise HTTPException(status_code=400, detail=f"不支持的案件类型：{case_type}")
+    region_code = (body.region_code or "UNSET").strip().upper()
+    if region_code not in REGION_CODES:
+        raise HTTPException(status_code=400, detail=f"不支持的案件地点代码：{body.region_code}")
     with open_session() as db:
         case = Case(
             id=str(uuid4()),
             title=body.title.strip(),
             case_type=case_type,
+            region_code=region_code,
             status="intake",
             lifecycle_stage="接受委托",
             summary=body.summary.strip(),
@@ -181,7 +188,7 @@ def create_case(body: CaseCreate) -> dict:
             case_id=case.id,
             actor="user",
             action="case_created",
-            payload={"title": case.title, "case_type": case_type},
+            payload={"title": case.title, "case_type": case_type, "region_code": region_code},
             commit=False,
         )
         db.commit()
@@ -217,6 +224,30 @@ def get_case(case_id: str) -> dict:
     with open_session() as db:
         case = _case_or_404(db, case_id)
         return case_detail(db, case)
+
+
+@router.patch("/{case_id}/region")
+def update_case_region(case_id: str, body: CaseRegionUpdate) -> dict:
+    region_code = (body.region_code or "UNSET").strip().upper()
+    if region_code not in REGION_CODES:
+        raise HTTPException(status_code=400, detail=f"不支持的案件地点代码：{body.region_code}")
+    with open_session() as db:
+        case = _case_or_404(db, case_id)
+        previous = normalize_region_code(case.region_code)
+        case.region_code = region_code
+        case.updated_at = now_iso()
+        db.add(case)
+        write_audit(
+            db,
+            case_id=case.id,
+            actor="user",
+            action="case_region_updated",
+            payload={"old_region_code": previous, "region_code": region_code},
+            commit=False,
+        )
+        db.commit()
+        db.refresh(case)
+        return case_summary(db, case)
 
 
 @router.delete("/{case_id}")
@@ -287,7 +318,9 @@ async def delete_case(case_id: str, request: Request) -> dict:
             ("domain_events", delete(DomainEvent).where(DomainEvent.case_id == case_id)),
             ("agent_definitions", delete(AgentDefinition).where(AgentDefinition.case_id == case_id)),
             ("bot_routines", delete(BotRoutine).where(BotRoutine.case_id == case_id)),
+            ("bot_groups", delete(BotGroup).where(BotGroup.case_id == case_id)),
             ("hearing_drills", delete(HearingDrill).where(HearingDrill.case_id == case_id)),
+            ("lawyer_review_history", delete(LawyerReviewHistory).where(LawyerReviewHistory.case_id == case_id)),
             ("strategy_rules", delete(StrategyRule).where(StrategyRule.source_case_id == case_id)),
         ]
         deleted_records: dict[str, int] = {}

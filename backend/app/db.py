@@ -61,10 +61,24 @@ def _ensure_sqlite_columns() -> None:
         if "case" not in tables:
             return
         columns = {row[1] for row in conn.exec_driver_sql("PRAGMA table_info('case')")}
+        case_review_columns = {
+            "lawyer_review_status": "VARCHAR NOT NULL DEFAULT 'not_reviewed'",
+            "lawyer_review_reviewer_name": "VARCHAR",
+            "lawyer_review_license_number": "VARCHAR",
+            "lawyer_review_outcome": "VARCHAR",
+            "lawyer_review_notes": "VARCHAR",
+            "lawyer_reviewed_at": "VARCHAR",
+            "lawyer_review_document_hash": "VARCHAR",
+        }
+        for column_name, definition in case_review_columns.items():
+            if column_name not in columns:
+                conn.exec_driver_sql(f'ALTER TABLE "case" ADD COLUMN "{column_name}" {definition}')
         if "wait_batch_id" not in columns:
             conn.exec_driver_sql("ALTER TABLE \"case\" ADD COLUMN wait_batch_id VARCHAR NOT NULL DEFAULT ''")
         if "case_type" not in columns:
             conn.exec_driver_sql("ALTER TABLE \"case\" ADD COLUMN case_type VARCHAR NOT NULL DEFAULT 'wage_arrears'")
+        if "region_code" not in columns:
+            conn.exec_driver_sql("ALTER TABLE \"case\" ADD COLUMN region_code VARCHAR NOT NULL DEFAULT 'UNSET'")
         routine_table = BotRoutine.__tablename__
         if routine_table in tables:
             routine_columns = {
@@ -88,8 +102,8 @@ def _ensure_sqlite_columns() -> None:
 
 
 def _ensure_model_columns() -> None:
-    """Add nullable BotRoutine custom-workflow and status fields to an existing table."""
-    from app.models import BotRoutine
+    """Add additive workflow, jurisdiction, and lawyer-review columns to existing databases."""
+    from app.models import BotRoutine, Case
 
     engine = get_engine()
     if engine.dialect.name == "sqlite":
@@ -113,6 +127,27 @@ def _ensure_model_columns() -> None:
             conn.exec_driver_sql(f'ALTER TABLE "{table}" ADD COLUMN running_since VARCHAR')
         if "run_claim_token" not in columns:
             conn.exec_driver_sql(f'ALTER TABLE "{table}" ADD COLUMN run_claim_token VARCHAR')
+    case_table = Case.__tablename__
+    if case_table not in inspect(engine).get_table_names():
+        return
+    case_columns = {item["name"] for item in inspect(engine).get_columns(case_table)}
+    with engine.begin() as conn:
+        if "region_code" not in case_columns:
+            conn.exec_driver_sql(f'ALTER TABLE "{case_table}" ADD COLUMN region_code VARCHAR NOT NULL DEFAULT \'UNSET\'')
+        if "lawyer_review_status" not in case_columns:
+            conn.exec_driver_sql(
+                f'ALTER TABLE "{case_table}" ADD COLUMN lawyer_review_status VARCHAR NOT NULL DEFAULT \'not_reviewed\''
+            )
+        for column_name in (
+            "lawyer_review_reviewer_name",
+            "lawyer_review_license_number",
+            "lawyer_review_outcome",
+            "lawyer_review_notes",
+            "lawyer_reviewed_at",
+            "lawyer_review_document_hash",
+        ):
+            if column_name not in case_columns:
+                conn.exec_driver_sql(f'ALTER TABLE "{case_table}" ADD COLUMN "{column_name}" VARCHAR')
 
 
 def session() -> Session:
