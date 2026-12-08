@@ -39,10 +39,14 @@ async def run_group_reply(ctx: RunContext) -> None:
 
     group = ctx.session.get(BotGroup, group_id)
     trigger = ctx.session.get(Message, trigger_id)
+    group_generation = input_data.get("group_generation")
+    if not isinstance(group_generation, int) or isinstance(group_generation, bool):
+        group_generation = int(group.generation or 0) if group is not None else 0
     if (
         group is None
         or group.case_id != ctx.case.id
         or group.status != "active"
+        or int(group.generation or 0) != group_generation
         or trigger is None
         or trigger.case_id != ctx.case.id
         or trigger.channel != group_channel(group_id)
@@ -93,6 +97,9 @@ async def run_group_reply(ctx: RunContext) -> None:
 
     # Recheck immediately before publishing: an archive during the model call
     # prevents this reply from reaching the group.
+    ctx.session.refresh(ctx.task)
+    if ctx.task.status != "running":
+        return
     ctx.session.refresh(ctx.case)
     group = ctx.session.get(BotGroup, group_id)
     if group is not None:
@@ -117,6 +124,7 @@ async def run_group_reply(ctx: RunContext) -> None:
         ctx.case.status == "deleting"
         or group is None
         or group.status != "active"
+        or int(group.generation or 0) != group_generation
         or active_definition is None
         or active_definition.status != "active"
     ):
@@ -132,11 +140,13 @@ async def run_group_reply(ctx: RunContext) -> None:
         body=answer,
         trigger_replies=False,
         addresses_message_id=trigger_id,
+        expected_generation=group_generation,
         dedupe_key=f"group-reply:{group_id}:{trigger_id}:{ctx.definition.slug}",
         actor_action="group_reply_posted",
     )
     if not posted.get("ok"):
-        if "找不到" in str(posted.get("reason") or ""):
+        reason = str(posted.get("reason") or "")
+        if "找不到" in reason or "归档并恢复" in reason:
             _suspend(ctx, "group_archived_or_missing")
             return
         raise RuntimeError(posted.get("reason") or "群聊回复发送失败")

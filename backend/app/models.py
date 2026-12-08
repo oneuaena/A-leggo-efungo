@@ -26,6 +26,7 @@ class Case(SQLModel, table=True):
     origin: str = "manual"
     case_type: str = Field(default="wage_arrears")
     region_code: str = Field(default="UNSET", index=True)
+    region_reanalysis_required: bool = Field(default=False, index=True)
     plan_markdown: Optional[str] = None
     application_markdown: Optional[str] = None
     reminder_sent: bool = Field(default=False)
@@ -81,6 +82,7 @@ class FactNode(SQLModel, table=True):
 class LegalCitation(SQLModel, table=True):
     id: str = Field(primary_key=True)
     case_id: str = Field(index=True)
+    region_code: str = Field(default="UNSET", index=True)
     statute_name: str
     article_no: str
     text: str
@@ -179,7 +181,9 @@ class BotGroup(SQLModel, table=True):
     purpose: str = ""
     member_slugs: list = Field(default_factory=_json_list, sa_column=Column(JSON))
     created_by: str
+    created_by_name: str = ""
     status: str = Field(default="active", index=True)
+    generation: int = Field(default=0)
     created_at: str = Field(default_factory=now_iso)
 
 

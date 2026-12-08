@@ -705,7 +705,12 @@ export function Workspace() {
 
       {detail && (
         <div className="border-b border-amber-200 bg-amber-50 px-4 py-2 text-xs text-amber-950">
-          {detail.local_coverage_notice}
+          <p>{detail.local_coverage_notice}</p>
+          {detail.region_reanalysis_required && (
+            <p className="mt-1 font-semibold">
+              案件地点已变更：旧法规引文已标为待重新检索，原方案和申请书已失效。请在证据页核对材料后重新启动团队分析。
+            </p>
+          )}
         </div>
       )}
 

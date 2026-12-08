@@ -197,8 +197,9 @@ def _ensure_ready(case: Case | None) -> Case:
         case.status not in _READY_STATUSES
         or not case.plan_markdown
         or not case.application_markdown
+        or case.region_reanalysis_required
     ):
-        raise HTTPException(status_code=409, detail="AI 独立审查尚未通过，不能提供文书草稿")
+        raise HTTPException(status_code=409, detail="AI 独立审查尚未通过或案件地点变更后仍需重新分析，不能提供文书草稿")
     return case
 
 

@@ -81,6 +81,7 @@ def case_summary(session: Session, case: Case) -> dict:
         case.plan_markdown
         and case.application_markdown
         and case.status in {"approved", "archived"}
+        and not case.region_reanalysis_required
     )
     coverage = region_coverage(getattr(case, "region_code", None))
     return {
@@ -96,6 +97,7 @@ def case_summary(session: Session, case: Case) -> dict:
         "updated_at": case.updated_at,
         "unread_count": unread_count(session, case.id),
         "halted": bool(case.halted),
+        "region_reanalysis_required": bool(case.region_reanalysis_required),
         "deliverables_ready": ready,
         "evidence_schedule_available": ready,
         "model_status": list(case.model_status or []),
@@ -146,6 +148,8 @@ def case_detail(session: Session, case: Case) -> dict:
                     "source": row.source,
                     "conclusion": row.conclusion,
                     "needs_verification": row.needs_verification,
+                    "region_code": row.region_code,
+                    "is_current_region": row.region_code == case.region_code,
                 }
                 for row in citations
             ],

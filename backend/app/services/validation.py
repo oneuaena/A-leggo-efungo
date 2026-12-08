@@ -12,8 +12,8 @@ from sqlmodel import Session, select
 
 from app.audit import write_audit
 from app.clock import now_iso
-from app.law_kb import get_article
-from app.models import Evidence, FactNode, LegalCitation
+from app.law_kb import article_in_region, get_article, normalize_region_code
+from app.models import Case, Evidence, FactNode, LegalCitation
 
 DISCLAIMER = "AI 法律辅助参考，正式提交前建议由执业律师复核"
 
@@ -171,6 +171,17 @@ def commit_citation(session: Session, *, case_id: str, raw: dict) -> dict:
             payload={"reason": "unknown_id", "kb_id": citation.kb_id},
         )
         return {"ok": False, "error": "知识库没有这个条目，不能写入已确认出处"}
+    case = session.get(Case, case_id)
+    region_code = normalize_region_code(case.region_code if case is not None else None)
+    if not article_in_region(article, region_code):
+        write_audit(
+            session,
+            case_id=case_id,
+            actor="research",
+            action="citation_rejected",
+            payload={"reason": "region_mismatch", "kb_id": citation.kb_id, "region_code": region_code},
+        )
+        return {"ok": False, "error": "该条文不适用于当前案件地点，未写入引用"}
     if (
         citation.statute_name != article["statute"]
         or citation.article_no != article["article"]
@@ -194,13 +205,26 @@ def commit_citation(session: Session, *, case_id: str, raw: dict) -> dict:
     if needs_verification and "[待核验]" not in conclusion:
         conclusion = f"[待核验] {conclusion}".strip()
     existing = session.exec(
-        select(LegalCitation).where(LegalCitation.case_id == case_id, LegalCitation.source == citation.kb_id)
+        select(LegalCitation).where(
+            LegalCitation.case_id == case_id,
+            LegalCitation.region_code == region_code,
+            LegalCitation.source == citation.kb_id,
+        )
     ).first()
     if existing is not None:
+        existing.statute_name = article["statute"]
+        existing.article_no = article["article"]
+        existing.text = article["text"]
+        existing.conclusion = conclusion
+        existing.needs_verification = needs_verification
+        existing.created_at = now_iso()
+        session.add(existing)
+        session.commit()
         return {"ok": True, "id": existing.id, "skipped": True, "source": citation.kb_id}
     row = LegalCitation(
         id=str(uuid4()),
         case_id=case_id,
+        region_code=region_code,
         statute_name=article["statute"],
         article_no=article["article"],
         text=article["text"],
@@ -222,11 +246,18 @@ def commit_citation(session: Session, *, case_id: str, raw: dict) -> dict:
 
 
 def citations_match_kb(session: Session, case_id: str) -> str | None:
+    case = session.get(Case, case_id)
+    region_code = normalize_region_code(case.region_code if case is not None else None)
     rows = session.exec(select(LegalCitation).where(LegalCitation.case_id == case_id)).all()
     for row in rows:
-        if row.source == "kb_miss" or row.needs_verification:
+        if row.region_code != region_code or row.source == "kb_miss" or row.needs_verification:
             continue
         article = get_article(row.source)
-        if article is None or article["text"] != row.text or article["article"] != row.article_no:
+        if (
+            article is None
+            or not article_in_region(article, region_code)
+            or article["text"] != row.text
+            or article["article"] != row.article_no
+        ):
             return f"已确认引用 {row.source} 与知识库不一致"
     return None

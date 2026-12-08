@@ -36,6 +36,7 @@ def dump_group(group: BotGroup) -> dict:
         "purpose": group.purpose,
         "member_slugs": list(group.member_slugs or []),
         "created_by": group.created_by,
+        "created_by_name": group.created_by_name,
         "status": group.status,
         "created_at": group.created_at,
     }
@@ -96,7 +97,11 @@ def _queue_group_replies(
     tasks: list[AgentTask] = []
     for slug in members:
         input_ref = json.dumps(
-            {"group_id": group.id, "trigger_message_id": trigger_message.id},
+            {
+                "group_id": group.id,
+                "trigger_message_id": trigger_message.id,
+                "group_generation": int(group.generation or 0),
+            },
             ensure_ascii=False,
         )
         task = add_task(
@@ -173,6 +178,7 @@ def create_bot_group(
         purpose=clean_purpose,
         member_slugs=members,
         created_by=created_by,
+        created_by_name=creator_name or created_by,
         status="active",
         created_at=now_iso(),
     )
@@ -203,6 +209,18 @@ def create_bot_group(
             actor_action="bot_group_opening_message",
         )
         if not posted.get("ok"):
+            group.status = "archived"
+            group.generation = int(group.generation or 0) + 1
+            session.add(group)
+            write_audit(
+                session,
+                case_id=case_id,
+                actor=created_by,
+                action="bot_group_creation_failed",
+                payload={"group_id": group.id, "reason": posted.get("reason") or "opening_message_failed"},
+                commit=False,
+            )
+            session.commit()
             return posted
         initial_payload = posted["message"]
         tasks = posted["tasks"]
@@ -221,6 +239,7 @@ def post_bot_group_message(
     trigger_replies: bool = False,
     exclude_sender: str | None = None,
     addresses_message_id: str | None = None,
+    expected_generation: int | None = None,
     dedupe_key: str | None = None,
     actor_action: str = "bot_group_message_posted",
 ) -> dict:
@@ -234,6 +253,8 @@ def post_bot_group_message(
     session.refresh(case)
     if group.status != "active" or case.status == "deleting":
         return {"ok": False, "reason": "案件不存在"}
+    if expected_generation is not None and int(group.generation or 0) != expected_generation:
+        return {"ok": False, "reason": "群聊已归档并恢复，取消归档前的迟到回复"}
     clean_body = (body or "").strip()
     if not clean_body or len(clean_body) > MAX_GROUP_MESSAGE_CHARS:
         return {"ok": False, "reason": f"群聊消息必须为 1–{MAX_GROUP_MESSAGE_CHARS} 个字符"}
@@ -348,12 +369,13 @@ def archive_bot_group(session, case_id: str, group_id: str, *, actor: str = "use
     if group.status == "archived":
         return {"ok": True, "group": dump_group(group)}
     group.status = "archived"
+    group.generation = int(group.generation or 0) + 1
     session.add(group)
     tasks = session.exec(
         select(AgentTask).where(
             AgentTask.case_id == case_id,
             AgentTask.task_kind == "group_reply",
-            AgentTask.status.in_(["queued", "waiting_dep"]),
+            AgentTask.status.in_(["queued", "waiting_dep", "running"]),
         )
     ).all()
     suspended: list[str] = []
@@ -397,6 +419,7 @@ def restore_bot_group(session, case_id: str, group_id: str, *, actor: str = "use
         return {"ok": False, "reason": f"恢复群聊至少需要 {MIN_GROUP_MEMBERS} 名仍启用的成员"}
     group.member_slugs = active_members
     group.status = "active"
+    group.generation = int(group.generation or 0) + 1
     session.add(group)
     write_audit(
         session,

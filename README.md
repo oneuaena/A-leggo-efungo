@@ -68,7 +68,7 @@ aleggo-efango/
 ## 实现要点
 
 - 五个内置专员在启动时写入 `AgentDefinition`，各有系统提示词、工具列表和任务状态。Efango 是唯一对用户负责的主办；其余专员在讨论室交结果。
-- 案情需要时，Efango 可用 `spawn_agent` 增补专员；任何拿到 `create_subbot` 权限的 Bot 可用 `create_subbot` 再创建受限子 Bot。全案所有增补 Bot 共用 5 名上限，最多两层；子 Bot 创建时会自动收到具体任务。创建记录保留真实父 Bot，执行层强制最小权限和深度上限。用户停用后，本版不能重新启用；`tool_denylist` 优先于允许列表。
+- 案情需要时，Efango 可用 `spawn_agent` 增补专员；任何拿到 `create_subbot` 权限的 Bot 可用 `create_subbot` 再创建受限子 Bot。全案所有增补 Bot 共用 5 名上限，最多两层；子 Bot 创建时会自动收到具体任务。创建记录保留真实父 Bot，子 Bot 工具权限不得超过父 Bot 白名单，父级拒绝列表向下继承。用户停用后，本版不能重新启用；`tool_denylist` 优先于允许列表。
 - 主动消息走 `notify_user`：先写入 `Message(channel=user, proactive=true)`，再 SSE。同一 `dedupe_key` 不重复推送。待办按 `case_id + action_kind` 幂等。
 - 审查是代码门禁。证据链有缺口或主要质疑未回应时不写终稿。法条必须与 `labor_law_kb.json` 的编号和原文一致，对不上不写入已确认出处。
 - `waiting_user` 会挂起未完成任务。补件只重跑证据、对抗和审查，不覆盖已经完成的法规检索。重启后案卷、讨论、待办、未读和专员编制仍在。

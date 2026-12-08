@@ -216,17 +216,27 @@ def schedule_first_wave(
 def schedule_user_workflow(session: Session, case: Case, enqueue) -> str | None:
     """Start a fresh coordinated specialist wave for an explicit chat task."""
     capture_chat_claims(session, case.id)
-    if active_tasks(session, case.id):
+    if any(task.task_kind != "group_reply" for task in active_tasks(session, case.id)):
         return None
+    fact_id = schedule_first_wave(session, case.id, force=True)
+    # A full specialist wave rechecks the current jurisdiction. Clear the gate
+    # only after the full task graph has been persisted, and before it is queued.
+    case.region_reanalysis_required = False
     case.status = "analyzing"
     case.lifecycle_stage = "研究与证据分析"
     case.halted = False
     case.updated_at = now_iso()
     session.add(case)
     session.commit()
-    fact_id = schedule_first_wave(session, case.id, force=True)
     enqueue(fact_id)
     return fact_id
+
+
+def schedule_case_followup(session: Session, case: Case, enqueue) -> bool:
+    """Use a full law-and-evidence wave whenever the case location changed."""
+    if case.region_reanalysis_required:
+        return schedule_user_workflow(session, case, enqueue) is not None
+    return schedule_supplement_wave(session, case, enqueue)
 
 
 def schedule_supplement_wave(session: Session, case: Case, enqueue) -> bool:

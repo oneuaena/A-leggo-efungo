@@ -16,7 +16,7 @@ async def test_unreadable_pdf_is_audited_and_asks_for_text(tmp_path):
         assert response.status_code == 200
         assert response.json()["parsed"] is False
         audit = (await client.get(f"/api/cases/{case_id}/audit")).json()["entries"]
-        assert any(item["action"] == "pdf_parse_failed" for item in audit)
+        assert any(item["action"] == "evidence_parse_failed" for item in audit)
         actions = (await client.get(f"/api/cases/{case_id}/actions")).json()["actions"]
         assert any("可检索" in item["title"] for item in actions)
         messages = (await client.get(f"/api/cases/{case_id}/messages")).json()["messages"]

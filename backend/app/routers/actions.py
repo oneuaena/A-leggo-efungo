@@ -7,7 +7,7 @@ from app.db import session as open_session
 from app.message_bus import notify_user
 from app.models import ActionItem, Case
 from app.schemas import ActionSubmit
-from app.services.intake import schedule_supplement_wave
+from app.services.intake import schedule_case_followup
 
 router = APIRouter(prefix="/api/cases", tags=["actions"])
 
@@ -61,6 +61,7 @@ async def submit_action(case_id: str, action_id: str, body: ActionSubmit, reques
             select(ActionItem).where(ActionItem.case_id == case_id, ActionItem.status == "open")
         ).all()
         if remaining:
+            workflow_queued = False
             notify_user(
                 db,
                 case_id,
@@ -68,5 +69,17 @@ async def submit_action(case_id: str, action_id: str, body: ActionSubmit, reques
                 dedupe_key=f"action-ack:{action.id}",
             )
         else:
-            schedule_supplement_wave(db, case, request.app.state.engine.enqueue_task)
-        return {"id": action.id, "status": action.status, "remaining_open": len(remaining)}
+            workflow_queued = schedule_case_followup(db, case, request.app.state.engine.enqueue_task)
+            if not workflow_queued and case.region_reanalysis_required:
+                notify_user(
+                    db,
+                    case_id,
+                    "待办已记录。当前任务结束后，请在案卷页重新启动团队分析，以按最新案件地点复核法规。",
+                    dedupe_key=f"region-reanalysis-pending:{case_id}",
+                )
+        return {
+            "id": action.id,
+            "status": action.status,
+            "remaining_open": len(remaining),
+            "workflow_queued": workflow_queued if not remaining else False,
+        }

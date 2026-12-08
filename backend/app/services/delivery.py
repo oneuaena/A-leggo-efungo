@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from sqlmodel import Session, select
 
-from app.models import Evidence, FactNode, LegalCitation
+from app.models import Case, Evidence, FactNode, LegalCitation
 from app.law_kb import known_article_labels
 from app.services.dossier import load_parsed
 from app.services.tasks import latest_task
@@ -14,6 +14,20 @@ DISCLAIMER = "AI 法律辅助参考，正式提交前建议由执业律师复核
 
 class DeliveryBlocked(Exception):
     """Review has not passed. No plan and no application may be issued."""
+
+
+def _current_region_code(session: Session, case_id: str) -> str:
+    case = session.get(Case, case_id)
+    return case.region_code if case is not None else "UNSET"
+
+
+def _current_citations(session: Session, case_id: str) -> list[LegalCitation]:
+    return session.exec(
+        select(LegalCitation).where(
+            LegalCitation.case_id == case_id,
+            LegalCitation.region_code == _current_region_code(session, case_id),
+        )
+    ).all()
 
 
 def _must_pass(session: Session, case_id: str) -> dict:
@@ -51,6 +65,7 @@ def accept_model_deliverables(session: Session, case_id: str, plan: str, applica
     if not session.exec(
         select(LegalCitation).where(
             LegalCitation.case_id == case_id,
+            LegalCitation.region_code == _current_region_code(session, case_id),
             LegalCitation.source == "arb-28",
             LegalCitation.needs_verification.is_(False),
         )
@@ -91,7 +106,7 @@ def generate(session: Session, case_id: str) -> dict:
     _must_pass(session, case_id)
     parsed = load_parsed(session, case_id)
     facts = session.exec(select(FactNode).where(FactNode.case_id == case_id)).all()
-    citations = session.exec(select(LegalCitation).where(LegalCitation.case_id == case_id)).all()
+    citations = _current_citations(session, case_id)
     evidence = session.exec(select(Evidence).where(Evidence.case_id == case_id)).all()
     total, calc_note = _money(parsed)
     employer = parsed.employer or "[待核验]"
@@ -255,7 +270,7 @@ def build_evidence_schedule(session: Session, case_id: str) -> str:
         select(Evidence).where(Evidence.case_id == case_id).order_by(Evidence.created_at)
     ).all()
     facts = session.exec(select(FactNode).where(FactNode.case_id == case_id)).all()
-    citations = session.exec(select(LegalCitation).where(LegalCitation.case_id == case_id)).all()
+    citations = _current_citations(session, case_id)
 
     facts_by_ev: dict[str, list[FactNode]] = {}
     for fact in facts:

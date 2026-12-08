@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 
 from sqlmodel import Session, select
 
-from app.models import Evidence, FactNode, LegalCitation, Message
+from app.models import Case, Evidence, FactNode, LegalCitation, Message
 
 TRANSFER_RE = re.compile(
     r"转账日期：(\d{4}-\d{2}-\d{2})；对应月份：(\d{4}-\d{2})；金额：(\d+(?:\.\d+)?)元；备注：([^；\n]+)"
@@ -224,7 +224,15 @@ def compute_gaps(parsed: ParsedDossier) -> list[dict]:
         )
         return gaps
     if parsed.work_start and parsed.work_end:
-        holes = [month for month in month_range(parsed.work_start, parsed.work_end) if month not in parsed.paid_months]
+        # A month the worker specifically claims is unpaid is not a missing
+        # payment receipt. Keep it in the user-claim/draft calculation, while
+        # flagging only months that are neither evidenced as paid nor identified
+        # as unpaid in the case materials.
+        holes = [
+            month
+            for month in month_range(parsed.work_start, parsed.work_end)
+            if month not in parsed.paid_months and month not in parsed.claimed_unpaid
+        ]
         if holes:
             gaps.append(
                 {
@@ -455,7 +463,14 @@ def review_decision(session: Session, case_id: str) -> dict:
     gaps = compute_gaps(parsed)
     blocking = [gap for gap in gaps if gap["severity"] == "blocking"]
     challenges = open_major_challenges(session, case_id)
-    citations = session.exec(select(LegalCitation).where(LegalCitation.case_id == case_id)).all()
+    case = session.get(Case, case_id)
+    region_code = case.region_code if case is not None else "UNSET"
+    citations = session.exec(
+        select(LegalCitation).where(
+            LegalCitation.case_id == case_id,
+            LegalCitation.region_code == region_code,
+        )
+    ).all()
     has_wage = any(
         (not item.needs_verification) and item.source in WAGE_SOURCE_IDS for item in citations
     )

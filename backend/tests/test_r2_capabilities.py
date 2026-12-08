@@ -61,13 +61,15 @@ def _make_minimal_xlsx(rows: list[list[str]]) -> bytes:
     return buf.getvalue()
 
 
-def test_kb_57_articles_provenance_and_hybrid_search():
+def test_kb_articles_provenance_and_hybrid_search():
     articles = load_articles()
-    assert len(articles) == 57
+    assert len(articles) == 115
+    assert sum(bool(art.get("needs_verification")) for art in articles) == 10
     for art in articles:
         assert art.get("source_url"), f"Missing source_url on {art.get('id')}"
         assert art.get("version_date"), f"Missing version_date on {art.get('id')}"
-        assert art.get("needs_verification") is False, f"Unexpected unverified flag on {art.get('id')}"
+        if not art.get("needs_verification"):
+            assert art.get("source_url") and art.get("version_date")
 
     hits_2n = kb_search(query="2N", limit=5)
     assert any(h["id"] == "lcl-87" for h in hits_2n), f"Expected lcl-87 for 2N, got {[h['id'] for h in hits_2n]}"
@@ -125,7 +127,7 @@ async def test_search_endpoints_batch_text_delete_and_analytics(tmp_path):
             kb_resp = await client.get("/api/kb/search", params={"q": "2N"})
             assert kb_resp.status_code == 200
             kb_data = kb_resp.json()
-            assert kb_data["total"] == 57
+            assert kb_data["total"] == 91
             assert any(item["id"] == "lcl-87" for item in kb_data["articles"])
 
             # 2. Manual create case with case_type

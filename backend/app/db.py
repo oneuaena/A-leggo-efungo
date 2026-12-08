@@ -51,7 +51,7 @@ def init_db() -> None:
 
 
 def _ensure_sqlite_columns() -> None:
-    from app.models import BotRoutine
+    from app.models import BotGroup, BotRoutine, LegalCitation
 
     engine = get_engine()
     if not str(engine.url).startswith("sqlite"):
@@ -79,6 +79,32 @@ def _ensure_sqlite_columns() -> None:
             conn.exec_driver_sql("ALTER TABLE \"case\" ADD COLUMN case_type VARCHAR NOT NULL DEFAULT 'wage_arrears'")
         if "region_code" not in columns:
             conn.exec_driver_sql("ALTER TABLE \"case\" ADD COLUMN region_code VARCHAR NOT NULL DEFAULT 'UNSET'")
+        if "region_reanalysis_required" not in columns:
+            conn.exec_driver_sql(
+                "ALTER TABLE \"case\" ADD COLUMN region_reanalysis_required BOOLEAN NOT NULL DEFAULT 0"
+            )
+        group_table = BotGroup.__tablename__
+        if group_table in tables:
+            group_columns = {
+                row[1] for row in conn.exec_driver_sql(f'PRAGMA table_info("{group_table}")')
+            }
+            if "created_by_name" not in group_columns:
+                conn.exec_driver_sql(
+                    f'ALTER TABLE "{group_table}" ADD COLUMN created_by_name VARCHAR NOT NULL DEFAULT \'\''
+                )
+            if "generation" not in group_columns:
+                conn.exec_driver_sql(
+                    f'ALTER TABLE "{group_table}" ADD COLUMN generation INTEGER NOT NULL DEFAULT 0'
+                )
+        citation_table = LegalCitation.__tablename__
+        if citation_table in tables:
+            citation_columns = {
+                row[1] for row in conn.exec_driver_sql(f'PRAGMA table_info("{citation_table}")')
+            }
+            if "region_code" not in citation_columns:
+                conn.exec_driver_sql(
+                    f'ALTER TABLE "{citation_table}" ADD COLUMN region_code VARCHAR NOT NULL DEFAULT \'UNSET\''
+                )
         routine_table = BotRoutine.__tablename__
         if routine_table in tables:
             routine_columns = {
@@ -103,7 +129,7 @@ def _ensure_sqlite_columns() -> None:
 
 def _ensure_model_columns() -> None:
     """Add additive workflow, jurisdiction, and lawyer-review columns to existing databases."""
-    from app.models import BotRoutine, Case
+    from app.models import BotGroup, BotRoutine, Case, LegalCitation
 
     engine = get_engine()
     if engine.dialect.name == "sqlite":
@@ -134,6 +160,10 @@ def _ensure_model_columns() -> None:
     with engine.begin() as conn:
         if "region_code" not in case_columns:
             conn.exec_driver_sql(f'ALTER TABLE "{case_table}" ADD COLUMN region_code VARCHAR NOT NULL DEFAULT \'UNSET\'')
+        if "region_reanalysis_required" not in case_columns:
+            conn.exec_driver_sql(
+                f'ALTER TABLE "{case_table}" ADD COLUMN region_reanalysis_required BOOLEAN NOT NULL DEFAULT FALSE'
+            )
         if "lawyer_review_status" not in case_columns:
             conn.exec_driver_sql(
                 f'ALTER TABLE "{case_table}" ADD COLUMN lawyer_review_status VARCHAR NOT NULL DEFAULT \'not_reviewed\''
@@ -148,6 +178,27 @@ def _ensure_model_columns() -> None:
         ):
             if column_name not in case_columns:
                 conn.exec_driver_sql(f'ALTER TABLE "{case_table}" ADD COLUMN "{column_name}" VARCHAR')
+    citation_table = LegalCitation.__tablename__
+    if citation_table not in inspect(engine).get_table_names():
+        return
+    citation_columns = {item["name"] for item in inspect(engine).get_columns(citation_table)}
+    if "region_code" not in citation_columns:
+        with engine.begin() as conn:
+            conn.exec_driver_sql(
+                f'ALTER TABLE "{citation_table}" ADD COLUMN region_code VARCHAR NOT NULL DEFAULT \'UNSET\''
+            )
+    group_table = BotGroup.__tablename__
+    if group_table in inspect(engine).get_table_names():
+        group_columns = {item["name"] for item in inspect(engine).get_columns(group_table)}
+        with engine.begin() as conn:
+            if "created_by_name" not in group_columns:
+                conn.exec_driver_sql(
+                    f'ALTER TABLE "{group_table}" ADD COLUMN created_by_name VARCHAR NOT NULL DEFAULT \'\''
+                )
+            if "generation" not in group_columns:
+                conn.exec_driver_sql(
+                    f'ALTER TABLE "{group_table}" ADD COLUMN generation INTEGER NOT NULL DEFAULT 0'
+                )
 
 
 def session() -> Session:

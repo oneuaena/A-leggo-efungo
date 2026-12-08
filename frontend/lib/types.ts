@@ -10,6 +10,7 @@ export type CaseSummary = {
   region_label: string;
   local_coverage_status: string;
   local_coverage_notice: string;
+  region_reanalysis_required: boolean;
   status: string;
   lifecycle_stage: string;
   summary: string;
@@ -84,6 +85,8 @@ export type Citation = {
   source: string;
   conclusion: string;
   needs_verification: boolean;
+  region_code: string;
+  is_current_region: boolean;
 };
 
 export type ActionItem = {
@@ -288,6 +291,7 @@ export type BotGroup = {
   purpose: string;
   member_slugs: string[];
   created_by: string;
+  created_by_name: string;
   status: string;
   created_at: string;
 };
@@ -297,7 +301,9 @@ export type BotGroupMessage = {
   case_id: string;
   channel: string;
   sender: string;
+  sender_name: string;
   body: string;
+  addresses_message_id: string | null;
   created_at: string;
 };
 

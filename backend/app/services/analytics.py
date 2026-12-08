@@ -60,7 +60,12 @@ def build_case_analytics(session: Session, case_id: str) -> dict:
         select(Evidence).where(Evidence.case_id == case_id).order_by(Evidence.created_at)
     ).all()
     facts = session.exec(select(FactNode).where(FactNode.case_id == case_id)).all()
-    citations = session.exec(select(LegalCitation).where(LegalCitation.case_id == case_id)).all()
+    citations = session.exec(
+        select(LegalCitation).where(
+            LegalCitation.case_id == case_id,
+            LegalCitation.region_code == case.region_code,
+        )
+    ).all()
     open_actions = session.exec(
         select(ActionItem).where(ActionItem.case_id == case_id, ActionItem.status == "open")
     ).all()

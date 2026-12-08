@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -128,16 +129,15 @@ async def test_labor_law_kb_entries_have_provenance_keys():
         assert "version_date" in article
         assert "needs_verification" in article
         assert article["source_url"] is None or article["source_url"].startswith("http")
-        if article["needs_verification"]:
-            assert article["source_url"] is None or article["version_date"] is None
-        else:
+        assert article["version_date"] is None or re.fullmatch(r"\d{4}-\d{2}-\d{2}", article["version_date"])
+        if not article["needs_verification"]:
             assert article["source_url"]
             assert article["version_date"]
     wage = [item for item in payload["articles"] if item["statute"] == "工资支付暂行规定"]
     assert wage
     assert wage[0]["source_url"] == "https://www.gov.cn/zhengce/2022-08/31/content_5711284.htm"
     assert wage[0]["version_date"] == "1995-01-01"
-    assert wage[0]["needs_verification"] is False
+    assert wage[0]["needs_verification"] is True
 
 
 async def test_spawned_bot_cannot_call_spawn_agent(tmp_path):

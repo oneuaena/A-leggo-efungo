@@ -12,7 +12,7 @@ from app.message_bus import notify_user
 from app.models import ActionItem, Case, Evidence
 from app.schemas import TextEvidenceCreate
 from app.services.files import FileResourceLimitExceeded, ParseFailed, read_bytes
-from app.services.intake import ensure_intake, schedule_supplement_wave
+from app.services.intake import ensure_intake, schedule_case_followup
 
 router = APIRouter(prefix="/api/cases", tags=["evidence"])
 
@@ -23,11 +23,13 @@ MAX_BATCH_BYTES = 40 * 1024 * 1024
 
 def _continue_after_upload(db, case: Case, request: Request) -> bool:
     enqueue = request.app.state.engine.enqueue_task
+    if case.region_reanalysis_required:
+        return schedule_case_followup(db, case, enqueue)
     if case.status == "intake":
         ensure_intake(db, case.id, enqueue)
         return True
     elif case.status in {"waiting_user", "approved", "analyzing", "adversarial_review", "failed"}:
-        return schedule_supplement_wave(db, case, enqueue)
+        return schedule_case_followup(db, case, enqueue)
     return False
 
 
@@ -138,8 +140,10 @@ async def upload_evidence(
             data=data,
             source_kind="user_upload",
         )
+        workflow_queued = False
         if result["parsed"] and not defer_intake:
-            _continue_after_upload(db, case, request)
+            workflow_queued = _continue_after_upload(db, case, request)
+        result["workflow_queued"] = workflow_queued
         return result
 
 
@@ -190,13 +194,15 @@ async def upload_evidence_batch(
             for fname, mime, data in payloads
         ]
         any_parsed = any(item["parsed"] for item in results)
+        workflow_queued = False
         if any_parsed and not defer_intake:
-            _continue_after_upload(db, case, request)
+            workflow_queued = _continue_after_upload(db, case, request)
         return {
             "items": results,
             "uploaded_count": len(results),
             "parsed_count": sum(1 for item in results if item["parsed"]),
             "failed_count": sum(1 for item in results if not item["parsed"]),
+            "workflow_queued": workflow_queued,
         }
 
 

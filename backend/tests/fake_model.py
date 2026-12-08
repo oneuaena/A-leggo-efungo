@@ -7,6 +7,7 @@ import os
 import re
 
 from app.llm_client import LLMTurn, ToolCall
+from app.services.untrusted import BEGIN, END
 
 DISCLAIMER = "AI 法律辅助参考，正式提交前建议由执业律师复核"
 
@@ -22,7 +23,7 @@ def respond(messages: list[dict], tools: list[dict] | None = None) -> LLMTurn:
     if kind == "fact_sorting":
         return _facts(called, payloads)
     if kind == "evidence_analysis":
-        return _gaps(called, blob)
+        return _gaps(called, payloads, blob)
     if kind == "legal_research":
         return _research(called, payloads)
     if kind == "adversarial":
@@ -68,10 +69,35 @@ def _intake(called: list[str], payloads: list[dict]) -> LLMTurn:
 def _facts(called: list[str], payloads: list[dict]) -> LLMTurn:
     if "list_evidence" not in called:
         return _calls([("list_evidence", {})])
+    if "search_evidence" not in called:
+        return _calls(
+            [
+                ("search_evidence", {"query": query, "limit": 8})
+                for query in ("甲方", "主张月工资", "服务费", "考勤", "主管")
+            ]
+        )
     if "write_fact_node" not in called and "post_war_room" not in called:
         items = []
         for payload in payloads:
             items.extend(payload.get("items") or [])
+            for hit in payload.get("hits") or []:
+                if isinstance(hit, dict):
+                    items.append(
+                        {
+                            "id": hit.get("evidence_id"),
+                            "filename": hit.get("filename") or "",
+                            "raw_text": hit.get("snippet") or "",
+                        }
+                    )
+        unique = {}
+        for item in items:
+            if item.get("id"):
+                existing = unique.setdefault(item["id"], {**item, "raw_text": ""})
+                if item.get("raw_text"):
+                    existing["raw_text"] += "\n" + item["raw_text"]
+                if not existing.get("filename"):
+                    existing["filename"] = item.get("filename") or ""
+        items = list(unique.values())
         items = [item for item in items if not _is_self_note(item.get("filename") or "", item.get("raw_text") or "")]
         blob = "\n".join(item.get("raw_text") or "" for item in items)
         calls: list[tuple[str, dict]] = []
@@ -111,8 +137,20 @@ def _facts(called: list[str], payloads: list[dict]) -> LLMTurn:
     return _final({"written": len(written), "counts": counts})
 
 
-def _gaps(called: list[str], blob: str) -> LLMTurn:
-    gaps = _gap_list(blob)
+def _gaps(called: list[str], payloads: list[dict], blob: str) -> LLMTurn:
+    if "search_evidence" not in called:
+        return _calls(
+            [
+                ("search_evidence", {"query": query, "limit": 8})
+                for query in ("上班打卡", "签到", "按我排班", "补发2026年6月工资")
+            ]
+        )
+    searched = []
+    for payload in payloads:
+        for hit in payload.get("hits") or []:
+            if isinstance(hit, dict) and not _is_self_note(hit.get("filename") or "", hit.get("snippet") or ""):
+                searched.append(hit.get("snippet") or "")
+    gaps = _gap_list(blob, "\n".join(searched))
     if "post_war_room" not in called:
         detail = "；".join(item["detail"] for item in gaps) or "没有新的阻塞性缺口。"
         return _calls([("post_war_room", {"body": "证据分析：" + detail})])
@@ -130,6 +168,7 @@ def _research(called: list[str], payloads: list[dict]) -> LLMTurn:
                 ("search_statutes", {"article": "第八十二条", "statute": "劳动合同法", "limit": 1}),
                 ("search_statutes", {"article": "第二十七条", "statute": "劳动争议调解仲裁法", "limit": 1}),
                 ("search_statutes", {"article": "第二十一条", "statute": "劳动争议调解仲裁法", "limit": 1}),
+                ("search_statutes", {"article": "第二十八条", "statute": "劳动争议调解仲裁法", "limit": 1}),
                 ("search_statutes", {"article": "第七条", "statute": "工资支付暂行规定", "limit": 1}),
             ]
         )
@@ -313,6 +352,13 @@ def _structured_gaps(blob: str) -> list[dict]:
         output = item.get("output") if isinstance(item, dict) else None
         if isinstance(output, dict) and isinstance(output.get("gaps"), list):
             return output["gaps"]
+        if isinstance(output, str):
+            try:
+                parsed = json.loads(_unwrap_untrusted(output))
+            except json.JSONDecodeError:
+                continue
+            if isinstance(parsed, dict) and isinstance(parsed.get("gaps"), list):
+                return parsed["gaps"]
     review = data.get("review") if isinstance(data.get("review"), dict) else None
     if review and isinstance(review.get("gaps"), list):
         return review["gaps"]
@@ -333,19 +379,18 @@ def _reliable_corpus(blob: str) -> str:
         data = json.loads(blob)
     except json.JSONDecodeError:
         return blob
-    blocks = data.get("evidence_blocks")
-    if not isinstance(blocks, list) or not blocks:
+    evidence_context = data.get("evidence_context")
+    if not isinstance(evidence_context, str) or not evidence_context:
         return blob
-    kept = []
-    for block in blocks:
-        if not isinstance(block, dict):
-            continue
-        text = block.get("raw_text") or ""
-        filename = block.get("filename") or ""
-        if _is_self_note(filename, text):
-            continue
-        kept.append(f"{filename}\n{text}")
-    return "\n".join(kept)
+    context = _unwrap_untrusted(evidence_context)
+    pattern = re.compile(
+        r"<<<UNTRUSTED_EVIDENCE\u200b?>>>.*?\n(.*?)\n<<<END_UNTRUSTED_EVIDENCE\u200b?>>>",
+        re.DOTALL,
+    )
+    blocks = pattern.findall(context)
+    if not blocks:
+        return context
+    return "\n".join(block for block in blocks if not _is_self_note("", block))
 
 
 def _has_attendance(text: str) -> bool:
@@ -364,10 +409,10 @@ def _has_june_wage(text: str) -> bool:
     return bool(re.search(r"对应月份：2026-06；金额：\d+元；备注：[^\n；]*工资", text))
 
 
-def _gap_list(blob: str) -> list[dict]:
+def _gap_list(blob: str, additional_evidence: str = "") -> list[dict]:
     if "model_only_gap" in blob and "evidence_analysis" not in _task_kind_from_blob(blob):
         return [{"code": "model_only_gap", "severity": "blocking", "detail": "模型认定的缺口"}]
-    text = _reliable_corpus(blob)
+    text = f"{_reliable_corpus(blob)}\n{additional_evidence}"
     gaps = []
     if not _has_attendance(text):
         gaps.append({"code": "no_attendance", "severity": "blocking", "detail": "缺少带签到或上班打卡时间的第三方考勤记录。"})
@@ -386,6 +431,29 @@ def _task_kind_from_blob(blob: str) -> str:
 
 def _draft(title: str, citations: list[dict]) -> str:
     lines = [DISCLAIMER, "", f"# {title}", ""]
+    if "仲裁申请书" in title:
+        lines.extend(
+            [
+                "## 申请人",
+                "姓名：[待核验]；性别：[待核验]；年龄：[待核验]；职业：[待核验]",
+                "工作单位：[待核验]；住所：[待核验]；通讯地址：[待核验]；联系电话：[待核验]",
+                "",
+                "## 被申请人",
+                "名称：[待核验]；住所：[待核验]；法定代表人：[待核验]；职务：[待核验]",
+                "",
+                "## 仲裁请求",
+                "1. 请求支付欠付工资[待核验]。",
+                "",
+                "## 事实与理由",
+                "申请人主张与被申请人存在劳动关系，工资支付情况须结合材料核验。",
+                "",
+                "## 证据和证据来源",
+                "1. 本案已上传的工资与考勤材料（原件来源：[待核验]）。",
+                "",
+                "证人姓名和住所：无。",
+                "",
+            ]
+        )
     for item in citations:
         if not item.get("statute_name"):
             continue
@@ -418,19 +486,40 @@ def _called(messages: list[dict]) -> list[str]:
     return names
 
 
+def _unwrap_untrusted(content: str) -> str:
+    if not content.startswith(BEGIN):
+        return content
+    newline = content.find("\n")
+    end = content.rfind(f"\n{END}")
+    if newline >= 0 and end > newline:
+        return content[newline + 1 : end]
+    return content
+
+
 def _payloads(messages: list[dict]) -> list[dict]:
     found = []
     for message in messages:
         if message.get("role") != "tool":
             continue
+        content = _unwrap_untrusted(message.get("content") or "{}")
         try:
-            found.append(json.loads(message.get("content") or "{}"))
+            found.append(json.loads(content))
         except json.JSONDecodeError:
             found.append({})
     return found
 
 
 def _blob(messages: list[dict]) -> str:
+    for message in reversed(messages):
+        if message.get("role") != "user":
+            continue
+        content = message.get("content") or ""
+        try:
+            payload = json.loads(content)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(payload, dict) and payload.get("task_kind"):
+            return content
     return "\n".join(message.get("content") or "" for message in messages if message.get("role") == "user")
 
 

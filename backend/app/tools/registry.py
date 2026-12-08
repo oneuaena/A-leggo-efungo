@@ -9,7 +9,7 @@ from sqlmodel import select
 
 from app.audit import write_audit
 from app.clock import now_iso
-from app.law_kb import get_article, region_coverage, search
+from app.law_kb import get_article, normalize_region_code, region_coverage, search
 from app.message_bus import emit, notify_user, publish
 from app.models import ActionItem, AgentDefinition, Case, Evidence, FactNode, LegalCitation
 from app.services.bot_groups import create_bot_group, post_bot_group_message
@@ -314,9 +314,11 @@ def handle_save_citation(ctx: ToolContext, args: dict) -> dict:
 def handle_record_unverified(ctx: ToolContext, args: dict) -> dict:
     reason = (args.get("reason") or "知识库未命中可引用条文").strip()
     topic = args.get("topic") or ""
+    case = ctx.session.get(Case, ctx.case_id)
     row = LegalCitation(
         id=str(uuid4()),
         case_id=ctx.case_id,
+        region_code=normalize_region_code(case.region_code if case is not None else None),
         statute_name="[待核验]",
         article_no="[待核验]",
         text=reason,

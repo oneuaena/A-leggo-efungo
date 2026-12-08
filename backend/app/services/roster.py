@@ -6,7 +6,9 @@ import hashlib
 import json
 import re
 import unicodedata
+from functools import wraps
 from pathlib import Path
+from threading import Lock
 from uuid import uuid4
 
 from sqlmodel import Session, select
@@ -82,6 +84,18 @@ SUBBOT_MAX_DEPTH = 2
 
 # In-process mirror rebuilt from SQLite on startup. Dispatch still checks the database.
 _subscriptions: dict[tuple[str, str], bool] = {}
+_spawn_guard = Lock()
+
+
+def _serialize_spawn(function):
+    """Keep the per-case Bot cap from racing across HTTP and worker threads."""
+
+    @wraps(function)
+    def wrapped(*args, **kwargs):
+        with _spawn_guard:
+            return function(*args, **kwargs)
+
+    return wrapped
 
 
 def identity_key(value: str) -> str:
@@ -243,7 +257,7 @@ def _delegable_allowlist(requested: list[str], denied: list[str]) -> tuple[list[
     for name in dict.fromkeys(requested):
         if name in DELEGABLE_TOOLS and name not in blocked:
             kept.append(name)
-        elif name in SUPERVISOR_ONLY:
+        else:
             stripped.append(name)
     return kept, stripped
 
@@ -281,6 +295,7 @@ def agent_depth(session: Session, case_id: str, slug: str) -> int | None:
     return depth
 
 
+@_serialize_spawn
 def spawn_agent(
     session: Session,
     *,
@@ -400,7 +415,17 @@ def spawn_agent(
             payload={"reason": "cap", "name": clean_name, "cap": SPAWN_CAP},
         )
         return {"ok": False, "reason": f"本案专员已达 {SPAWN_CAP} 人上限，未创建新专员"}
+    parent_scope_stripped: list[str] = []
+    if parent is not None:
+        # A sub-Bot can only pass on tools its parent itself was granted, and
+        # a parent denial propagates to every descendant. This prevents
+        # create_subbot from becoming a privilege-escalation path.
+        parent_tools = set(parent.tool_allowlist or [])
+        parent_scope_stripped = [name for name in granted if name not in parent_tools]
+        granted = [name for name in granted if name in parent_tools]
+        denied = list(dict.fromkeys([*(parent.tool_denylist or []), *denied]))
     allowlist, stripped = _delegable_allowlist(granted, denied)
+    stripped = list(dict.fromkeys([*parent_scope_stripped, *stripped]))
     child_depth = (parent_depth + 1) if parent_depth is not None else None
     if child_depth is not None and child_depth >= SUBBOT_MAX_DEPTH and "create_subbot" in allowlist:
         allowlist.remove("create_subbot")
@@ -485,6 +510,7 @@ def spawn_agent(
         "slug": slug,
         "display_name": clean_name,
         "tool_allowlist": allowlist,
+        "stripped_tools": stripped,
     }
 
 

@@ -44,9 +44,9 @@ async def test_sync_bot_create_reaches_open_sse_client(tmp_path):
             "path": path,
             "raw_path": path.encode(),
             "query_string": b"",
-            "headers": [(b"host", b"testserver")],
+            "headers": [(b"host", b"127.0.0.1")],
             "client": ("127.0.0.1", 123),
-            "server": ("testserver", 80),
+            "server": ("127.0.0.1", 80),
             "root_path": "",
         }
         stream_task = asyncio.create_task(app(scope, receive, send))

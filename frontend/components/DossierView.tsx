@@ -751,6 +751,11 @@ export function DossierView({
                 <span className="rounded bg-white px-1.5 py-0.5 text-[11px] text-slate-500 border border-slate-200">
                   {item.source}
                 </span>
+                {!item.is_current_region && (
+                  <span className="rounded border border-rose-200 bg-rose-50 px-1.5 py-0.5 text-[11px] font-medium text-rose-700">
+                    旧案件地点：{item.region_code}
+                  </span>
+                )}
                 {item.needs_verification ? (
                   <span className="rounded border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-[11px] font-medium text-amber-800">
                     待核验

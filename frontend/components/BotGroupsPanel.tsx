@@ -32,7 +32,7 @@ function taskLabel(task: BotGroupTask | undefined, replied: boolean): string {
   if (replied) return "已回复";
   if (!task) return "等待回复";
   if (task.status === "failed") return "执行失败";
-  if (task.status === "paused" || task.status === "cancelled") return "已暂停";
+  if (task.status === "paused" || task.status === "cancelled" || task.status === "suspended") return "已挂起";
   if (task.status === "done") return "已完成";
   if (task.status === "running") return "正在处理";
   return "排队中";
@@ -149,16 +149,14 @@ export function BotGroupsPanel({ caseId, agents }: Props) {
     [latestTriggerMessage, tasks],
   );
 
-  const hasPendingTasks = selectedGroup?.status === "active" && latestWaveTasks.some((task) => ["queued", "running"].includes(task.status));
-
-  // Pull updated per-Bot progress while a response wave is still running.
+  // Keep an open group current even when Bot messages do not start a new reply wave.
   useEffect(() => {
-    if (!selectedGroupId || !hasPendingTasks) return;
+    if (!selectedGroupId || selectedGroup?.status !== "active") return;
     const timer = window.setInterval(() => {
       void refreshMessages(selectedGroupId).catch(() => undefined);
-    }, 2500);
+    }, 5000);
     return () => window.clearInterval(timer);
-  }, [hasPendingTasks, refreshMessages, selectedGroupId]);
+  }, [refreshMessages, selectedGroup?.status, selectedGroupId]);
 
   function toggleMember(slug: string) {
     setSelectedSlugs((current) => {
@@ -256,12 +254,10 @@ export function BotGroupsPanel({ caseId, agents }: Props) {
     }
   }
 
-  function creatorLabel(createdBy: string): string {
-    if (createdBy === "user") return "你创建";
-    const creator = activeAgents.find((agent) => agent.slug === createdBy.replace(/^agent:/, ""));
-    if (creator) return `${creator.display_name} 创建`;
-    if (createdBy === "efango") return "Efango 创建";
-    return `${createdBy} 创建`;
+  function creatorLabel(group: BotGroup): string {
+    if (group.created_by === "user") return "你创建";
+    const creator = agents.find((agent) => agent.slug === group.created_by.replace(/^agent:/, ""));
+    return `${creator?.display_name || group.created_by_name || group.created_by} 创建`;
   }
 
   return (
@@ -403,7 +399,7 @@ export function BotGroupsPanel({ caseId, agents }: Props) {
                           <span className="mt-0.5 block truncate text-[10px] text-slate-500">{memberNames || "没有成员信息"}</span>
                         </span>
                         <span className="flex shrink-0 flex-col items-end gap-1">
-                          <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[9px] text-slate-600">{creatorLabel(group.created_by)}</span>
+                          <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[9px] text-slate-600">{creatorLabel(group)}</span>
                           {group.status === "archived" && <span className="rounded bg-amber-50 px-1.5 py-0.5 text-[9px] text-amber-800">已归档</span>}
                         </span>
                       </span>
@@ -432,7 +428,7 @@ export function BotGroupsPanel({ caseId, agents }: Props) {
                     {selectedGroup.purpose && <p className="mt-1 text-xs text-slate-600">{selectedGroup.purpose}</p>}
                   </div>
                   <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
-                    <span className="rounded-full bg-slate-100 px-2 py-1 text-[10px] text-slate-600">{creatorLabel(selectedGroup.created_by)}</span>
+                    <span className="rounded-full bg-slate-100 px-2 py-1 text-[10px] text-slate-600">{creatorLabel(selectedGroup)}</span>
                     {selectedGroup.status === "active" ? (
                       <button
                         type="button"
@@ -494,7 +490,7 @@ export function BotGroupsPanel({ caseId, agents }: Props) {
 
               {selectedGroup.status === "archived" && (
                 <div className="border-b border-amber-200 bg-amber-50 px-4 py-2.5 text-[11px] leading-5 text-amber-900">
-                  此群聊已归档。历史记录仍可查看，发送功能和新的 Bot 回复已暂停；恢复后可继续讨论。
+                  此群聊已归档。历史记录仍可查看；未完成的旧回复不会自动恢复。恢复后可以发送新消息继续讨论。
                 </div>
               )}
 
@@ -502,25 +498,34 @@ export function BotGroupsPanel({ caseId, agents }: Props) {
                 <section className="border-b border-slate-100 bg-slate-50/70 px-4 py-3" aria-label="成员回复进度">
                   <div className="mb-2 flex items-center justify-between gap-2">
                     <h4 className="text-[11px] font-semibold text-slate-700">本轮回复进度</h4>
-                    <span className="text-[10px] text-slate-500">{latestWaveTasks.filter((task) => ["done", "failed"].includes(task.status)).length}/{latestWaveTasks.length} 项已结束</span>
+                    <span className="text-[10px] text-slate-500">{latestWaveTasks.filter((task) => ["done", "failed", "suspended"].includes(task.status)).length}/{latestWaveTasks.length} 项已结束</span>
                   </div>
                   <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
                     {selectedGroup.member_slugs.map((slug) => {
-                      const member = activeAgents.find((agent) => agent.slug === slug);
-                      const task = latestWaveTasks.find((item) => item.agent_id === member?.id);
-                      const replied = Boolean(task?.reply_message_id || messages.some((message) => message.sender === slug && latestTriggerMessage && message.created_at >= latestTriggerMessage.created_at));
-                      const finished = task && ["done", "failed"].includes(task.status);
+                      const member = agents.find((agent) => agent.slug === slug);
+                      const task = latestWaveTasks.find((item) => item.agent_id === slug);
+                      const replied = Boolean(task?.reply_message_id || messages.some((message) => message.sender === slug && message.addresses_message_id === latestTriggerMessage?.id));
+                      const creatorDidNotReply = selectedGroup.created_by === slug && latestTriggerMessage.sender === slug;
+                      const missingInactiveMember = !task && !activeAgents.some((agent) => agent.slug === slug);
+                      const finished = task && ["done", "failed", "suspended"].includes(task.status);
                       const progress = Math.min(100, Math.max(0, task?.progress ?? 0));
+                      const status = replied
+                        ? "已回复"
+                        : creatorDidNotReply
+                          ? "Bot 发起"
+                          : missingInactiveMember
+                            ? "成员已停用"
+                            : taskLabel(task, replied);
                       return (
                         <div key={slug} className="rounded border border-slate-200 bg-white px-2.5 py-2">
                           <div className="flex items-center justify-between gap-2 text-[10px]">
                             <span className="truncate font-medium text-slate-700">{member?.display_name ?? slug}</span>
-                            <span className={task?.status === "failed" ? "text-rose-700" : replied ? "text-emerald-700" : "text-slate-500"}>{taskLabel(task, replied)}</span>
+                            <span className={task?.status === "failed" ? "text-rose-700" : replied ? "text-emerald-700" : "text-slate-500"}>{status}</span>
                           </div>
                           <div className="mt-1.5 h-1 rounded bg-slate-100">
                             <div
-                              className={`h-1 rounded transition-all ${task?.status === "failed" ? "bg-rose-400" : finished ? "bg-emerald-500" : "bg-navy"}`}
-                              style={{ width: `${replied ? 100 : progress}%` }}
+                              className={`h-1 rounded transition-all ${task?.status === "failed" ? "bg-rose-400" : replied || task?.status === "done" ? "bg-emerald-500" : finished || creatorDidNotReply || missingInactiveMember ? "bg-slate-300" : "bg-navy"}`}
+                              style={{ width: `${replied || creatorDidNotReply || missingInactiveMember ? 100 : progress}%` }}
                             />
                           </div>
                         </div>
@@ -534,7 +539,7 @@ export function BotGroupsPanel({ caseId, agents }: Props) {
                 {loadingMessages && messages.length === 0 && <p className="py-6 text-center text-xs text-slate-500">正在加载消息…</p>}
                 {!loadingMessages && messages.length === 0 && <p className="rounded-md border border-dashed border-slate-200 p-6 text-center text-xs text-slate-500">群聊尚无消息，可以发送第一条讨论内容。</p>}
                 {messages.map((message) => {
-                  const sender = message.sender === "user" ? "你" : activeAgents.find((agent) => agent.slug === message.sender)?.display_name ?? message.sender;
+                  const sender = message.sender === "user" ? "你" : message.sender_name || agents.find((agent) => agent.slug === message.sender)?.display_name || message.sender;
                   const userMessage = isUserMessage(message);
                   return (
                     <article key={message.id} className={`max-w-[92%] rounded-lg border p-3 text-sm ${userMessage ? "ml-auto border-navy/20 bg-slate-50" : "border-line bg-white"}`}>

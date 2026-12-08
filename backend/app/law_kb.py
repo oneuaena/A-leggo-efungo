@@ -71,6 +71,10 @@ def region_coverage(region_code: str | None) -> dict[str, str]:
 
 
 def _in_region(item: dict, region_code: str | None) -> bool:
+    return article_in_region(item, region_code)
+
+
+def article_in_region(item: dict, region_code: str | None) -> bool:
     code = normalize_region_code(region_code)
     jurisdiction = item.get("jurisdiction") or "CN"
     return jurisdiction in REGION_ARTICLE_JURISDICTIONS[code]

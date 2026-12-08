@@ -22,6 +22,7 @@ async def test_citation_mismatch_is_not_a_confirmed_source(tmp_path):
     async with running_app(tmp_path / "cite.db") as client:
         case_id = await open_demo(client)
         await wait_status(client, case_id, "waiting_user")
+        region_code = (await client.get(f"/api/cases/{case_id}")).json()["region_code"]
         with open_session() as db:
             rejected = commit_citation(
                 db,
@@ -47,6 +48,7 @@ async def test_citation_mismatch_is_not_a_confirmed_source(tmp_path):
                 source="labor-law-50",
                 conclusion="伪造",
                 needs_verification=False,
+                region_code=region_code,
             )
             db.add(planted)
             db.commit()
@@ -98,7 +100,7 @@ async def test_resume_does_not_duplicate_notices_or_open_actions(tmp_path):
         messages = (await client.get(f"/api/cases/{case_id}/messages")).json()["messages"]
         resumes = [item for item in messages if (item.get("dedupe_key") or "").startswith(f"resume:{case_id}:")]
         assert len(resumes) == 1
-        assert "已经收下" in resumes[0]["body"]
+        assert "已收下" in resumes[0]["body"]
 
 
 async def test_round_cap_and_timeout_stop_and_notify(tmp_path, monkeypatch):

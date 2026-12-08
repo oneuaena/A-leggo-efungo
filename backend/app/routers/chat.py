@@ -149,14 +149,15 @@ def _workflow_ack_response(
 
 def _start_chat_workflow(db, case: Case, request: Request) -> bool:
     """Start an intake or follow-up specialist wave once the user asks for work."""
+    if case.region_reanalysis_required:
+        return schedule_user_workflow(db, case, request.app.state.engine.enqueue_task) is not None
     if case.status == "intake":
         ensure_intake(db, case.id, request.app.state.engine.enqueue_task)
         return True
     if case.status in {"analyzing", "adversarial_review", "approved", "failed"}:
         if active_tasks(db, case.id):
             return False
-        schedule_user_workflow(db, case, request.app.state.engine.enqueue_task)
-        return True
+        return schedule_user_workflow(db, case, request.app.state.engine.enqueue_task) is not None
     return False
 
 
@@ -597,6 +598,28 @@ async def bootstrap_chat(body: StreamMessageCreate, request: Request):
                 text=text,
             )
         if _is_delegated_request(text):
+            started = _start_chat_workflow(db, case, request)
+            if not started:
+                current_tasks = active_tasks(db, case.id)
+                if current_tasks:
+                    return _queue_followup_reply(
+                        db,
+                        case,
+                        request,
+                        user_message_id=user_message.id,
+                        text=text,
+                        active=current_tasks,
+                    )
+                messages = _build_model_messages(db, case, agent, skill_prompt)
+                return _stream_response(
+                    request,
+                    client,
+                    case_id=case.id,
+                    user_message_id=user_message.id,
+                    agent_slug=agent.slug,
+                    agent_name=agent.display_name,
+                    messages=messages,
+                )
             assistant = publish(
                 db,
                 case_id=case.id,
@@ -609,7 +632,6 @@ async def bootstrap_chat(body: StreamMessageCreate, request: Request):
                 ),
                 proactive=False,
             )
-            _start_chat_workflow(db, case, request)
             return _workflow_ack_response(
                 case_id=case.id,
                 user_message_id=user_message.id,
@@ -808,7 +830,7 @@ async def post_message_stream(case_id: str, body: StreamMessageCreate, request: 
                 text=text,
             )
         if _is_delegated_request(text):
-            current_tasks = active_tasks(db, case_id)
+            current_tasks = [task for task in active_tasks(db, case_id) if task.task_kind != "group_reply"]
             if current_tasks:
                 return _queue_followup_reply(
                     db,

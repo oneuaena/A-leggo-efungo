@@ -35,7 +35,7 @@ from app.schemas import CaseCreate, CaseRegionUpdate
 from app.services.analytics import build_case_analytics
 from app.services.case_service import case_detail, case_summary
 from app.services.demo import attach_supplement, create_demo_case, list_demo_scenarios
-from app.services.intake import ensure_intake, schedule_supplement_wave, schedule_user_workflow
+from app.services.intake import ensure_intake, schedule_case_followup, schedule_user_workflow
 from app.services.strategy import propose_candidate
 from app.sse import close_case_streams
 
@@ -234,7 +234,36 @@ def update_case_region(case_id: str, body: CaseRegionUpdate) -> dict:
     with open_session() as db:
         case = _case_or_404(db, case_id)
         previous = normalize_region_code(case.region_code)
+        if previous == region_code:
+            return case_summary(db, case)
+        tasks = db.exec(select(AgentTask).where(AgentTask.case_id == case_id)).all()
+        active = [
+            task
+            for task in tasks
+            if task.task_kind != "group_reply" and task.status in {"queued", "running", "waiting_dep"}
+        ]
+        if active:
+            raise HTTPException(status_code=409, detail="本案仍有分析任务运行；请先等待或停止任务，再更改案件地点")
+        citations = db.exec(select(LegalCitation).where(LegalCitation.case_id == case_id)).all()
+        had_prior_work = bool(
+            citations
+            or case.plan_markdown
+            or case.application_markdown
+            or any(task.task_kind != "group_reply" for task in tasks)
+        )
         case.region_code = region_code
+        if had_prior_work:
+            for citation in citations:
+                citation.needs_verification = True
+                if "地点已变更" not in (citation.conclusion or ""):
+                    citation.conclusion = f"[案件地点已变更，待重新检索] {citation.conclusion}".strip()
+                db.add(citation)
+            case.plan_markdown = None
+            case.application_markdown = None
+            case.status = "intake"
+            case.lifecycle_stage = "案件地点已变更，等待重新分析"
+            case.halted = False
+            case.region_reanalysis_required = True
         case.updated_at = now_iso()
         db.add(case)
         write_audit(
@@ -242,7 +271,12 @@ def update_case_region(case_id: str, body: CaseRegionUpdate) -> dict:
             case_id=case.id,
             actor="user",
             action="case_region_updated",
-            payload={"old_region_code": previous, "region_code": region_code},
+            payload={
+                "old_region_code": previous,
+                "region_code": region_code,
+                "requires_reanalysis": had_prior_work,
+                "invalidated_citation_count": len(citations) if had_prior_work else 0,
+            },
             commit=False,
         )
         db.commit()
@@ -355,13 +389,23 @@ async def start_case_pipeline(case_id: str, request: Request) -> dict:
         parsed_rows = [row for row in evidence_rows if (row.raw_text or "").strip()]
         if not parsed_rows:
             raise HTTPException(status_code=400, detail="请先上传至少一份可提取文本的证据材料")
-        ensure_intake(db, case.id, request.app.state.engine.enqueue_task)
+        was_region_reanalysis = bool(case.region_reanalysis_required)
+        if was_region_reanalysis:
+            scheduled = schedule_user_workflow(db, case, request.app.state.engine.enqueue_task)
+            if scheduled is None:
+                raise HTTPException(status_code=409, detail="本案仍有分析任务运行；请等待任务结束后再启动地点变更后的重新分析")
+        else:
+            ensure_intake(db, case.id, request.app.state.engine.enqueue_task)
         write_audit(
             db,
             case_id=case.id,
             actor="user",
             action="analysis_started",
-            payload={"evidence_count": len(parsed_rows)},
+            payload={
+                "evidence_count": len(parsed_rows),
+                "region_code": case.region_code,
+                "after_region_change": was_region_reanalysis,
+            },
         )
         db.refresh(case)
         return case_detail(db, case)
@@ -377,10 +421,13 @@ async def resume_case_pipeline(case_id: str, request: Request) -> dict:
             raise HTTPException(status_code=409, detail="本案已完成审核，不能恢复运行")
         if not case.halted:
             raise HTTPException(status_code=409, detail="本案当前没有已停止的运行")
-        if case.status == "intake":
+        if case.region_reanalysis_required:
+            if schedule_user_workflow(db, case, request.app.state.engine.enqueue_task) is None:
+                raise HTTPException(status_code=409, detail="本案仍有分析任务运行；等待结束后再启动地点变更后的重新分析")
+        elif case.status == "intake":
             ensure_intake(db, case.id, request.app.state.engine.enqueue_task)
-        else:
-            schedule_user_workflow(db, case, request.app.state.engine.enqueue_task)
+        elif schedule_user_workflow(db, case, request.app.state.engine.enqueue_task) is None:
+            raise HTTPException(status_code=409, detail="本案仍有分析任务运行；等待结束后再恢复")
         db.refresh(case)
         return case_detail(db, case)
 
@@ -412,7 +459,7 @@ async def load_supplement(case_id: str, request: Request) -> dict:
         )
         db.commit()
         db.refresh(case)
-        schedule_supplement_wave(db, case, request.app.state.engine.enqueue_task)
+        schedule_case_followup(db, case, request.app.state.engine.enqueue_task)
         db.refresh(case)
         return case_detail(db, case)
 

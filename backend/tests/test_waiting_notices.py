@@ -83,7 +83,11 @@ async def test_user_upload_sends_a_fresh_resume_notice(tmp_path):
         await _upload(client, case_id, "当事人补充说明.md", "这是当事人另行上传的说明，不是演示补充包。\n")
         await _submit_open_actions(client, case_id, "已上传")
         messages = await _messages(client, case_id)
-        resumes = [item for item in messages if "已经收下" in item["body"]]
+        resumes = [
+            item
+            for item in messages
+            if (item.get("dedupe_key") or "").startswith(f"resume:{case_id}:")
+        ]
         assert len({item["dedupe_key"] for item in resumes}) >= 2
         assert all(item["proactive"] is True for item in resumes)
 
