@@ -1,6 +1,6 @@
 # 开源 Agent 项目核验与差距
 
-核验日期：2026-12-08。功能描述来自各项目公开 README；这份对照不代表对所有项目进行了安装或安全评测。许可证以仓库当前 LICENSE 文件及项目明确的例外条款为准。A-leggo Efango 的实现为独立代码，没有从下列仓库复制代码。
+核验日期：2026-12-08。参考能力来自仓库公开资料及表中链接的源码路径；未对所有项目完整安装或进行安全评测。许可证以对应仓库 LICENSE 与项目明确的例外条款为准。A-leggo 将这些项目作为架构参考，当前实现独立编写，未将其代码作为依赖或复制实现文件。
 
 ## 项目与许可证
 
@@ -22,38 +22,35 @@
 - [CopilotKit/OpenBot LICENSE](https://github.com/CopilotKit/OpenBot/blob/main/LICENSE)、[README 的 Intelligence 许可说明](https://github.com/CopilotKit/OpenBot#licensing)
 - [OnlyTerp/opengrok LICENSE](https://github.com/OnlyTerp/opengrok/blob/main/LICENSE)
 
-## A-leggo Efango 当前能力
+## A-leggo Efango 当前能力与参考能力对照
 
-| 能力 | 当前状态 | 与上述项目 README 描述的差距 |
-| --- | --- | --- |
-| Bot 创建与自主分工 | 已实现法律案卷专属 Bot、子 Bot 和首个任务原子创建与自动排队；可由获准 Bot 创建下级 Bot，最多两层、每案最多 5 个增补 Bot，工具权限受父级限制。 | 没有本机 CLI Agent 适配或按 Bot 选择独立模型/电脑。 |
-| Bot 群聊 | 用户或获准 Bot 可建命名群。默认全员各回复一次；另有接力模式，当前 Bot 明确移交给未参与成员，单个触发消息最多由 3 名 Bot 回复。后续任务依赖前一回复完成，系统校验群组代数、成员状态、目标去重、队列和消息预算。普通 Bot 发言不递归唤醒成员。 | 这是本项目独立实现的有限接力；不支持 Codync README 提及的三轮通用 Bot 对话或无界多轮，也没有跨群消息网络。 |
-| OCR 与案卷文件 | 已实现本机离线中文图片/扫描 PDF OCR、置信度提示和原件核对；用户明确选择或拖入文件，Bot 可在案卷内检索材料。 | 没有逐行 OCR 校正界面；Bot 不能扫描本机目录、操控桌面或直接访问宿主机文件。 |
-| 记忆 | Bot 可提出本案专属连续性笔记；只有用户批准后，才会向同一个案卷内同一个 Bot 的后续任务注入。记录来源任务、版本、内容 hash 和审核状态；候选文本按不可信参考材料处理。 | 没有自动写入或跨案个人记忆、长期云同步、记忆搜索/压缩/撤销历史。 |
-| 定时任务 | 有固定与自定义只读巡检、手动立即运行和提醒；重启后可从本机数据库恢复。 | 后端必须运行；关机期间不执行，没有邮件、webhook 或 SaaS 事件触发器。 |
-| 桌面、手机和沙盒 | 有响应式 Web 界面，本机文件通过浏览器选择/拖放送入本机案卷。 | 仅接受本机回环访问；没有手机远程接入、原生客户端、每 Bot VM/容器、浏览器/终端/电脑控制或加密中继。 |
-| 外部连接器 | 法律工具限定于本案材料、劳动法规库和内部任务。 | 没有 OAuth SaaS、Composio 集成目录或通用 MCP 客户端。 |
-| 安全与审计 | 工具 allowlist/denylist、法律审查门禁、任务/工具审计、循环地址和来源限制。 | 当前是本机单用户版本；没有账号/租户隔离和外部操作连接器的逐项审批。 |
+下表记录本项目真实代码路径、功能边界和可重复的验证入口。参考项目描述以对应仓库公开资料为准；它们并非 A-leggo 的运行依赖。
 
-## 源码实现检查
+| 能力 | A-leggo 实现 | 当前完成状态与主要差距 | 验证入口 |
+| --- | --- | --- | --- |
+| Bot 创建与层级 | `backend/app/routers/bot_features.py`、`backend/app/tools/registry.py` | 已支持法律案卷内创建受限子 Bot 和首个任务原子排队；限制两层与每案 5 个增补 Bot。无 CLI Agent 接入、公开 Bot 市集或跨案 Bot 账户。 | 后端动态 Bot/权限回归测试。 |
+| Bot 群聊 | 案卷级群组服务与 Bot 任务队列；群聊面板 | 支持全员一轮和有限显式接力，服务端校验群代数、重复成员、任务状态与预算；不做跨组织群聊或无限多轮。 | 后端群聊接力与防循环测试。 |
+| 记忆与审核 | Bot 记忆候选写入案卷数据库，人工批准后仅注入同案同 Bot 后续上下文 | 保留来源任务/审核状态，按不可信参考材料处理；不作为证据或法律依据。无跨案个人记忆、云同步、语音/视频记忆。 | 后端记忆审批与隔离测试。 |
+| OCR 与案卷材料 | `backend/app/routers/cases.py`、案卷文件处理服务 | 用户选择文件后进行本机 OCR 和案卷检索；保留上传限制和人工对照提示。不读取未授权的本机目录。 | 后端 OCR、文件导入限制测试。 |
+| Bot 隔离电脑 | `backend/app/services/bot_computer_runtime.py`、`backend/app/routers/bot_computers.py`；`frontend/components/BotComputerWorkspace.tsx` | 每个案卷 + Bot 有独立工作卷和进程边界。rootless Docker 持久容器优先；本机 bubblewrap 提供逐命令隔离回退。命令按 argv 白名单执行，无 shell、网络、宿主机目录挂载、图形桌面或浏览器。 | `backend/tests/test_bot_computer_runtime.py`、`test_bot_computer_api.py`，包含隔离、读写、SSE 输出和生命周期。 |
+| MCP 与 OAuth | `backend/app/services/connectors_runtime.py`、`backend/app/routers/connectors_runtime.py`；`frontend/components/ConnectorManager.tsx` | Streamable HTTP 工具发现、案卷 + Bot 分配、调用、超时/错误隔离、人工审批、审计和 OAuth PKCE 授权、加密 token 存储/刷新/撤销已实现。只支持 Streamable HTTP，不支持 stdio；无 Composio/1,400+ SaaS 目录。真实外部连接器需用户环境密钥。 | `backend/tests/test_connectors_runtime.py` 用本地 Mock MCP/OAuth 服务跑集成链路。 |
+| 手机配对 | `backend/app/services/device_pairing.py`、`backend/app/routers/device_pairing.py`；`frontend/components/DevicePairingPanel.tsx`、`MobileRemoteView.tsx` | 短时一次性配对码/二维码、设备绑定、案卷与权限 scope、token 刷新、心跳、远程消息/审批、设备吊销均已实现。需要 HTTPS 反向代理；设备不是用户账号。 | `backend/tests/test_device_pairing.py`、`test_remote_access.py`，含鉴权、来源、刷新和撤销。 |
+| Routines | `backend/app/services/bot_features.py`、`backend/app/models_routine_runs.py`、`frontend/components/BotRoutineManager.tsx` | 固定/自定义只读检查、手动/定时运行、结果和错误历史、超时及进程恢复可用。应用关闭时不运行，无外部 webhook 或云调度。 | `backend/tests/test_routine_run_history.py`。 |
+| 交互式文书 Pages | `backend/app/services/artifact_versions.py`、`backend/app/routers/artifact_versions.py`、`frontend/components/ArtifactWorkspace.tsx` | 支持指定文书版本、差异、来源/作者/hash 和审计；修改后律师复核状态会失效。不是任意 HTML Pages 发布系统。 | `backend/tests/test_artifact_versions.py`。 |
+| 执行可视化/审批 | `backend/app/routers/stream.py`、电脑作业和 MCP 审批模型；活动时间线与面板组件 | 任务状态、工具调用结果、电脑输出与连接器审批可见；写操作有人工门控。无外发消息、付款、发布等第三方业务动作。 | 电脑 API SSE 与 MCP 审批集成测试。 |
+| 单用户/云工作区 | SQLite、本机上传和工作区；手机配对仅作为带 scope 的设备凭据 | 本机单用户应用；没有账户、团队/租户权限和托管云运行。也没有图形虚拟机、桌面浏览器、原生手机 App、会议/语音。 | 不适用；对应能力未实现，不以模拟 UI 冒充。 |
 
-本轮查看了公开实现路径，并用它们来校正系统边界和任务生命周期；下面是设计对照，不是从这些仓库复制代码。
+## 参考架构如何影响本项目
 
-- **群聊路由与防循环。** [OpenMausBot 群聊路由](https://github.com/milind-soni/OpenMausBot/blob/main/src/lib/group-routing.ts)把 `everyone`、`mentions`、`auto`、`lead` 路由分开；[回合上限](https://github.com/milind-soni/OpenMausBot/blob/main/server/room-round-turns.ts)限制每名成员每条消息的回答轮数；[消息预算](https://github.com/milind-soni/OpenMausBot/blob/main/server/room-post-budget.ts)限制速率并拦截没有用户参与的 Bot 环聊。[Rakazo 群消息](https://github.com/elie222/rakazo/blob/main/packages/adapters/src/bots/group-post.ts)不会因为 Bot 普通发言就唤醒全组；[显式 handoff](https://github.com/elie222/rakazo/blob/main/packages/adapters/src/bots/group-handoff.ts)会明确指定接收 Bot 并建任务。A-leggo 保留全员一轮作为默认，新增接力模式：一次只排一个成员，必须显式移交，最多 3 名不同成员，后续任务等待前一个任务完成。
-- **Bot 电脑与本机文件桥。** OpenMausBot 的本机桥先验证短时授权，再按工具和路径校验；它把高权限电脑操作与 Bot 普通消息分开。Rakazo 本机控制端会校验 bearer 和 Origin，并对并发、请求大小及执行时限设上限。A-leggo 现在只做用户手动选择的文件中转与 OCR；这些实现为将来增加隔离桥提供了安全设计参考，当前仍没有电脑控制。
-- **记忆与来源可信度。** 检查到的 OpenMausBot 记忆写入采用受限文件路径、版本/hash 和原子替换，并把模型提出的记忆候选与人工核验分开。Rakazo 也按 Bot/任务作用域保存记忆并记录版本。A-leggo 采用案卷数据库保存 Bot 提议，审核通过前不会注入后续上下文；注入时作为不可信工作笔记包装，不能覆盖事实与法律依据。
-- **计划任务与工作流恢复。** Codync 将任务状态、例程和待发送结果持久化，并在重启后恢复未完成工作；本机 MCP 密钥留在宿主机。A-leggo 的定时例程保存在本机数据库，可在服务重启后恢复，但电脑关机时不会运行，也没有 webhook 或外部事件源。
-- **连接器权限。** OpenMausBot 与 Rakazo 的连接器层会分别校验 Bot 所属账户、工具/读写权限、用户批准和调用额度，并避免把令牌写入对话。A-leggo 还没有 SaaS/MCP 连接器，因此没有把法律工具的范围校验误当成外部 OAuth 权限。
+- **群聊路由和防循环：** OpenMausBot 的 `group-routing.ts`、`room-round-turns.ts` 和 `room-post-budget.ts` 将成员路由、轮次和消息预算分开；Rakazo 的 `group-post.ts` 与 `group-handoff.ts` 将普通发言与显式交接区分。本项目按案卷任务/审计模型独立实现有限接力规则，并为每案与每群设置预算。
+- **隔离电脑：** OpenMausBot 的本机桥和 Rakazo 的本地控制端体现了短期授权、路径/参数校验、请求大小与执行时限边界。本项目采用 Docker/bubblewrap 两种本地隔离驱动，命令不经过 shell，并以案卷 + Bot 为身份边界；没有照搬其桌面桥或浏览器控制代码。
+- **记忆：** 参考项目把候选内容、作用域和版本化状态分开。本项目存储在案卷数据库，保留人工审核，且把已批准笔记作为不可信材料注入，不能改变法律证据规则。
+- **OAuth/MCP：** 参考项目连接器为授权、工具声明、调用和审批分层。本项目自行实现 Streamable HTTP 客户端、PKCE、服务端加密令牌、逐 Bot 工具分配和写操作审批。未引入参考项目的 Composio 或其他第三方集成目录。
+- **手机远程：** Codync 等项目提供桌面 host 到手机的远程会话模式。本项目通过一次性配对与短效 scope token 将用户自己的部署暴露在 HTTPS 代理后；不是加密中继服务，用户需自行部署公网入口。
+- **许可证边界：** 本表列明的开源仓库作为架构与功能参考；A-leggo 没有把它们的代码作为依赖或复制其实现文件。若未来引入代码，需重新核对所选提交、完整 LICENSE、子目录例外、第三方依赖与署名义务。PolyForm Noncommercial 和 OpenMausBot Enterprise 等额外限制不应被忽略。许可证核验不授予项目商标使用权。
 
-接力群聊的约束是根据上述任务路由和防环路实现模式，按本项目现有 `AgentTask`、案卷隔离、群 generation 和审计机制单独实现的。所有移交都经过服务端校验并写审计；目标成员不能重复，旧群或重检期间的任务不能越界继续。
+## 核验与差距
 
-## 差距优先级
+在 `backend/` 运行全量后端测试：`.venv/bin/pytest -q`。在 `frontend/` 运行 `npx tsc --noEmit` 和 `npm run build`。隔离电脑 API 测试需 bubblewrap；Docker 驱动测试需可用的 rootless Docker daemon，缺少对应宿主机条件时会明确 skip。MCP/OAuth 自动集成测试启动本地 Mock 服务；它证明本地协议实现路径可跑，不证明真实第三方 OAuth provider 配置已完成。各专门测试文件见上表。
 
-1. 若要更接近通用桌面 Agent，增加本机隔离 workspace/sandbox 和可撤销的文件桥授权；当前只支持用户选择上传/下载文件，没有 OS 控制。
-2. 若接入第三方工具，建立 OAuth/MCP 连接器层，把 token 留在本机受限存储，并为每个 Bot 单独设置账户、工具和读写权限。
-3. 如果要从手机远程控制用户电脑，先实现加密配对、短期能力令牌、撤销和操作审计；当前网络边界只允许回环访问。
-4. 扩展记忆搜索、归并、更新和撤销历史时，继续保留每案隔离、来源与用户审核状态，不能把记忆升级为证据或已核实法律结论。
-5. 扩展到多人或托管部署前，先实现认证、案卷所有权、租户隔离、备份和密钥管理；当前版本是本机单用户应用。
-6. 将例程接入可靠的外部事件/云端调度前，解决服务关闭时不执行、重试去重、时区和失败恢复；目前本机服务运行期间可执行定时检查。
-
-目前可以准确说是“法律案卷垂直 Agent 工作台，具备本机文件中转、离线 OCR、多 Bot 案卷协作与定时巡检”。现阶段不能称作通用 Grok Bot 的完整替代品，也不能宣称整体功能达到 95% 等同。
+已覆盖法律垂直 Agent 的对话交办、受限 Bot 层级、案卷内群聊、人工审核记忆、OCR、定时检查、文书版本和本机隔离工具。仍缺图形云桌面/浏览器、外部 MCP stdio transport、语音/会议、集成目录、跨设备云记忆、多用户组织/租户、托管事件触发与远程中继。因此当前不能诚实地声称整体产品达到 Grok Bot 95% 相似度；上表将部分模块标为已完成，只表示表中限定的本地工作流可用，不表示全产品功能等价。

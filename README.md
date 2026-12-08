@@ -12,7 +12,7 @@ AI 法律辅助参考，正式提交前建议由执业律师复核。
 
 ## Grok Bot 风格聊天
 
-交互形态参考 [xAI 对 Grok Bot 的介绍](https://grok.com/news/introducing-grok-bot)；本项目使用本机文件中转，机器人没有独立云电脑。
+交互形态参考 [xAI 对 Grok Bot 的介绍](https://grok.com/news/introducing-grok-bot)；Bot 可使用本机按案卷和 Bot 隔离的工作区，不提供云电脑或桌面浏览器。
 
 - 第一条消息会自动建立会话案卷，并根据文字中的明确线索选择案件类型；未识别时保留为综合劳动争议。
 - 回复通过 OpenAI 兼容的流式接口逐段显示。无 API Key、模型流中断、输出截断或返回异常时会明确报错，不会生成模拟回复。
@@ -31,17 +31,79 @@ AI 法律辅助参考，正式提交前建议由执业律师复核。
 
 完整能力对照、官方来源与本机中转边界见 [Grok Bot 能力对照](docs/GROK_BOT_PARITY.md)。
 
-用户提及的 OpenMausBot、nightly-labs/openbot、Rakazo、Codync、CopilotKit/OpenBot 和 OnlyTerp/opengrok 的功能、源码设计与许可证核验见[开源 Agent 项目核验与差距](docs/OPEN_SOURCE_AGENT_COMPARISON.md)。本项目不复制带有非商业许可或单独企业许可的源码，也不宣称具备尚未实现的云电脑、外部连接器、手机远程接入或跨案个人记忆。
+用户提及的 OpenMausBot、nightly-labs/openbot、Rakazo、Codync、CopilotKit/OpenBot 和 OnlyTerp/opengrok 的功能、源码设计与许可证核验见[开源 Agent 项目核验与差距](docs/OPEN_SOURCE_AGENT_COMPARISON.md)。实现按各自许可证核验后独立完成，不复制带有非商业许可或单独企业许可的源码。当前仍是本机单用户应用，没有多用户账号、租户隔离、云电脑或浏览器自动化服务。
 
 专家工作队列最多并行运行三个任务；首轮完成事实整理后，证据分析与法规检索并行推进，两项都完成后才开始对抗审查。聊天请求遇到已有协作任务时会排到当前任务之后再回复。上传单文件限制为 20MiB，批量最多 10 份、总计 40MiB；DOCX/XLSX 解压总量限制为 64MiB；PDF 最多 300 页、累计可提取文本最多 500,000 字符。扫描页及 PNG/JPEG/TIFF/WebP/BMP 图片由本机离线中文 OCR 识别；HEIC/HEIF 在受支持平台启用。每份 PDF 最多处理 30 个扫描页，图片每帧最多 2,000 万像素，单次 OCR 最长 120 秒。识别内容会标出来源、平均置信度和低置信行数，引用前须对照原件核验；OCR 未识别时仍可查看并下载原件。
 
 ### 本机文件中转
 
-Bot 没有自己的电脑或浏览器。用户通过浏览器的文件选择器或拖放，把明确选中的文件传入当前案卷；Bot 只能读取已经上传到案卷的解析文本。应用不会扫描用户电脑上的其他文件，也不会在未经用户操作时读取本地目录。下载生成的 Word 文书由用户在浏览器中发起。
+Bot 的电脑工作区在运行应用的主机上，以每个「案卷 + Bot」分开的 rootless 容器或 bubblewrap 沙盒隔离；它没有桌面浏览器，也不能扫描宿主机其他目录。用户通过浏览器的文件选择器或拖放，把明确选中的材料传入当前案卷；Bot 读取案卷中允许的文本，电脑工具只访问其独立工作区。用户可以在电脑面板中明确导入工作区文件，下载生成的 Word 文书由用户在浏览器中发起。
 
 案卷数据库和上传原件默认保存在运行应用的电脑上。启用模型功能时，聊天内容、案卷摘要和相关材料文本会发送到 `.env` 中配置的 `LLM_BASE_URL` 服务商；该服务商的隐私和数据保留规则同样适用。处理真实个人信息前，应先取得必要授权并评估所选模型服务商的数据条款。
 
-默认启动脚本会安装 RapidOCR 中文模型和 PDFium 渲染组件；OCR 在本机 CPU 上运行，不会为扫描件另行调用云端视觉 API。首次安装的 OCR 依赖下载量约 100–150 MiB，取决于平台和已缓存依赖；中文识别模型随 RapidOCR 安装包提供，后续识别无需联网。启动脚本支持 Python 3.10–3.12：Linux x86_64/aarch64（glibc 2.27 或更高）、macOS 13 或更高（Intel/Apple Silicon）及 Windows x64。Linux Alpine、32 位系统和 Python 3.13 尚未列入 OCR 支持范围。HEIC/HEIF 解码器会在上述平台自动安装；其他未列入的平台请先转换为 JPEG/PNG。一次 Linux x86_64 安装后的整个后端虚拟环境约占 548 MiB，其中包括 OCR、模型运行时与应用其他依赖；实际空间依平台而异。默认脚本只监听本机回环地址，数据写入本机 SQLite 和 `backend/data/uploads/`。聊天记录、案卷、原始材料可在案卷页永久删除；删除会一并清理本机上传原件与关联记录，因案卷已被清除而不保留可关联案件的审计行。当前版本适用于单用户本机试用；没有账户登录和租户隔离，启动脚本会拒绝绑定局域网或公网地址，API 也会拒绝非本机连接、非本机 Host 和跨站写入请求。不要把它放到反向代理或多人共享的公网服务后面。要部署给不同客户使用，需先补齐认证、客户数据隔离、加密、备份和运维配置。
+默认启动脚本会安装 RapidOCR 中文模型和 PDFium 渲染组件；OCR 在本机 CPU 上运行，不会为扫描件另行调用云端视觉 API。首次安装的 OCR 依赖下载量约 100–150 MiB，取决于平台和已缓存依赖；中文识别模型随 RapidOCR 安装包提供，后续识别无需联网。启动脚本支持 Python 3.10–3.12：Linux x86_64/aarch64（glibc 2.27 或更高）、macOS 13 或更高（Intel/Apple Silicon）及 Windows x64。Linux Alpine、32 位系统和 Python 3.13 尚未列入 OCR 支持范围。HEIC/HEIF 解码器会在上述平台自动安装；其他未列入的平台请先转换为 JPEG/PNG。一次 Linux x86_64 安装后的整个后端虚拟环境约占 548 MiB，其中包括 OCR、模型运行时与应用其他依赖；实际空间依平台而异。默认脚本只监听本机回环地址，数据写入本机 SQLite 和 `backend/data/uploads/`。聊天记录、案卷、原始材料可在案卷页永久删除；删除会一并清理本机上传原件、隔离电脑工作区和关联记录，因案卷已被清除而不保留可关联案件的审计行。当前是单用户本机应用；本机所有者可为手机生成短时配对码，并按案卷及权限范围授权远程访问。没有账户登录或租户隔离。`start.sh` 和 `start.bat` 始终只监听本机回环地址；远程使用必须放在 HTTPS 反向代理之后，不能直接公开 `0.0.0.0` 监听端口。
+
+### Bot 电脑、MCP 连接器与手机配对
+
+- 每个 Bot 在每个案卷中拥有独立工作区。运行时优先使用可访问的 rootless Docker；没有 rootless Docker 时使用本机 bubblewrap 隔离进程。Docker 模式保留容器与卷，bubblewrap 模式保留工作区文件并逐命令隔离。电脑支持启动、暂停、恢复、销毁、命令输出和文件管理；默认不允许 Bot 自主调用电脑工具，用户可为运行中的 Bot 单独启用。电脑命令和文件 API 都绑定案卷与 Bot；工作区网络不可用，命令和输出受时长、字节数限制。
+- MCP 连接器目前使用标准 Streamable HTTP transport，不支持 stdio。工具发现和调用受案卷、Bot 授权控制；写入工具需用户审批。OAuth 授权凭证在 SQLite 中以 `MCP_CONNECTOR_ENCRYPTION_KEY` 加密，第三方 Client ID/Secret 只从服务器环境变量读取。连接器 endpoint 由本机所有者配置，但请求由后端发出；请只登记信任的服务，私网 HTTPS endpoint 也会被访问。当前部署是单用户信任模型，不适合让不可信用户注册连接器。保存加密密钥时请妥善备份；更换密钥后，已有令牌无法解密。
+- 手机配对由本机所有者发起：选择案卷和权限后生成短时一次性二维码；设备令牌绑定这些案卷与权限，并可在配对管理界面吊销。远程控制要求 HTTPS、受信 Host、CORS 来源和已配对令牌。设备配对不是用户账号系统；电脑关闭或网络不可达时无法访问。
+
+### HTTPS 反向代理部署
+
+本节适用于同一台 Linux 主机上的 Caddy 和应用进程。Caddy 负责自动 TLS，前端和后端仍只绑定 `127.0.0.1`。示例域名替换为你自己的真实域名：
+
+```caddyfile
+efango.example.com {
+    handle /api/* {
+        reverse_proxy 127.0.0.1:8000
+    }
+    handle /health {
+        reverse_proxy 127.0.0.1:8000
+    }
+    handle {
+        reverse_proxy 127.0.0.1:3000
+    }
+}
+```
+
+在服务进程环境中配置：
+
+```dotenv
+REMOTE_CONTROL_ENABLED=true
+REMOTE_CONTROL_PUBLIC_BASE_URL=https://efango.example.com
+REMOTE_CONTROL_API_BASE_URL=https://efango.example.com
+REMOTE_CONTROL_ALLOWED_HOSTS=efango.example.com
+REMOTE_CONTROL_ALLOWED_ORIGINS=https://efango.example.com
+REMOTE_CONTROL_TRUSTED_PROXY_IPS=127.0.0.1,::1
+DEVICE_PAIRING_SECRET=替换为至少32字节的随机秘密
+MCP_CONNECTOR_ENCRYPTION_KEY=替换为持久保存的Fernet密钥
+MCP_OAUTH_REDIRECT_URI=https://efango.example.com/api/connectors/oauth/callback
+```
+
+可用 `backend/.venv/bin/python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())'` 生成 Fernet 密钥；配对秘密请用密码管理器或操作系统安全随机源生成。每个 OAuth 连接器使用的 `*_CLIENT_ID` 和 `*_CLIENT_SECRET` 变量名在连接器配置中填写，并将对应值只放进后端进程环境。
+
+安装 Python 和 Node 依赖后，在 `frontend/` 中构建本机所有者工作台：
+
+```bash
+NEXT_PUBLIC_API_BASE=http://127.0.0.1:8000 npm run build
+```
+
+从运行应用的这台电脑打开 `http://127.0.0.1:3000` 来管理案卷、连接器和配对设备。配对管理 API 只接受本机请求，不能经公开域名或反向代理创建、查看或吊销设备。Caddy 的公网入口用于 OAuth 回调和已配对手机访问；二维码内会带入 `REMOTE_CONTROL_API_BASE_URL`，所以手机端不依赖此本机 `NEXT_PUBLIC_API_BASE`。
+
+前端生产服务器和后端的示例命令如下：
+
+```bash
+# backend/ 目录；反向代理是 127.0.0.1 上的 Caddy
+.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-proxy-headers
+
+# frontend/ 目录
+npm run start -- --hostname 127.0.0.1 --port 3000
+```
+
+这里需要 `--no-proxy-headers`：应用自行校验 Caddy 发来的 `X-Forwarded-Host` 和 `X-Forwarded-Proto`，并用 `REMOTE_CONTROL_TRUSTED_PROXY_IPS` 对照直接连接它的代理 IP。若代理运行在另一主机或容器网络，填入实际代理源 IP/CIDR；不要信任整个公网或局域网网段。Caddy 应覆盖并清理客户端自带的 `X-Forwarded-Host`、`X-Forwarded-Proto`，只允许 HTTPS 入口。`REMOTE_CONTROL_PUBLIC_BASE_URL` 是二维码打开的前端地址；`REMOTE_CONTROL_API_BASE_URL` 是手机访问的 API 地址，本例同域，因此相同。跨域拆分前后端时，两者都要使用 HTTPS，并把相应域名加入 `REMOTE_CONTROL_ALLOWED_HOSTS` 与 `REMOTE_CONTROL_ALLOWED_ORIGINS`。
+
+远程部署前还需配置稳定的 SQLite 数据目录、上传和 Bot 工作区备份，以及 rootless Docker 或 bubblewrap。rootless Docker 通常使用用户级 Unix socket；如默认 `/var/run/docker.sock` 不是 rootless daemon，请把 `BOT_COMPUTER_DOCKER_HOST` 设为实际用户 socket 路径。MCP `client_secret_env` 指向的值只从后端进程环境读取；Client ID 可保存为公开标识，也可通过 `client_id_env` 从环境读取。本机启动脚本不会启动 Caddy、不会创建 TLS 证书，也不会绑定公网地址；勿通过把 `HOST` 改成 `0.0.0.0` 来绕过限制。
 
 ## 目录
 
@@ -57,16 +119,17 @@ aleggo-efango/
     app/
       main.py config.py db.py models.py schemas.py
       llm_client.py sse.py event_engine.py message_bus.py audit.py law_kb.py limits.py
+      models_artifacts.py models_computers.py models_connectors.py models_pairing.py
       agents/          # 五个内置身份 + spawned 运行器，prompts/ 五个独立文件
       tools/           # 平台工具，执行时校验允许列表和拒绝列表
-      services/        # 案卷、交付、策略、演示、校验
-      routers/         # cases chat evidence actions stream audit strategy health bots
+      services/        # 案卷、交付、策略、隔离电脑、MCP/OAuth、设备配对
+      routers/         # 案卷、聊天、证据、Bot 电脑、连接器、配对、产物版本
     data/labor_law_kb.json
     data/efango.db     # 运行后生成
     tests/
     requirements.txt
   frontend/
-    app/ components/ lib/
+    app/ components/ lib/ # 工作台、Bot 电脑、连接器、设备配对、产物版本与活动时间线
 ```
 
 ## 实现要点
@@ -91,7 +154,7 @@ aleggo-efango/
 .venv/bin/python -m pytest -q
 ```
 
-R2 基线在交接记录中的回归结果为 **60 passed**；该记录早于本次 Grok Bot 改造。
+2026-12-08 本轮后端全量回归：**116 passed**。本轮前端 `npx tsc --noEmit` 与 `npm run build` 均通过，构建生成 `/` 与 `/remote` 页面。模块级验证方式见 [Grok Bot 能力对照](docs/GROK_BOT_PARITY.md)。
 
 覆盖：五名专员经消息总线协作并在初始材料上进入 `waiting_user`；重启后 SQLite 仍有案卷、消息、事实和审计；补件后审查通过并生成带免责声明和法条原文的方案与申请书；策略审核与回滚；无 Key 时不崩溃；动态专员实际接任务，越权、冒用内置身份和人数上限被拒绝；主动消息在用户未发言时落库且 SSE 可重放；PDF 解析失败会要求可检索文本；法条与知识库不一致不能成为已确认出处或签发终稿；补件不重复同一主动消息和未关闭待办；轮次上限与任务超时会停止并通知；SSE 缺口先回源再续订；未授权专员不能检索或写事实；停止运行会落盘。
 
@@ -101,7 +164,7 @@ R2 基线在交接记录中的回归结果为 **60 passed**；该记录早于本
 cd frontend && npx tsc --noEmit && npm run build
 ```
 
-R2 基线交接记录中的前端类型检查和构建均通过；该记录早于本次 Grok Bot 改造。
+本轮前端 TypeScript 检查和生产构建均通过，详情见上方验证记录。
 
 ## 配置并启动
 
@@ -129,7 +192,7 @@ LLM_MODEL=gpt-4o-mini
 
 数据库文件是 `backend/data/efango.db`。首版用 SQLModel `create_all` 建表。以后迁到 Postgres 时，把 `DATABASE_URL` 换成对应连接串即可。时间按 Asia/Shanghai 显示。
 
-CORS 只放开 `http://127.0.0.1:3000` 和 `http://localhost:3000`。
+本机模式默认只允许 `http://127.0.0.1:3000` 和 `http://localhost:3000`；启用手机远程访问时，须按 HTTPS 反向代理部署章节配置准确的允许 Host、Origin 和受信代理。
 
 ## Round 1.1
 

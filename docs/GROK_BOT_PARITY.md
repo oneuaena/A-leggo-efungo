@@ -1,44 +1,67 @@
 # A-leggo Efango 与 Grok Bot 能力对照
 
-检查日期：2026-12-08。对照重点是劳动争议法律事务中的用户可见工作流；本表不把 Grok Bot 的通用云端运行平台和 A-leggo 的本机部署混为一谈。
+核验日期：2026-12-08。按用户明确提到的 Grok Bot 式工作区和参考开源项目，比较本项目真实落地路径、测试入口和限制。完成度按具体模块描述；不将不同产品、云端电脑、集成目录、账号体系等简单平均成百分比。当前证据不足以支持“整体达到 95%”。
 
-用户提及的 OpenMausBot、nightly-labs/openbot、Rakazo、Codync、CopilotKit/OpenBot 和 OnlyTerp/opengrok 的功能与许可证核验见[开源 Agent 项目核验与差距](OPEN_SOURCE_AGENT_COMPARISON.md)。
+## 逐模块对标
 
-## 对照表
+| 模块 | A-leggo 实现路径 | 实际完成度与边界 | 代码级验证 |
+| --- | --- | --- | --- |
+| 法律任务交办与多 Bot 协作 | `backend/app/agents/`、`backend/app/routers/bot_features.py`、案卷任务队列与 SSE；前端 `GrokBotView`、`Workspace` | 已支持从聊天进入专员工作流、阶段依赖、并行分析、停止/恢复、进度流。它是劳动争议法律 Agent，不是任意任务的通用 Agent 平台。 | `backend/tests/` 中工作流与回归用例；全量命令见下方。 |
+| Bot 自主创建与层级 | `backend/app/tools/registry.py`、`backend/app/routers/bot_features.py` | 获准 Bot 可创建受限子 Bot 并自动排队；父级权限向下限制，最多两层、每案最多 5 个增补 Bot。不存在公开 Bot Marketplace。 | 原有动态 Bot 创建/工具权限后端测试。 |
+| Bot 群聊 | `backend/app/services/bot_features.py`、`backend/app/routers/bot_features.py`、工作台群聊面板 | 案卷内命名群、全员一轮和显式接力均可用；接力最多 3 名成员，需前一任务完成后才派下一位，并有防循环、去重和预算限制。 | 原有群聊接力、成员边界和任务队列后端测试。 |
+| 案卷记忆 | Bot 记忆候选经人工审核后才写入该案卷/该 Bot 的后续上下文；审核前不注入，注入时按不可信参考材料包装。 | 已实现案卷内连续性记忆与审核状态；不跨案，不作为证据、客观事实或法律依据，也没有跨设备云记忆。 | 原有记忆审批、隔离和来源状态后端测试。 |
+| 案卷文件、检索与 OCR | `backend/app/routers/cases.py`、`backend/app/services/`、前端材料面板 | 手动选择/导入文件、中文离线 OCR、材料检索、原件下载可用；保留容量上限、置信度与原件核对提醒。浏览器上传只读取用户明确选中的文件，不扫描用户电脑。 | OCR、上传限制、材料处理相关后端测试。 |
+| 每 Bot 隔离电脑 | `backend/app/services/bot_computer_runtime.py`、`backend/app/routers/bot_computers.py`、`frontend/components/BotComputerWorkspace.tsx` | 以“案卷 + Bot”分配独立工作区。优先 rootless Docker 持久容器；否则以 bubblewrap 逐命令隔离，保留工作区。提供启动、暂停/恢复、销毁、受限 argv 命令、文件操作、状态与输出流。无 shell、桌面 GUI、图形浏览器、宿主机目录挂载或工作区网络。需本机支持 rootless Docker 或 bubblewrap。 | `backend/tests/test_bot_computer_runtime.py`（驱动/路径隔离/生命周期/超时/输出）和 `backend/tests/test_bot_computer_api.py`（真实 FastAPI API、文件、SSE、生命周期）。 |
+| MCP 与 OAuth 连接器 | `backend/app/services/connectors_runtime.py`、`backend/app/routers/connectors_runtime.py`、`frontend/components/ConnectorManager.tsx` | 案卷级服务注册、MCP 工具发现、逐 Bot 分配、权限设置、调用转发、超时/错误隔离、写调用审批、调用审计、OAuth 授权码 + PKCE、加密令牌存储、刷新、撤销与重试已实现。当前仅支持 Streamable HTTP transport；不支持 stdio，也没有 Composio/1,400+ 应用目录。后端会请求本机所有者登记的 endpoint；私网 HTTPS 地址属于明确的 owner 信任配置，不适用于不可信多租户部署。实际第三方接入需要服务 URL、OAuth Client ID/Secret 和加密密钥。 | `backend/tests/test_connectors_runtime.py` 启动本地 Mock MCP/OAuth 服务，覆盖发现、调用、OAuth、刷新/撤销及审批相关路径；不等同于真实 SaaS 供应商认证。 |
+| 手机远程配对 | `backend/app/services/device_pairing.py`、`backend/app/routers/device_pairing.py`、`backend/app/main.py` 远程访问中间件；`frontend/components/DevicePairingPanel.tsx`、`MobileRemoteView.tsx` | 已有短时一次性二维码/配对码、设备绑定、按案卷与 scope 的 access/refresh token、心跳、撤销、远程案卷消息/审批和 SSE 终止事件。通过 HTTPS 反向代理开放；这是本机所有者配对设备，不是多用户登录或多租户权限系统。 | `backend/tests/test_device_pairing.py`、`test_remote_access.py`；配对、鉴权、刷新/吊销、来源/Host 校验路径。 |
+| 计划任务与运行记录 | `backend/app/services/bot_features.py`、`backend/app/models_routine_runs.py`、`frontend/components/BotRoutineManager.tsx` | 固定/自定义案卷只读巡检、手动触发、到期运行、结果/失败历史、过期运行恢复可用。仅在应用进程运行时触发，无外部 webhook/事件源，也不提供托管云调度。 | `backend/tests/test_routine_run_history.py` 覆盖手动、定时、失败和恢复记录。 |
+| 交互式文书/产物面板 | `backend/app/services/artifact_versions.py`、`backend/app/routers/artifact_versions.py`、`frontend/components/ArtifactWorkspace.tsx` | 方案、申请书等指定案卷文书有版本、差异、来源/作者/hash 和审计；编辑会使律师复核状态失效。证据目录以当前案卷流程为准。它不是任意代码网页的托管 Pages/发布系统。 | `backend/tests/test_artifact_versions.py` 覆盖生成版本、编辑差异、哈希和审核状态重置。 |
+| 执行过程与人工审批 | `backend/app/routers/stream.py`、任务/电脑事件、MCP 审批记录；`frontend/components/TaskActivityTimeline.tsx` | 能查看任务活动、电脑命令状态/输出和待审写调用；电脑工具可由用户显式启用，MCP 写操作需批准。法律文书仍要求律师复核。没有外发消息、付款、发布等连接器动作。 | SSE 路由回归；电脑 API 测试；MCP 写操作审批测试。 |
+| 单机数据与用户体系 | 本地 SQLite、上传目录与电脑工作区；HTTPS 远程访问设置见 README | 本机单用户；手机配对增加远程访问能力，但不会创建用户账户、组织或租户，也没有用户角色/组织所有权隔离。不可作为未经改造的多人托管服务。 | 远程来源、Host、Token 和案卷 scope 测试；没有多租户测试，因当前没有多租户功能。 |
+| 通用电脑、浏览器、语音、集成目录 | 无图形桌面或浏览器控制；无语音通话、视频会议、Composio 集成目录或本机 CLI Agent 适配器。 | 缺失。Bot 的隔离电脑是命令/文件工作区，不是带显示器的 VM，也不能用它访问用户桌面。 | 不适用；没有以空壳 UI 代替实现。 |
 
-| Grok Bot 能力 | A-leggo Efango 对应实现 | 结果与边界 |
-| --- | --- | --- |
-| 在聊天中交办工作 | 明确的“帮我分析 / 整理 / 起草”等请求会交给 Efango 编排；单个 `@专员` 是有授权范围的任务，多人 `@` 会启动完整协作流程 | 已接入真实 AgentTask 工作流，不再只是单模型回答 |
-| 多专员并行及交接 | 事实整理后，证据分析与法规研究并行；两者完成后进入对抗审查、独立审查和 Efango 交付门禁 | 有依赖的阶段顺序执行；当前一个本机应用最多并行处理三个任务 |
-| 可查看进展、停止和继续 | 聊天页显示阶段与专员状态；停止会取消进行中的模型任务；可恢复暂停任务，或通过待办补件继续 | 继续动作保留案卷记录；等待用户补件时须先提交材料 |
-| 持续对话和历史 | 案件、消息、文件、专员输出保存在本机数据库；交办团队前把用户原话收录为单独的当事人主张材料；聊天上下文包含近期消息以及按当前问题检索的较早对话和材料片段；每个 Bot 可提议本案记忆，用户批准后才注入其后续任务 | 记忆按本案和 Bot 隔离并记录来源任务/版本；没有跨账户的云端个人记忆或多设备云同步 |
-| 可复用工作方式 | 用户可创建、编辑、停用 `/技能` 提示词；每案有三类固定巡检，也可创建多条自定义只读检查，编辑标题、提示词与频率，立即运行并查看状态和最近结果 | 技能和例程提示都不会授予工具；自定义例程只读取限量的案卷事实与匹配证据片段，须保持应用运行 |
-| 模板和协作 Bot | 用户可从法律场景模板创建本案 Bot；获准使用 `create_subbot` 的专员可为明确子任务自主创建子 Bot，Bot 记录与首个任务一并提交并自动排队；父子关系可追溯。最多两层、每案最多增补 5 名 | 子 Bot 权限不得超过父 Bot 白名单，父级拒绝列表向下继承；停用父 Bot 会连带停用后代并挂起任务；没有公开 Bot Marketplace |
-| Bot 群聊 | 用户或获准的 Bot 可建立本案命名群组、选择成员并发送开场问题。默认全员各回复一次；可选择接力模式，由一名成员开始、显式移交给未参与的成员，最多 3 人回复。每次移交等待前一任务完成；普通 Bot 消息不会继续派发；可看消息、任务状态、归档和恢复 | 群聊只在本案内；每群最多 6 名、每案最多 10 个启用群聊，历史保留在本机数据库；每案群聊回复队列和群消息数都有硬上限 |
-| 劳动法检索 | 法规搜索按案卷的劳动合同履行地过滤；深圳检索全国、广东和深圳已核对条文，杭州/上海仅返回全国法并展示地方覆盖提醒 | 地点未知时只检索全国法并提示补充；变更案件地点会使旧引文待重新检索、清除旧文书并要求重跑分析；工资支付暂行规定与旧 60 日仲裁时效作为待核验/历史内容，不作为已确认现行依据；条文覆盖范围见 [法规来源与地域覆盖](LEGAL_KB_COVERAGE.md) |
-| 计算机和文件 | 浏览器文件中转只上传用户明确选择/拖放的材料；支持首条消息同时附文件，后续文件可排到当前任务之后单独复核；PNG/JPEG/TIFF/WebP/BMP、受支持平台上的 HEIC/HEIF 和扫描 PDF 可由本机离线中文 OCR 提取文本；用户可下载原件和生成的草稿 | 不扫描用户电脑，也不自动控制桌面、浏览器、终端或其他应用。没有 Bot 专属云电脑；OCR 结果会标明来源、识别分数，并要求对照原件核验 |
-| 高风险操作前审批 | 终稿须经过事实/法规/对抗/独立审查门禁；仲裁申请书会校验《劳动争议调解仲裁法》第二十八条所列字段；未知信息要求标为待核验；法律文书明确需要执业律师复核 | AI 审查不是律师审签。当前没有外部发信、发布、付款或 SaaS 写入连接器，因此没有外部写操作审批流 |
-| 主动跟进与触发器 | 本机定时巡检和案件待办提醒；服务重启后可恢复数据和到期检查 | 电脑或应用关闭期间不会持续执行；没有 Slack、Teams、GitHub 等外部事件触发器 |
-| 团队聊天、会议和连接器 | 劳动法垂直专员通过案卷讨论室、用户聊天和 Bot 群聊协作 | 没有 Slack/Teams 原生群聊、会议加入、OAuth 外部连接器或跨组织权限管理 |
+## 验证方式
 
-## 本机中转边界
+在 `backend/` 执行后端全量测试：
 
-文件中转按用户选择的文件工作。服务端单文件限制为 20 MiB，一批最多 10 份、合计 40 MiB；DOCX/XLSX 解压总量限制为 64 MiB；PDF 最多 300 页、最多提取 500,000 字符；单份 PDF 最多 OCR 30 页，图片每帧限 2,000 万像素、OCR 120 秒超时。扫描件在本机通过随应用依赖安装的 RapidOCR 中文模型和 PDFium 渲染，不调用云端视觉 API；识别文本会明确标记平均置信度和低置信行数，仍须对照原件核验。OCR 支持范围为 Python 3.10–3.12、Linux x86_64/aarch64（glibc 2.27+）、macOS 13+（Intel/Apple Silicon）和 Windows x64；HEIC/HEIF 解码器在这些平台随依赖安装。上传的内容进入本机案卷后，模型只收到总量受限的相关片段；专员通过关键词工具查看更长内容时，工具结果也会作为不可信数据传入。模型服务仍会收到当前模型请求中的聊天内容、案卷摘要和相关材料文本；请按 `.env` 中配置的服务商隐私条款评估真实个人信息。
+```bash
+.venv/bin/pytest -q
+```
 
-本机版可永久删除单个案卷及其上传原件。默认启动脚本只接受回环地址，API 会拒绝非回环客户端和非本机 Host，并校验浏览器写请求来源。地点重检标志会保持到新的完整证据/法规/独立审查波次结束；此期间不允许用户或 Bot 群聊给出新的法律答复，重检中新增材料会排入后续完整波次。这个限制不提供账户或租户隔离，也不应通过反向代理暴露；多用户托管前仍需实现认证、所有权校验、密钥与备份管理。
+前端检查和生产构建：
 
-没有添加任意 shell 或未经许可的浏览器控制。若未来增加本机桌面桥，应采用用户显式选择目录、逐项最小授权、参数化命令、可预览差异、外发/覆盖/删除前确认、审计与可中止进程；不得让模型直接读取浏览器密码、Cookie 或 API token。
+```bash
+cd frontend
+npx tsc --noEmit
+npm run build
+```
 
-## 参考来源
+2026-12-08 本轮最终验证：后端全量 **116 passed**；前端 `npx tsc --noEmit` 通过，`npm run build` 通过，构建生成 `/` 与 `/remote` 页面。关键新增集成用例按模块可单独运行：
+
+```bash
+cd backend
+.venv/bin/pytest -q tests/test_bot_computer_runtime.py tests/test_bot_computer_api.py
+.venv/bin/pytest -q tests/test_connectors_runtime.py
+.venv/bin/pytest -q tests/test_device_pairing.py tests/test_remote_access.py
+.venv/bin/pytest -q tests/test_artifact_versions.py tests/test_routine_run_history.py tests/test_case_runtime_cleanup.py
+```
+
+Docker 集成测试在 rootless Docker daemon 可用时实际创建容器；不可用时会明确 skip。bubblewrap API 集成测试需要宿主机安装 `bwrap`。测试用本地 Mock MCP/OAuth server 验证协议闭环，不声称真实第三方 SaaS 已配置或已通过其认证审核。
+
+## 运行前置条件与产品边界
+
+- Bot 电脑需要宿主机可运行 rootless Docker，或安装并允许使用 `bubblewrap`；此工作区隔离不提供图形桌面和浏览器自动化。
+- MCP 第三方连接器需要填写服务端环境变量中的真实 Client ID/Secret、服务端 URL、回调 URL，并持久保管 `MCP_CONNECTOR_ENCRYPTION_KEY`。当前 transport 是 Streamable HTTP。
+- 手机远程访问需要真实 HTTPS 域名、正确配置的反向代理/允许来源和持久化 `DEVICE_PAIRING_SECRET`；配对设备继承案卷 scope，不获得账号身份。
+- 需要接入真实 LLM API 时，仍需配置 `LLM_API_KEY`、模型服务地址和模型名称；对话中的个人信息会按配置发送给该模型服务商。
+- 当前不含多用户/组织/租户、托管云电脑、图形浏览器、语音、会议接入或第三方集成目录。因此，不能据此宣称与 Grok Bot 或参考项目整体达到 95% 功能相似度。垂直法律工作流已经覆盖一部分核心交互形态，但整体产品相似度尚不能以 95% 核验。
+
+## Grok Bot 官方产品来源
 
 - xAI, [Introducing Grok Bot](https://grok.com/news/introducing-grok-bot)
 - xAI, [Grok Bot product overview](https://grok.com/product/bot)
 - xAI, [Grok Bot 101](https://grok.com/guides/bot/grok-bot-101)
 - xAI, [Grok Bot for admins](https://grok.com/guides/bot/grok-bot-for-admins)
 - xAI, [Grok Bot for legal operations](https://grok.com/guides/bot/grok-bot-for-legal-ops)
-- MCP, [Filesystem server](https://github.com/modelcontextprotocol/servers/tree/main/src/filesystem)
-- BrowserMCP, [Browser bridge](https://github.com/browsermcp/mcp)
-- IETF, [OAuth 2.0 for Native Apps (RFC 8252)](https://datatracker.ietf.org/doc/html/rfc8252)
-- IETF, [Proof Key for Code Exchange (RFC 7636)](https://datatracker.ietf.org/doc/html/rfc7636)
 
-这些来源用于产品能力比较和安全架构参考，没有直接复制外部项目代码。A-leggo 的目标是把 Grok Bot 的交办、专家协作、流程复用和主动跟进体验落在劳动争议案卷工作流中。相似度只适用于这个垂直场景的核心聊天和任务体验；不能把它说成与 Grok Bot 全产品整体达到 95% 等同，因为本项目没有专属云电脑、外部应用连接器、跨设备云记忆、会议加入、团队权限或 24/7 云执行。
+各组件仍是 AI 法律辅助。模型输出不构成法律意见、证据或律师签审；正式提交前由执业律师复核。
