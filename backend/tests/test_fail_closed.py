@@ -3,6 +3,7 @@
 import asyncio
 import json
 
+import httpx
 import pytest
 
 from app.db import session as open_session
@@ -136,6 +137,7 @@ async def test_whitespace_stop_is_a_failed_call_and_is_not_retried(monkeypatch):
             )
     use_real_llm()
     monkeypatch.setattr("app.llm_client.httpx.AsyncClient", Client)
+    monkeypatch.setenv("LLM_DISABLE_THINKING_MODE", "strict")
     monkeypatch.setenv("LLM_API_KEY", "unit-test-not-a-real-key")
     with pytest.raises(LLMError, match="空内容"):
         await LLMClient().complete_with_tools(
@@ -179,6 +181,7 @@ async def test_http_400_is_not_retried(monkeypatch):
 
     use_real_llm()
     monkeypatch.setattr("app.llm_client.httpx.AsyncClient", Client)
+    monkeypatch.setenv("LLM_DISABLE_THINKING_MODE", "strict")
     monkeypatch.setenv("LLM_API_KEY", "unit-test-not-a-real-key")
     with pytest.raises(LLMError, match="400"):
         await LLMClient().complete_with_tools(
@@ -231,6 +234,7 @@ async def test_structured_call_disables_thinking_and_drops_reasoning(monkeypatch
 
     use_real_llm()
     monkeypatch.setattr("app.llm_client.httpx.AsyncClient", Client)
+    monkeypatch.setenv("LLM_DISABLE_THINKING_MODE", "strict")
     monkeypatch.setenv("LLM_API_KEY", "unit-test-not-a-real-key")
     turn = await LLMClient().complete_with_tools(
         [{"role": "user", "content": "返回 JSON"}],
@@ -317,3 +321,47 @@ async def test_failed_model_call_notifies_and_does_not_draft(tmp_path):
         assert detail["model_status"][0]["stopped"] is True
         assert detail["deliverables_ready"] is False
         assert (await client.get(f"/api/cases/{case_id}/deliverables")).status_code == 409
+
+
+@pytest.mark.parametrize(
+    ("url", "mode", "options"),
+    [
+        ("https://api.openai.com/v1", "auto", {}),
+        ("https://api.deepseek.com.proxy.example/v1", "auto", {}),
+        ("https://api.deepseek.com/v1", "auto", {"thinking": {"type": "disabled"}}),
+        ("https://api.deepseek.com/v1", "off", {}),
+        ("https://gateway.example/v1", "strict", {
+            "thinking": {"type": "disabled"}, "reasoning_effort": "none",
+        }),
+    ],
+)
+async def test_thinking_options_for_completion_and_stream(monkeypatch, url, mode, options):
+    requests = []
+    client_type = httpx.AsyncClient
+
+    def gateway(request):
+        payload = json.loads(request.content)
+        requests.append(payload)
+        if payload.get("stream"):
+            return httpx.Response(
+                200,
+                text='data: {"choices":[{"delta":{"content":"visible","reasoning_content":"hidden"},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n',
+            )
+        return httpx.Response(200, json={"choices": [
+            {"finish_reason": "stop", "message": {"content": "visible", "reasoning_content": "hidden"}}
+        ]})
+
+    use_real_llm()
+    monkeypatch.setenv("LLM_API_KEY", "unit-test-not-a-real-key")
+    monkeypatch.setenv("LLM_BASE_URL", url)
+    monkeypatch.setenv("LLM_DISABLE_THINKING_MODE", mode)
+    monkeypatch.setattr("app.llm_client.httpx.AsyncClient", lambda **kw: client_type(
+        transport=httpx.MockTransport(gateway), **kw
+    ))
+    llm = LLMClient()
+    messages = [{"role": "user", "content": "test"}]
+    assert await llm.complete(messages, temperature=0.1, max_tokens=10) == "visible"
+    assert [part async for part in llm.stream_chat(messages)] == ["visible"]
+    assert len(requests) == 2
+    for payload in requests:
+        assert {key: payload[key] for key in ("thinking", "reasoning_effort") if key in payload} == options

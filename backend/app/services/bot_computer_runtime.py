@@ -2272,7 +2272,7 @@ def _workspace_usage(root: Path) -> tuple[int, int]:
             if path.is_file():
                 total += path.stat().st_size
                 if total > MAX_WORKSPACE_BYTES:
-                    return total
+                    return total, entries
         except (FileNotFoundError, PermissionError):
             continue
     return total, entries

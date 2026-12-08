@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
+from urllib.parse import urlsplit
 
 import httpx
 
@@ -38,6 +39,14 @@ class LLMClient:
         self.api_key = settings.llm_api_key.strip()
         self.base_url = settings.llm_base_url.rstrip("/")
         self.model = settings.llm_model
+        self.thinking_mode = settings.llm_disable_thinking_mode
+
+    def _thinking_options(self) -> dict:
+        if self.thinking_mode == "strict":
+            return {"thinking": {"type": "disabled"}, "reasoning_effort": "none"}
+        if self.thinking_mode == "auto" and urlsplit(self.base_url).hostname == "api.deepseek.com":
+            return {"thinking": {"type": "disabled"}}
+        return {}
 
     async def complete(
         self,
@@ -77,16 +86,13 @@ class LLMClient:
             "messages": messages,
             "temperature": temperature,
             "max_tokens": max_tokens,
+            **self._thinking_options(),
         }
         if tools:
             payload["tools"] = tools
             payload["tool_choice"] = tool_choice or "auto"
         if response_format:
             payload["response_format"] = response_format
-        # Structured turns must not spend the token budget on hidden reasoning.
-        # A 400 from an endpoint that rejects these fields fails the call; it is not retried.
-        payload["thinking"] = {"type": "disabled"}
-        payload["reasoning_effort"] = "none"
         headers = {
             "Authorization": f"Bearer {self.api_key}",
             "Content-Type": "application/json",
@@ -123,9 +129,8 @@ class LLMClient:
             "messages": messages,
             "temperature": temperature,
             "max_tokens": max_tokens,
+            **self._thinking_options(),
             "stream": True,
-            "thinking": {"type": "disabled"},
-            "reasoning_effort": "none",
         }
         headers = {
             "Authorization": f"Bearer {self.api_key}",

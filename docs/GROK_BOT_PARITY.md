@@ -39,7 +39,7 @@ npx tsc --noEmit
 npm run build
 ```
 
-2026-12-08 本轮验收：后端全量 **191 passed**，包括 45 个团队模板与业务领域用例，以及 rootless Docker 小镜像的 10 MiB 二进制写入/读回；前端 `npx tsc --noEmit` 通过，`npm run build` 通过，构建生成 `/` 与 `/remote` 页面。完整 CUA 桌面镜像尚未在此工作区实际构建，因此不把截图操作测试描述为容器内实机端到端验收。关键新增集成用例按模块可单独运行：
+全量回归入口为 `cd backend && .venv/bin/python -m pytest -q` 和 `cd frontend && npx tsc --noEmit && npm run build`。Docker 小镜像测试与完整 CUA 桌面镜像验收分别记录。关键集成用例按模块运行：
 
 ```bash
 cd backend
