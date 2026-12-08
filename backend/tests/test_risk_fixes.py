@@ -140,7 +140,6 @@ async def test_intake_tight_tools_and_dispatch_errors(tmp_path):
                 enqueue=lambda _tid: None,
                 task_kind="efango_gate",
                 display_name="Efango",
-                task_id="gate-dummy",
             )
             miss = execute_tool(
                 gate_ctx,
@@ -206,7 +205,6 @@ async def test_gate_blocks_premature_waiting_user(tmp_path):
                 enqueue=lambda _tid: None,
                 task_kind="efango_gate",
                 display_name="Efango",
-                task_id="gate-1",
             )
             res = execute_tool(ctx, "set_case_status", {"status": "waiting_user"})
             assert res["ok"] is False
@@ -290,7 +288,6 @@ async def test_post_war_room_addresses_multiple_challenges(tmp_path):
                 enqueue=lambda _tid: None,
                 task_kind="adversarial",
                 display_name="对抗专员",
-                task_id="adv-1",
             )
             c1 = execute_tool(
                 adv_ctx,
@@ -332,7 +329,6 @@ async def test_create_action_item_avoids_colliding_on_file_action_kind(tmp_path)
                 enqueue=lambda _tid: None,
                 task_kind="efango_close",
                 display_name="Efango",
-                task_id="close-1",
             )
             first = execute_tool(
                 ctx,

@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+from functools import wraps
+from threading import RLock
 from uuid import uuid4
 
 from sqlmodel import select
@@ -22,6 +24,23 @@ MAX_GROUP_MESSAGES = 200
 MAX_PENDING_GROUP_REPLIES_PER_CASE = 12
 MAX_GROUP_MESSAGE_CHARS = 4000
 GROUP_HISTORY_LIMIT = 30
+MAX_RELAY_RESPONDERS = 3
+REGION_REANALYSIS_PENDING_REASON = (
+    "案件地点变更后的完整法规复核尚未完成；若尚未启动，请在案卷页点击“重新启动团队分析”；"
+    "复核完成后再创建或使用 Bot 群聊。"
+)
+_group_mutation_lock = RLock()
+
+
+def _serialize_group_mutation(function):
+    """Keep per-case group quotas and one-shot dispatch coherent in one process."""
+
+    @wraps(function)
+    def wrapped(*args, **kwargs):
+        with _group_mutation_lock:
+            return function(*args, **kwargs)
+
+    return wrapped
 
 
 def group_channel(group_id: str) -> str:
@@ -34,6 +53,7 @@ def dump_group(group: BotGroup) -> dict:
         "case_id": group.case_id,
         "name": group.name,
         "purpose": group.purpose,
+        "reply_mode": group.reply_mode or "roundtable",
         "member_slugs": list(group.member_slugs or []),
         "created_by": group.created_by,
         "created_by_name": group.created_by_name,
@@ -72,6 +92,13 @@ def _active_group_members(session, group: BotGroup) -> list[str]:
     return [slug for slug in (group.member_slugs or []) if slug in active]
 
 
+def _wave_members(session, group: BotGroup, *, exclude_sender: str | None = None) -> list[str]:
+    members = [slug for slug in _active_group_members(session, group) if slug != exclude_sender]
+    if (group.reply_mode or "roundtable") == "relay":
+        return members[:1]
+    return members
+
+
 def _pending_group_reply_count(session, case_id: str) -> int:
     rows = session.exec(
         select(AgentTask).where(
@@ -91,7 +118,7 @@ def _queue_group_replies(
     *,
     exclude_sender: str | None = None,
 ) -> list[dict]:
-    members = [slug for slug in _active_group_members(session, group) if slug != exclude_sender]
+    members = _wave_members(session, group, exclude_sender=exclude_sender)
     if _pending_group_reply_count(session, group.case_id) + len(members) > MAX_PENDING_GROUP_REPLIES_PER_CASE:
         raise ValueError(f"群聊回复队列已达到每案 {MAX_PENDING_GROUP_REPLIES_PER_CASE} 个上限，请等当前回复完成")
     tasks: list[AgentTask] = []
@@ -101,6 +128,9 @@ def _queue_group_replies(
                 "group_id": group.id,
                 "trigger_message_id": trigger_message.id,
                 "group_generation": int(group.generation or 0),
+                "visited_slugs": [slug],
+                "handoff_count": 0,
+                "handoff_used": False,
             },
             ensure_ascii=False,
         )
@@ -110,11 +140,19 @@ def _queue_group_replies(
             agent_id=slug,
             task_kind="group_reply",
             input_ref=input_ref,
-            expected_output="阅读本群限长历史，仅对触发消息发出一条简短群内回复。",
+            expected_output=(
+                "阅读本群限长历史，仅对触发消息发出一条简短群内回复；接力群可显式移交给一名尚未参与的成员。"
+                if (group.reply_mode or "roundtable") == "relay"
+                else "阅读本群限长历史，仅对触发消息发出一条简短群内回复。"
+            ),
+            commit=False,
         )
         tasks.append(task)
+    if tasks:
+        session.commit()
         if enqueue is not None:
-            enqueue(task.id)
+            for task in tasks:
+                enqueue(task.id)
     return [_task_dump(task, trigger_message.id) for task in tasks]
 
 
@@ -129,6 +167,7 @@ def _task_dump(task: AgentTask, trigger_message_id: str, reply_message_id: str |
     }
 
 
+@_serialize_group_mutation
 def create_bot_group(
     session,
     *,
@@ -139,14 +178,20 @@ def create_bot_group(
     created_by: str,
     creator_name: str | None = None,
     initial_message: str = "",
+    reply_mode: str = "roundtable",
     enqueue=None,
 ) -> dict:
     case = session.get(Case, case_id)
     if case is None or case.status == "deleting":
         return {"ok": False, "reason": "案件不存在"}
+    session.refresh(case)
+    if case.region_reanalysis_required:
+        return {"ok": False, "reason": REGION_REANALYSIS_PENDING_REASON}
     clean_name = (name or "").strip()
     clean_purpose = (purpose or "").strip()
     clean_initial = (initial_message or "").strip()
+    if reply_mode not in {"roundtable", "relay"}:
+        return {"ok": False, "reason": "群聊回复模式无效"}
     if not clean_name or len(clean_name) > 80:
         return {"ok": False, "reason": "群聊名称长度必须为 1–80 个字符"}
     if len(clean_purpose) > 500:
@@ -166,6 +211,8 @@ def create_bot_group(
         return {"ok": False, "reason": "本案已有同名群聊"}
     if clean_initial:
         replies = [slug for slug in members if created_by == "user" or slug != created_by]
+        if reply_mode == "relay":
+            replies = replies[:1]
         if _pending_group_reply_count(session, case_id) + len(replies) > MAX_PENDING_GROUP_REPLIES_PER_CASE:
             return {
                 "ok": False,
@@ -176,6 +223,7 @@ def create_bot_group(
         case_id=case_id,
         name=clean_name,
         purpose=clean_purpose,
+        reply_mode=reply_mode,
         member_slugs=members,
         created_by=created_by,
         created_by_name=creator_name or created_by,
@@ -188,7 +236,13 @@ def create_bot_group(
         case_id=case_id,
         actor=created_by,
         action="bot_group_created",
-        payload={"group_id": group.id, "name": clean_name, "member_slugs": members, "purpose": clean_purpose},
+        payload={
+            "group_id": group.id,
+            "name": clean_name,
+            "member_slugs": members,
+            "purpose": clean_purpose,
+            "reply_mode": reply_mode,
+        },
         commit=False,
     )
     session.commit()
@@ -227,6 +281,7 @@ def create_bot_group(
     return {"ok": True, "group": dump_group(group), "initial_message": initial_payload, "tasks": tasks}
 
 
+@_serialize_group_mutation
 def post_bot_group_message(
     session,
     *,
@@ -253,6 +308,8 @@ def post_bot_group_message(
     session.refresh(case)
     if group.status != "active" or case.status == "deleting":
         return {"ok": False, "reason": "案件不存在"}
+    if case.region_reanalysis_required:
+        return {"ok": False, "reason": REGION_REANALYSIS_PENDING_REASON}
     if expected_generation is not None and int(group.generation or 0) != expected_generation:
         return {"ok": False, "reason": "群聊已归档并恢复，取消归档前的迟到回复"}
     clean_body = (body or "").strip()
@@ -271,7 +328,7 @@ def post_bot_group_message(
         return {"ok": False, "reason": f"每个群聊最多保留 {MAX_GROUP_MESSAGES} 条消息"}
     members = _active_group_members(session, group) if trigger_replies else []
     if trigger_replies:
-        members = [slug for slug in members if slug != exclude_sender]
+        members = _wave_members(session, group, exclude_sender=exclude_sender)
         if _pending_group_reply_count(session, case_id) + len(members) > MAX_PENDING_GROUP_REPLIES_PER_CASE:
             return {
                 "ok": False,
@@ -310,6 +367,142 @@ def post_bot_group_message(
             exclude_sender=exclude_sender,
         )
     return {"ok": True, "message": message_payload(message, sender_name), "tasks": tasks}
+
+
+@_serialize_group_mutation
+def handoff_group_reply(
+    session,
+    *,
+    case_id: str,
+    task_id: str,
+    sender_slug: str,
+    target_slug: str,
+    reason: str,
+) -> dict:
+    """Queue one explicit, bounded relay from the currently running group task."""
+    source = session.get(AgentTask, task_id)
+    if source is None:
+        return {"ok": False, "reason": "找不到当前群聊回复任务"}
+    session.refresh(source)
+    if (
+        source.case_id != case_id
+        or source.agent_id != sender_slug
+        or source.task_kind != "group_reply"
+        or source.status != "running"
+    ):
+        return {"ok": False, "reason": "只能从当前运行中的本案群聊回复任务移交"}
+    try:
+        details = json.loads(source.input_ref or "{}")
+    except json.JSONDecodeError:
+        return {"ok": False, "reason": "当前群聊回复任务状态无效"}
+    group_id = details.get("group_id")
+    trigger_id = details.get("trigger_message_id")
+    visited = details.get("visited_slugs")
+    if not isinstance(group_id, str) or not isinstance(trigger_id, str) or not isinstance(visited, list):
+        return {"ok": False, "reason": "当前群聊回复任务缺少接力状态"}
+    group = session.get(BotGroup, group_id)
+    trigger = session.get(Message, trigger_id)
+    case = session.get(Case, case_id)
+    if group is not None:
+        session.refresh(group)
+    if case is not None:
+        session.refresh(case)
+    if (
+        group is None
+        or group.case_id != case_id
+        or group.status != "active"
+        or (group.reply_mode or "roundtable") != "relay"
+        or int(group.generation or 0) != int(details.get("group_generation") or 0)
+        or case is None
+        or case.status == "deleting"
+        or case.region_reanalysis_required
+        or trigger is None
+        or trigger.case_id != case_id
+        or trigger.channel != group_channel(group_id)
+        or sender_slug not in (group.member_slugs or [])
+        or not _active_definitions(session, case_id).get(sender_slug)
+    ):
+        return {"ok": False, "reason": "群聊已不可用，或此群没有启用接力回复"}
+    if details.get("handoff_used"):
+        return {"ok": False, "reason": "每名成员在一次接力中只能移交一次"}
+    handoff_count = details.get("handoff_count", 0)
+    if not isinstance(handoff_count, int) or isinstance(handoff_count, bool):
+        handoff_count = 0
+    if len(visited) >= MAX_RELAY_RESPONDERS or handoff_count >= MAX_RELAY_RESPONDERS - 1:
+        return {"ok": False, "reason": f"本次接力最多由 {MAX_RELAY_RESPONDERS} 名成员回复，已达到上限"}
+    target_slug = (target_slug or "").strip()
+    active = _active_definitions(session, case_id)
+    if target_slug not in (group.member_slugs or []) or target_slug not in active:
+        return {"ok": False, "reason": "移交对象必须是本群启用中的成员 Bot"}
+    if target_slug in visited:
+        return {"ok": False, "reason": "移交对象已经参与过本次接力"}
+    pending = _pending_group_reply_count(session, case_id)
+    if pending + 1 > MAX_PENDING_GROUP_REPLIES_PER_CASE:
+        return {"ok": False, "reason": f"群聊回复队列已达到每案 {MAX_PENDING_GROUP_REPLIES_PER_CASE} 个上限"}
+    group_messages = session.exec(
+        select(Message).where(Message.case_id == case_id, Message.channel == group_channel(group_id))
+    ).all()
+    pending_group_tasks = session.exec(
+        select(AgentTask).where(
+            AgentTask.case_id == case_id,
+            AgentTask.task_kind == "group_reply",
+            AgentTask.status.in_(["queued", "running", "waiting_dep"]),
+        )
+    ).all()
+    pending_for_group = 0
+    for row in pending_group_tasks:
+        try:
+            if json.loads(row.input_ref or "{}").get("group_id") == group_id:
+                pending_for_group += 1
+        except json.JSONDecodeError:
+            continue
+    if len(group_messages) + pending_for_group + 1 > MAX_GROUP_MESSAGES:
+        return {"ok": False, "reason": "群聊剩余消息容量不足，不能再安排接力回复"}
+
+    clean_reason = (reason or "").strip()[:500]
+    next_details = {
+        **details,
+        "visited_slugs": [*visited, target_slug],
+        "handoff_count": handoff_count + 1,
+        "handoff_reason": clean_reason,
+        "handoff_from": sender_slug,
+        "handoff_used": False,
+    }
+    target_task = add_task(
+        session,
+        case_id=case_id,
+        agent_id=target_slug,
+        task_kind="group_reply",
+        depends_on=[source.id],
+        input_ref=json.dumps(next_details, ensure_ascii=False),
+        expected_output="阅读触发消息、此前接力成员的意见和移交原因，给出一条简短群内回复；如仍需其他成员意见，可再移交一次。",
+        commit=False,
+    )
+    details["handoff_used"] = True
+    details["handoff_target"] = target_slug
+    details["handoff_reason"] = clean_reason
+    source.input_ref = json.dumps(details, ensure_ascii=False)
+    source.updated_at = now_iso()
+    session.add(source)
+    session.add(target_task)
+    write_audit(
+        session,
+        case_id=case_id,
+        actor=sender_slug,
+        action="bot_group_reply_handoff",
+        payload={
+            "group_id": group_id,
+            "trigger_message_id": trigger_id,
+            "source_task_id": source.id,
+            "target_task_id": target_task.id,
+            "target_slug": target_slug,
+            "handoff_count": handoff_count + 1,
+            "reason_chars": len(clean_reason),
+        },
+        commit=False,
+    )
+    session.commit()
+    return {"ok": True, "task": _task_dump(target_task, trigger_id), "target_slug": target_slug}
 
 
 def group_messages_and_tasks(session, case_id: str, group_id: str) -> dict | None:

@@ -219,9 +219,9 @@ def schedule_user_workflow(session: Session, case: Case, enqueue) -> str | None:
     if any(task.task_kind != "group_reply" for task in active_tasks(session, case.id)):
         return None
     fact_id = schedule_first_wave(session, case.id, force=True)
-    # A full specialist wave rechecks the current jurisdiction. Clear the gate
-    # only after the full task graph has been persisted, and before it is queued.
-    case.region_reanalysis_required = False
+    # Keep the gate closed for user and bot conversations until efango_gate
+    # finishes the fresh evidence, research, and review wave. The worker clears
+    # this flag only after that terminal task succeeds.
     case.status = "analyzing"
     case.lifecycle_stage = "研究与证据分析"
     case.halted = False

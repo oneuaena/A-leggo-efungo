@@ -17,6 +17,7 @@ from app.message_bus import notify_user
 from app.models import (
     ActionItem,
     AgentDefinition,
+    AgentMemory,
     AgentTask,
     AuditLog,
     BotRoutine,
@@ -244,6 +245,15 @@ def update_case_region(case_id: str, body: CaseRegionUpdate) -> dict:
         ]
         if active:
             raise HTTPException(status_code=409, detail="本案仍有分析任务运行；请先等待或停止任务，再更改案件地点")
+        suspended_group_replies = [
+            task
+            for task in tasks
+            if task.task_kind == "group_reply" and task.status in {"queued", "running", "waiting_dep"}
+        ]
+        for task in suspended_group_replies:
+            task.status = "suspended"
+            task.updated_at = now_iso()
+            db.add(task)
         citations = db.exec(select(LegalCitation).where(LegalCitation.case_id == case_id)).all()
         had_prior_work = bool(
             citations
@@ -276,6 +286,7 @@ def update_case_region(case_id: str, body: CaseRegionUpdate) -> dict:
                 "region_code": region_code,
                 "requires_reanalysis": had_prior_work,
                 "invalidated_citation_count": len(citations) if had_prior_work else 0,
+                "suspended_group_reply_count": len(suspended_group_replies),
             },
             commit=False,
         )
@@ -348,6 +359,7 @@ async def delete_case(case_id: str, request: Request) -> dict:
             ("facts", delete(FactNode).where(FactNode.case_id == case_id)),
             ("legal_citations", delete(LegalCitation).where(LegalCitation.case_id == case_id)),
             ("agent_tasks", delete(AgentTask).where(AgentTask.case_id == case_id)),
+            ("agent_memories", delete(AgentMemory).where(AgentMemory.case_id == case_id)),
             ("audit_logs", delete(AuditLog).where(AuditLog.case_id == case_id)),
             ("domain_events", delete(DomainEvent).where(DomainEvent.case_id == case_id)),
             ("agent_definitions", delete(AgentDefinition).where(AgentDefinition.case_id == case_id)),
@@ -419,11 +431,14 @@ async def resume_case_pipeline(case_id: str, request: Request) -> dict:
             raise HTTPException(status_code=409, detail="请先补充待办材料，再继续本案")
         if case.status in {"approved", "archived"}:
             raise HTTPException(status_code=409, detail="本案已完成审核，不能恢复运行")
-        if not case.halted:
-            raise HTTPException(status_code=409, detail="本案当前没有已停止的运行")
         if case.region_reanalysis_required:
+            evidence_rows = db.exec(select(Evidence).where(Evidence.case_id == case.id)).all()
+            if not any((row.raw_text or "").strip() for row in evidence_rows):
+                raise HTTPException(status_code=400, detail="请先上传至少一份可提取文本的证据材料")
             if schedule_user_workflow(db, case, request.app.state.engine.enqueue_task) is None:
                 raise HTTPException(status_code=409, detail="本案仍有分析任务运行；等待结束后再启动地点变更后的重新分析")
+        elif not case.halted:
+            raise HTTPException(status_code=409, detail="本案当前没有已停止的运行")
         elif case.status == "intake":
             ensure_intake(db, case.id, request.app.state.engine.enqueue_task)
         elif schedule_user_workflow(db, case, request.app.state.engine.enqueue_task) is None:
@@ -459,9 +474,30 @@ async def load_supplement(case_id: str, request: Request) -> dict:
         )
         db.commit()
         db.refresh(case)
-        schedule_case_followup(db, case, request.app.state.engine.enqueue_task)
+        workflow_queued = schedule_case_followup(db, case, request.app.state.engine.enqueue_task)
         db.refresh(case)
-        return case_detail(db, case)
+        result = case_detail(db, case)
+        if case.region_reanalysis_required:
+            message = (
+                "补充材料已保存，地点变更后的完整法规复核已排队。复核期间请查看案件进度。"
+                if workflow_queued
+                else "补充材料已保存，但本案仍有活动任务，暂未排入新的地点复核。请等待任务结束；若地点重检仍待处理，请点击“重新启动团队分析”。"
+            )
+            notify_user(
+                db,
+                case.id,
+                message,
+                dedupe_key=f"demo-supplement-region-reanalysis:{case.id}:{','.join(row.id for row in saved)}",
+            )
+            result.update(
+                {
+                    "workflow_queued": workflow_queued,
+                    "region_reanalysis_status": "queued" if workflow_queued else "waiting_for_active_tasks",
+                    "next_action": "查看本案进度" if workflow_queued else "等待活动任务结束；若仍待重检，重新启动团队分析",
+                    "message": message,
+                }
+            )
+        return result
 
 
 @router.post("/{case_id}/stop")

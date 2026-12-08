@@ -289,6 +289,7 @@ export type BotGroup = {
   case_id: string;
   name: string;
   purpose: string;
+  reply_mode: "roundtable" | "relay";
   member_slugs: string[];
   created_by: string;
   created_by_name: string;
@@ -314,6 +315,22 @@ export type BotGroupTask = {
   progress: number;
   trigger_message_id: string;
   reply_message_id: string | null;
+};
+
+export type AgentMemory = {
+  id: string;
+  case_id: string;
+  agent_slug: string;
+  agent_name: string;
+  content: string;
+  content_hash: string;
+  status: "candidate" | "approved" | "rejected" | "archived" | string;
+  version: number;
+  source_task_id: string | null;
+  source_task_kind: string;
+  created_at: string;
+  reviewed_at: string | null;
+  reviewed_by: string | null;
 };
 
 export type BotGroupCreateResponse = {

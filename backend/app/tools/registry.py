@@ -11,8 +11,9 @@ from app.audit import write_audit
 from app.clock import now_iso
 from app.law_kb import get_article, normalize_region_code, region_coverage, search
 from app.message_bus import emit, notify_user, publish
-from app.models import ActionItem, AgentDefinition, Case, Evidence, FactNode, LegalCitation
-from app.services.bot_groups import create_bot_group, post_bot_group_message
+from app.models import ActionItem, AgentDefinition, AgentTask, Case, Evidence, FactNode, LegalCitation
+from app.services.bot_groups import create_bot_group, handoff_group_reply, post_bot_group_message
+from app.services.agent_memory import propose_agent_memory
 from app.services.dossier import (
     evidence_dicts,
     existing_fact_keys,
@@ -57,6 +58,65 @@ class ToolContext:
 
 def execute_tool(ctx: ToolContext, name: str, args: dict | None = None) -> dict:
     payload = dict(args or {})
+    definition = resolve_definition(ctx.session, ctx.case_id, ctx.agent_slug)
+    if definition is None:
+        reason = "工具调用者不在本案编制中"
+        write_audit(
+            ctx.session,
+            case_id=ctx.case_id,
+            actor=ctx.agent_slug,
+            action="tool_denied",
+            payload={"tool": name, "reason": reason},
+        )
+        _emit_tool(ctx, name, False, reason)
+        return {"ok": False, "error": reason}
+    ctx.session.refresh(definition)
+    if definition.status != "active":
+        reason = "该 Bot 已停用，不能继续调用工具"
+        write_audit(
+            ctx.session,
+            case_id=ctx.case_id,
+            actor=ctx.agent_slug,
+            action="tool_denied",
+            payload={"tool": name, "reason": reason},
+        )
+        _emit_tool(ctx, name, False, reason)
+        return {"ok": False, "error": reason}
+    if ctx.task_id:
+        task = ctx.session.get(AgentTask, ctx.task_id)
+        if task is not None:
+            ctx.session.refresh(task)
+        if (
+            task is None
+            or task.case_id != ctx.case_id
+            or task.agent_id != ctx.agent_slug
+            or task.status != "running"
+        ):
+            reason = "当前任务已停止或不属于该 Bot，拒绝继续执行工具"
+            write_audit(
+                ctx.session,
+                case_id=ctx.case_id,
+                actor=ctx.agent_slug,
+                action="tool_denied",
+                payload={"tool": name, "reason": reason, "task_id": ctx.task_id},
+            )
+            _emit_tool(ctx, name, False, reason)
+            return {"ok": False, "error": reason}
+    if name in {"create_bot_group", "post_bot_group_message", "handoff_group_reply"}:
+        case = ctx.session.get(Case, ctx.case_id)
+        if case is not None:
+            ctx.session.refresh(case)
+        if case is None or case.region_reanalysis_required:
+            reason = "案件地点变更后的完整法规重检完成前，暂不开放 Bot 群聊答复"
+            write_audit(
+                ctx.session,
+                case_id=ctx.case_id,
+                actor=ctx.agent_slug,
+                action="tool_denied",
+                payload={"tool": name, "reason": reason},
+            )
+            _emit_tool(ctx, name, False, reason)
+            return {"ok": False, "error": reason}
     if name in set(ctx.denylist):
         reason = f"{name} 在拒绝列表中，拒绝优先于允许"
         write_audit(
@@ -90,7 +150,8 @@ def execute_tool(ctx: ToolContext, name: str, args: dict | None = None) -> dict:
         )
         _emit_tool(ctx, name, False, reason)
         return {"ok": False, "error": reason}
-    if name not in ctx.allowlist:
+    internal_group_handoff = name == "handoff_group_reply" and ctx.task_kind == "group_reply"
+    if name not in ctx.allowlist and not internal_group_handoff:
         reason = f"{name} 不在 {ctx.agent_slug} 的允许列表中"
         write_audit(
             ctx.session,
@@ -585,26 +646,14 @@ def handle_create_subbot(ctx: ToolContext, args: dict) -> dict:
         tool_denylist=list(args.get("tool_denylist") or []),
         created_by=ctx.agent_slug,
         parent_slug=ctx.agent_slug,
+        initial_task={
+            "task_kind": "specialist_work",
+            "input_ref": mandate,
+            "expected_output": "完成父 Bot 授权的单一子任务，并提交结构化结果。",
+        },
+        initial_task_enqueue=ctx.enqueue,
     )
-    if not result.get("ok"):
-        return result
-    task = add_task(
-        ctx.session,
-        case_id=ctx.case_id,
-        agent_id=result["slug"],
-        task_kind="specialist_work",
-        input_ref=mandate,
-        expected_output="完成父 Bot 授权的单一子任务，并提交结构化结果。",
-    )
-    write_audit(
-        ctx.session,
-        case_id=ctx.case_id,
-        actor=ctx.agent_slug,
-        action="subbot_initial_task",
-        payload={"parent_slug": ctx.agent_slug, "child_slug": result["slug"], "task_id": task.id},
-    )
-    ctx.enqueue(task.id)
-    return {**result, "task_id": task.id}
+    return result
 
 
 def handle_create_bot_group(ctx: ToolContext, args: dict) -> dict:
@@ -617,6 +666,7 @@ def handle_create_bot_group(ctx: ToolContext, args: dict) -> dict:
         created_by=ctx.agent_slug,
         creator_name=ctx.display_name,
         initial_message=args.get("initial_message") or "",
+        reply_mode=args.get("reply_mode") or "roundtable",
         enqueue=ctx.enqueue,
     )
     return result
@@ -637,6 +687,27 @@ def handle_post_bot_group_message(ctx: ToolContext, args: dict) -> dict:
     )
 
 
+def handle_handoff_group_reply(ctx: ToolContext, args: dict) -> dict:
+    return handoff_group_reply(
+        ctx.session,
+        case_id=ctx.case_id,
+        task_id=ctx.task_id,
+        sender_slug=ctx.agent_slug,
+        target_slug=args.get("target_slug") or "",
+        reason=args.get("reason") or "",
+    )
+
+
+def handle_propose_agent_memory(ctx: ToolContext, args: dict) -> dict:
+    return propose_agent_memory(
+        ctx.session,
+        case_id=ctx.case_id,
+        agent_slug=ctx.agent_slug,
+        task_id=ctx.task_id,
+        content=args.get("content") or "",
+    )
+
+
 def handle_disable_agent(ctx: ToolContext, args: dict) -> dict:
     if ctx.task_kind == "efango_intake":
         return {"ok": False, "error": "建档阶段不能执行该操作，请只使用 dispatch_pipeline(wave='first') 启动首轮流水线"}
@@ -645,6 +716,7 @@ def handle_disable_agent(ctx: ToolContext, args: dict) -> dict:
         case_id=ctx.case_id,
         agent_id=args.get("agent_id") or "",
         actor="efango",
+        enqueue=ctx.enqueue,
     )
 
 
@@ -733,6 +805,8 @@ HANDLERS: dict[str, Handler] = {
     "create_subbot": handle_create_subbot,
     "create_bot_group": handle_create_bot_group,
     "post_bot_group_message": handle_post_bot_group_message,
+    "handoff_group_reply": handle_handoff_group_reply,
+    "propose_agent_memory": handle_propose_agent_memory,
     "disable_agent": handle_disable_agent,
     "dispatch_task": handle_dispatch_task,
     "dispatch_pipeline": handle_dispatch_pipeline,

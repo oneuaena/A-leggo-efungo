@@ -52,12 +52,17 @@ class BotCreate(BaseModel):
 class BotGroupCreate(BaseModel):
     name: str = Field(min_length=1, max_length=80)
     purpose: str = Field(default="", max_length=500)
+    reply_mode: str = Field(default="roundtable", pattern="^(roundtable|relay)$")
     member_slugs: list[str] = Field(min_length=2, max_length=6)
     initial_message: str = Field(default="", max_length=4000)
 
 
 class BotGroupMessageCreate(BaseModel):
     body: str = Field(min_length=1, max_length=4000)
+
+
+class AgentMemoryReview(BaseModel):
+    decision: str = Field(pattern="^(approve|reject)$")
 
 
 class StrategyCreate(BaseModel):

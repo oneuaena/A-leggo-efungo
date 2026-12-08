@@ -57,8 +57,10 @@ export function BotGroupsPanel({ caseId, agents }: Props) {
   const [createOpen, setCreateOpen] = useState(false);
   const [groupName, setGroupName] = useState("");
   const [purpose, setPurpose] = useState("");
+  const [replyMode, setReplyMode] = useState<"roundtable" | "relay">("roundtable");
   const [initialMessage, setInitialMessage] = useState("");
   const [selectedSlugs, setSelectedSlugs] = useState<string[]>([]);
+  const [firstReplySlug, setFirstReplySlug] = useState("");
   const [draft, setDraft] = useState("");
   const [error, setError] = useState("");
 
@@ -159,11 +161,15 @@ export function BotGroupsPanel({ caseId, agents }: Props) {
   }, [refreshMessages, selectedGroup?.status, selectedGroupId]);
 
   function toggleMember(slug: string) {
-    setSelectedSlugs((current) => {
-      if (current.includes(slug)) return current.filter((item) => item !== slug);
-      if (current.length >= MAX_GROUP_MEMBERS) return current;
-      return [...current, slug];
-    });
+    if (selectedSlugs.includes(slug)) {
+      const next = selectedSlugs.filter((item) => item !== slug);
+      setSelectedSlugs(next);
+      if (firstReplySlug === slug) setFirstReplySlug(next[0] ?? "");
+      return;
+    }
+    if (selectedSlugs.length >= MAX_GROUP_MEMBERS) return;
+    setSelectedSlugs([...selectedSlugs, slug]);
+    if (!firstReplySlug) setFirstReplySlug(slug);
   }
 
   async function submitGroup(event: FormEvent<HTMLFormElement>) {
@@ -188,7 +194,10 @@ export function BotGroupsPanel({ caseId, agents }: Props) {
       const result = await createBotGroup(caseId, {
         name: cleanName,
         purpose: purpose.trim() || undefined,
-        member_slugs: selectedSlugs,
+        reply_mode: replyMode,
+        member_slugs: replyMode === "relay" && firstReplySlug
+          ? [firstReplySlug, ...selectedSlugs.filter((slug) => slug !== firstReplySlug)]
+          : selectedSlugs,
         initial_message: cleanInitialMessage || undefined,
       });
       setGroups((current) => [result.group, ...current.filter((group) => group.id !== result.group.id)]);
@@ -197,8 +206,10 @@ export function BotGroupsPanel({ caseId, agents }: Props) {
       setTasks(result.tasks);
       setGroupName("");
       setPurpose("");
+      setReplyMode("roundtable");
       setInitialMessage("");
       setSelectedSlugs([]);
+      setFirstReplySlug("");
       setCreateOpen(false);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "创建群聊失败");
@@ -318,6 +329,20 @@ export function BotGroupsPanel({ caseId, agents }: Props) {
               />
             </label>
           </div>
+          <label className="mt-3 block text-xs font-medium text-slate-700">
+            回复方式
+            <select
+              value={replyMode}
+              onChange={(event) => setReplyMode(event.target.value === "relay" ? "relay" : "roundtable")}
+              className="mt-1.5 min-h-10 w-full rounded-md border border-line bg-white px-3 text-sm font-normal"
+            >
+              <option value="roundtable">全员讨论：每位成员各回复一次</option>
+              <option value="relay">接力讨论：先由一位成员回复，可显式移交，最多 3 人</option>
+            </select>
+            <span className="mt-1 block text-[11px] font-normal leading-5 text-slate-500">
+              Bot 的普通发言不会唤醒其他成员；接力模式必须由当前 Bot 明确移交，并受成员去重和轮数上限约束。
+            </span>
+          </label>
           <fieldset className="mt-3">
             <legend className="text-xs font-medium text-slate-700">选择成员（2–{MAX_GROUP_MEMBERS} 名，最多同时回复 6 个 Bot）</legend>
             <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
@@ -343,6 +368,21 @@ export function BotGroupsPanel({ caseId, agents }: Props) {
             </div>
             <p className="mt-1.5 text-[11px] text-slate-500">已选 {selectedSlugs.length}/{MAX_GROUP_MEMBERS} 名；群聊成员来自当前案件的活跃 Bot。</p>
           </fieldset>
+          {replyMode === "relay" && selectedSlugs.length >= 2 && (
+            <label className="mt-3 block text-xs font-medium text-slate-700">
+              第一位回复成员
+              <select
+                value={firstReplySlug}
+                onChange={(event) => setFirstReplySlug(event.target.value)}
+                className="mt-1.5 min-h-10 w-full rounded-md border border-line bg-white px-3 text-sm font-normal"
+              >
+                {selectedSlugs.map((slug) => (
+                  <option key={slug} value={slug}>{activeAgents.find((agent) => agent.slug === slug)?.display_name ?? slug}</option>
+                ))}
+              </select>
+              <span className="mt-1 block text-[11px] font-normal text-slate-500">如果由 Bot 发起且它被选为第一位，开场消息会交给下一位成员处理。</span>
+            </label>
+          )}
           <label className="mt-3 block text-xs font-medium text-slate-700">
             开场消息（可选）
             <textarea
@@ -351,7 +391,7 @@ export function BotGroupsPanel({ caseId, agents }: Props) {
               rows={3}
               maxLength={4000}
               className="mt-1.5 w-full rounded-md border border-line px-3 py-2 text-sm font-normal"
-              placeholder="创建时发送后，会为每名成员各安排一轮回复。"
+              placeholder={replyMode === "relay" ? "创建时发送后，先由一名成员回复；后续成员需显式接力。" : "创建时发送后，会为每名成员各安排一轮回复。"}
             />
           </label>
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
@@ -396,7 +436,7 @@ export function BotGroupsPanel({ caseId, agents }: Props) {
                       <span className="flex items-start justify-between gap-2">
                         <span className="min-w-0">
                           <span className="block truncate text-xs font-semibold text-slate-800">{group.name}</span>
-                          <span className="mt-0.5 block truncate text-[10px] text-slate-500">{memberNames || "没有成员信息"}</span>
+                          <span className="mt-0.5 block truncate text-[10px] text-slate-500">{group.reply_mode === "relay" ? "接力讨论 · 最多 3 人" : "全员讨论 · 每人一轮"} · {memberNames || "没有成员信息"}</span>
                         </span>
                         <span className="flex shrink-0 flex-col items-end gap-1">
                           <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[9px] text-slate-600">{creatorLabel(group)}</span>
@@ -429,6 +469,7 @@ export function BotGroupsPanel({ caseId, agents }: Props) {
                   </div>
                   <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
                     <span className="rounded-full bg-slate-100 px-2 py-1 text-[10px] text-slate-600">{creatorLabel(selectedGroup)}</span>
+                    <span className="rounded-full bg-slate-100 px-2 py-1 text-[10px] text-slate-600">{selectedGroup.reply_mode === "relay" ? "接力 · 最多 3 人" : "全员一轮"}</span>
                     {selectedGroup.status === "active" ? (
                       <button
                         type="button"
@@ -453,11 +494,11 @@ export function BotGroupsPanel({ caseId, agents }: Props) {
                   </div>
                 </div>
                 <div className="mt-2 flex flex-wrap gap-1.5">
-                  {selectedGroup.member_slugs.map((slug) => {
+                  {selectedGroup.member_slugs.map((slug, memberIndex) => {
                     const member = activeAgents.find((agent) => agent.slug === slug);
                     return (
                       <span key={slug} className="rounded border border-line px-2 py-1 text-[10px] text-slate-600">
-                        {member?.display_name ?? slug}
+                        {selectedGroup.reply_mode === "relay" ? `${memberIndex + 1}. ` : ""}{member?.display_name ?? slug}
                       </span>
                     );
                   })}
@@ -497,7 +538,7 @@ export function BotGroupsPanel({ caseId, agents }: Props) {
               {selectedGroup.status === "active" && latestTriggerMessage && latestWaveTasks.length > 0 && (
                 <section className="border-b border-slate-100 bg-slate-50/70 px-4 py-3" aria-label="成员回复进度">
                   <div className="mb-2 flex items-center justify-between gap-2">
-                    <h4 className="text-[11px] font-semibold text-slate-700">本轮回复进度</h4>
+                    <h4 className="text-[11px] font-semibold text-slate-700">{selectedGroup.reply_mode === "relay" ? "接力回复进度" : "本轮回复进度"}</h4>
                     <span className="text-[10px] text-slate-500">{latestWaveTasks.filter((task) => ["done", "failed", "suspended"].includes(task.status)).length}/{latestWaveTasks.length} 项已结束</span>
                   </div>
                   <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
@@ -515,7 +556,11 @@ export function BotGroupsPanel({ caseId, agents }: Props) {
                           ? "Bot 发起"
                           : missingInactiveMember
                             ? "成员已停用"
-                            : taskLabel(task, replied);
+                            : task
+                              ? taskLabel(task, replied)
+                              : selectedGroup.reply_mode === "relay"
+                                ? "未参与接力"
+                                : "等待回复";
                       return (
                         <div key={slug} className="rounded border border-slate-200 bg-white px-2.5 py-2">
                           <div className="flex items-center justify-between gap-2 text-[10px]">
@@ -524,8 +569,8 @@ export function BotGroupsPanel({ caseId, agents }: Props) {
                           </div>
                           <div className="mt-1.5 h-1 rounded bg-slate-100">
                             <div
-                              className={`h-1 rounded transition-all ${task?.status === "failed" ? "bg-rose-400" : replied || task?.status === "done" ? "bg-emerald-500" : finished || creatorDidNotReply || missingInactiveMember ? "bg-slate-300" : "bg-navy"}`}
-                              style={{ width: `${replied || creatorDidNotReply || missingInactiveMember ? 100 : progress}%` }}
+                              className={`h-1 rounded transition-all ${task?.status === "failed" ? "bg-rose-400" : replied || task?.status === "done" ? "bg-emerald-500" : finished || creatorDidNotReply || missingInactiveMember || (!task && selectedGroup.reply_mode === "relay") ? "bg-slate-300" : "bg-navy"}`}
+                              style={{ width: `${!task && selectedGroup.reply_mode === "relay" ? 0 : replied || creatorDidNotReply || missingInactiveMember ? 100 : progress}%` }}
                             />
                           </div>
                         </div>

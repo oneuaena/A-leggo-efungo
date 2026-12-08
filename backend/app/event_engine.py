@@ -23,11 +23,11 @@ from app.clock import now_iso, parse_iso, reminder_after_seconds
 from app.db import session as open_session
 from app.limits import max_war_room_messages, task_timeout_seconds
 from app.message_bus import emit, notify_user
-from app.models import AgentDefinition, AgentTask, BotGroup, Case, Message
+from app.models import AgentDefinition, AgentTask, BotGroup, Case, Evidence, Message
 from app.services.acceptance import output_acceptable
-from app.services.intake import is_supplement_root
+from app.services.intake import is_supplement_root, schedule_first_wave
 from app.services.roster import ensure_builtins, resolve_definition, resubscribe_active
-from app.services.tasks import deps_satisfied, enqueue_ready
+from app.services.tasks import deps_satisfied, enqueue_ready, settle_unavailable_task_dependencies
 
 logger = logging.getLogger("efango.engine")
 
@@ -40,6 +40,78 @@ def _is_interactive_task(task: AgentTask) -> bool:
 def _war_room_count(db, case_id: str) -> int:
     rows = db.exec(select(Message).where(Message.case_id == case_id, Message.channel == "war_room")).all()
     return len(rows)
+
+
+def _first_wave_root(db, gate_task: AgentTask) -> AgentTask | None:
+    pending = list(gate_task.depends_on or [])
+    seen: set[str] = set()
+    while pending:
+        task_id = pending.pop(0)
+        if task_id in seen:
+            continue
+        seen.add(task_id)
+        task = db.get(AgentTask, task_id)
+        if task is None or task.case_id != gate_task.case_id:
+            continue
+        if task.task_kind == "fact_sorting":
+            return task
+        pending.extend(task.depends_on or [])
+    return None
+
+
+def _finish_region_reanalysis(db, case: Case, gate_task: AgentTask) -> str | None:
+    """Clear the jurisdiction gate only when the completed wave covered all current evidence."""
+    if not case.region_reanalysis_required:
+        return None
+    root_task = _first_wave_root(db, gate_task)
+    evidence = db.exec(select(Evidence).where(Evidence.case_id == case.id)).all()
+    late_evidence = root_task is None or any(
+        row.created_at and row.created_at > root_task.created_at for row in evidence
+    )
+    case.updated_at = now_iso()
+    if late_evidence:
+        # Materials added during a long reanalysis are not silently treated as
+        # reviewed. Chain a fresh full wave after this gate and keep user/group
+        # replies blocked until the next gate completes.
+        case.status = "analyzing"
+        case.lifecycle_stage = "新材料并入地点变更后的重新分析"
+        case.halted = False
+        followup_root = schedule_first_wave(
+            db,
+            case.id,
+            after_task_id=gate_task.id,
+            force=True,
+        )
+        db.add(case)
+        write_audit(
+            db,
+            case_id=case.id,
+            actor="efango",
+            action="case_region_reanalysis_requeued",
+            payload={
+                "completed_gate_task_id": gate_task.id,
+                "next_fact_sorting_task_id": followup_root,
+                "late_evidence_count": sum(
+                    1
+                    for row in evidence
+                    if root_task is None or (row.created_at and row.created_at > root_task.created_at)
+                ),
+            },
+            commit=False,
+        )
+        return followup_root
+
+    case.region_reanalysis_required = False
+    db.add(case)
+    write_audit(
+        db,
+        case_id=case.id,
+        actor="efango",
+        action="case_region_reanalysis_completed",
+        payload={"task_id": gate_task.id, "region_code": case.region_code},
+        commit=False,
+    )
+    return None
 
 
 def _stop_run(db, case: Case, task: AgentTask, action: str, body: str) -> None:
@@ -69,43 +141,13 @@ def _stop_run(db, case: Case, task: AgentTask, action: str, body: str) -> None:
 
 
 def _handle_dependents_on_failure(db, case_id: str, failed_task: AgentTask, enqueue) -> None:
-    rows = db.exec(select(AgentTask).where(AgentTask.case_id == case_id)).all()
-    unblocked_ids: set[str] = set()
-    changed = False
-    if failed_task.task_kind == "specialist_work":
-        for row in rows:
-            if row.task_kind == "efango_close" and row.status == "waiting_dep" and failed_task.id in (row.depends_on or []):
-                row.depends_on = [dep for dep in (row.depends_on or []) if dep != failed_task.id]
-                row.updated_at = now_iso()
-                db.add(row)
-                unblocked_ids.add(row.id)
-                changed = True
-                write_audit(
-                    db,
-                    case_id=case_id,
-                    actor="efango",
-                    action="specialist_failed_close_unblocked",
-                    payload={"failed_task_id": failed_task.id, "close_task_id": row.id},
-                    commit=False,
-                )
-    blocked_ids = {failed_task.id}
-    propagated = True
-    while propagated:
-        propagated = False
-        for row in rows:
-            if row.id in blocked_ids or row.id in unblocked_ids or row.status != "waiting_dep":
-                continue
-            if any(dep in blocked_ids for dep in (row.depends_on or [])):
-                blocked_ids.add(row.id)
-                row.status = "suspended"
-                row.updated_at = now_iso()
-                db.add(row)
-                changed = True
-                propagated = True
-    if changed:
-        db.commit()
-    if unblocked_ids:
-        enqueue_ready(db, case_id, enqueue, failed_task.id)
+    settle_unavailable_task_dependencies(
+        db,
+        case_id,
+        {failed_task.id},
+        enqueue,
+        specialist_close_audit_action="specialist_failed_close_unblocked",
+    )
 
 
 _PIPELINE_TASK_KINDS = {
@@ -475,6 +517,18 @@ class EventEngine:
             try:
                 await asyncio.wait_for(_invoke(), timeout=task_timeout_seconds())
             except asyncio.TimeoutError:
+                # A concurrent stop/retire/archive may have suspended the task
+                # while its model call was in flight. Only settle a task that is
+                # still running; never turn a user stop back into a failure.
+                db.rollback()
+                task = db.get(AgentTask, task_id)
+                if task is not None:
+                    db.refresh(task)
+                if task is None or task.status != "running":
+                    return
+                case = db.get(Case, task.case_id)
+                if case is None:
+                    return
                 if task.task_kind == "group_reply":
                     task.status = "failed"
                     task.updated_at = now_iso()
@@ -512,6 +566,10 @@ class EventEngine:
                 return
             db.refresh(case)
             task = db.get(AgentTask, task_id)
+            if task is not None:
+                db.refresh(task)
+            if task is None or task.status != "running":
+                return
             if case.status == "deleting" and task is not None and task.task_kind == "group_reply":
                 task.status = "suspended"
                 task.updated_at = now_iso()
@@ -616,6 +674,8 @@ class EventEngine:
                 task.progress = 100
                 task.updated_at = now_iso()
                 db.add(task)
+                if task.task_kind == "efango_gate" and case.region_reanalysis_required:
+                    _finish_region_reanalysis(db, case, task)
                 write_audit(
                     db,
                     case_id=case.id,
@@ -639,8 +699,13 @@ class EventEngine:
                 enqueue_ready(db, case.id, self.enqueue_task, task.id)
         except Exception as exc:
             logger.exception("task %s failed", task_id)
+            db.rollback()
             task = db.get(AgentTask, task_id)
-            if task is not None and task.task_kind == "group_reply" and task.status != "done":
+            if task is not None:
+                db.refresh(task)
+            if task is None or task.status != "running":
+                return
+            if task.task_kind == "group_reply":
                 task.status = "failed"
                 task.updated_at = now_iso()
                 db.add(task)

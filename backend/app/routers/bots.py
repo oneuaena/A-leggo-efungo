@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 
 from app.db import session as open_session
 from app.models import Case
@@ -55,11 +55,17 @@ def create_bot(case_id: str, body: BotCreate) -> dict:
 
 
 @router.post("/{case_id}/bots/{bot_id}/retire")
-def retire_bot(case_id: str, bot_id: str) -> dict:
+async def retire_bot(case_id: str, bot_id: str, request: Request) -> dict:
     with open_session() as db:
         if db.get(Case, case_id) is None:
             raise HTTPException(status_code=404, detail="案件不存在")
-        result = disable_agent(db, case_id=case_id, agent_id=bot_id, actor="user")
+        result = disable_agent(
+            db,
+            case_id=case_id,
+            agent_id=bot_id,
+            actor="user",
+            enqueue=request.app.state.engine.enqueue_task,
+        )
         if not result.get("ok"):
             raise HTTPException(status_code=409, detail=result.get("reason") or "未能停用")
         return result

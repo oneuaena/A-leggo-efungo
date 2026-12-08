@@ -10,6 +10,7 @@ import {
   type BotGroupMessage,
   type BotGroupMessageResponse,
   type BotGroupTask,
+  type AgentMemory,
   type DeliverablesResponse,
   type DemoScenario,
   type EvidenceDetail,
@@ -114,7 +115,7 @@ export async function listBotGroups(caseId: string): Promise<BotGroup[]> {
 
 export async function createBotGroup(
   caseId: string,
-  input: { name: string; purpose?: string; member_slugs: string[]; initial_message?: string },
+  input: { name: string; purpose?: string; reply_mode?: "roundtable" | "relay"; member_slugs: string[]; initial_message?: string },
 ): Promise<BotGroupCreateResponse> {
   return parse(
     await fetch(`${API_BASE}/api/cases/${encodeURIComponent(caseId)}/bot-groups`, {
@@ -171,6 +172,41 @@ export async function postBotGroupMessage(
       },
     ),
   );
+}
+
+export async function listAgentMemories(caseId: string): Promise<AgentMemory[]> {
+  const data = await parse<{ memories: AgentMemory[] }>(
+    await fetch(`${API_BASE}/api/cases/${encodeURIComponent(caseId)}/agent-memories`),
+  );
+  return data.memories;
+}
+
+export async function reviewAgentMemory(
+  caseId: string,
+  memoryId: string,
+  decision: "approve" | "reject",
+): Promise<AgentMemory> {
+  const data = await parse<{ memory: AgentMemory }>(
+    await fetch(
+      `${API_BASE}/api/cases/${encodeURIComponent(caseId)}/agent-memories/${encodeURIComponent(memoryId)}/review`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ decision }),
+      },
+    ),
+  );
+  return data.memory;
+}
+
+export async function archiveAgentMemory(caseId: string, memoryId: string): Promise<AgentMemory> {
+  const data = await parse<{ memory: AgentMemory }>(
+    await fetch(
+      `${API_BASE}/api/cases/${encodeURIComponent(caseId)}/agent-memories/${encodeURIComponent(memoryId)}/archive`,
+      { method: "POST" },
+    ),
+  );
+  return data.memory;
 }
 
 export async function postMessage(id: string, body: string, agentSlug: string): Promise<void> {

@@ -64,8 +64,9 @@ import { GrokBotView } from "./GrokBotView";
 import { BotRoutineManager } from "./BotRoutineManager";
 import { BotSkillManager } from "./BotSkillManager";
 import { BotGroupsPanel } from "./BotGroupsPanel";
+import { AgentMemoryPanel } from "./AgentMemoryPanel";
 
-type Tab = "chat" | "war" | "groups" | "dossier" | "search" | "hearing" | "audit";
+type Tab = "chat" | "war" | "groups" | "memory" | "dossier" | "search" | "hearing" | "audit";
 
 const REGION_OPTIONS = [
   ["UNSET", "未设置（仅全国法）"],
@@ -708,7 +709,12 @@ export function Workspace() {
           <p>{detail.local_coverage_notice}</p>
           {detail.region_reanalysis_required && (
             <p className="mt-1 font-semibold">
-              案件地点已变更：旧法规引文已标为待重新检索，原方案和申请书已失效。请在证据页核对材料后重新启动团队分析。
+              案件地点已变更：旧法规引文已标为待重新检索，原方案和申请书已失效。
+              {detail.status === "intake"
+                ? "请先核对材料，再启动完整团队分析。"
+                : detail.halted || detail.status === "failed"
+                  ? "地点重检尚未完成，当前运行已停止；请继续或重新启动完整团队分析。"
+                  : "地点重检正在进行；在新的法规检索与独立审查结束前，聊天和群聊不会给出新的法律结论。"}
             </p>
           )}
         </div>
@@ -868,6 +874,7 @@ export function Workspace() {
                 ["chat", "客户对话"],
                 ["war", "内部讨论室"],
                 ["groups", "Bot 群聊"],
+                ["memory", "Bot 记忆"],
                 ["dossier", "案卷与交付物"],
                 ["search", "全卷与法条检索"],
                 ["hearing", "模拟庭审预演"],
@@ -1024,6 +1031,8 @@ export function Workspace() {
             )}
 
             {detail && tab === "groups" && <BotGroupsPanel caseId={detail.id} agents={detail.agents} />}
+
+            {detail && tab === "memory" && <AgentMemoryPanel caseId={detail.id} agents={detail.agents} />}
 
             {detail && tab === "dossier" && (
               <DossierView

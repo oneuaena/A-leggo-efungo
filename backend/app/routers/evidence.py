@@ -33,6 +33,60 @@ def _continue_after_upload(db, case: Case, request: Request) -> bool:
     return False
 
 
+def _region_reanalysis_upload_feedback(
+    db,
+    case: Case,
+    *,
+    evidence_ids: list[str],
+    workflow_queued: bool,
+    auto_start_requested: bool,
+    readable: bool,
+) -> dict:
+    """Make an outstanding region gate visible after every upload outcome."""
+    if not case.region_reanalysis_required:
+        return {}
+
+    if workflow_queued:
+        status = "queued"
+        message = "材料已保存，地点变更后的完整法规复核已排队。复核期间请查看案件进度。"
+        next_action = "查看本案进度"
+    elif not readable:
+        status = "waiting_for_readable_material"
+        message = (
+            "材料已保存，但系统没有提取到可检索文字；地点变更后的法规复核仍未完成。"
+            "请补充可检索文本或 OCR 结果，再在案卷页启动团队分析。"
+        )
+        next_action = "补充可检索文本或 OCR 结果，再启动团队分析"
+    elif not auto_start_requested:
+        status = "not_started"
+        message = (
+            "材料已保存，自动启动已关闭；地点变更后的法规复核仍待处理。"
+            "材料全部补齐后，请在案卷页点击“重新启动团队分析”。"
+        )
+        next_action = "材料补齐后，重新启动团队分析"
+    else:
+        status = "waiting_for_active_tasks"
+        message = (
+            "材料已保存，但本案仍有活动任务，暂时无法排入新的地点复核。"
+            "请等待活动任务结束；若案卷仍显示地点重检待办，请点击“重新启动团队分析”。"
+        )
+        next_action = "等待活动任务结束；若仍待重检，重新启动团队分析"
+
+    evidence_key = ",".join(sorted(evidence_ids)) or "no-readable-evidence"
+    notify_user(
+        db,
+        case.id,
+        message,
+        dedupe_key=f"region-reanalysis-upload:{case.id}:{evidence_key}:{status}",
+    )
+    return {
+        "region_reanalysis_required": True,
+        "region_reanalysis_status": status,
+        "message": message,
+        "next_action": next_action,
+    }
+
+
 def _ingest_bytes(
     db,
     *,
@@ -144,6 +198,16 @@ async def upload_evidence(
         if result["parsed"] and not defer_intake:
             workflow_queued = _continue_after_upload(db, case, request)
         result["workflow_queued"] = workflow_queued
+        result.update(
+            _region_reanalysis_upload_feedback(
+                db,
+                case,
+                evidence_ids=[result["id"]],
+                workflow_queued=workflow_queued,
+                auto_start_requested=not defer_intake,
+                readable=result["parsed"],
+            )
+        )
         return result
 
 
@@ -197,13 +261,24 @@ async def upload_evidence_batch(
         workflow_queued = False
         if any_parsed and not defer_intake:
             workflow_queued = _continue_after_upload(db, case, request)
-        return {
+        result = {
             "items": results,
             "uploaded_count": len(results),
             "parsed_count": sum(1 for item in results if item["parsed"]),
             "failed_count": sum(1 for item in results if not item["parsed"]),
             "workflow_queued": workflow_queued,
         }
+        result.update(
+            _region_reanalysis_upload_feedback(
+                db,
+                case,
+                evidence_ids=[item["id"] for item in results],
+                workflow_queued=workflow_queued,
+                auto_start_requested=not defer_intake,
+                readable=any_parsed,
+            )
+        )
+        return result
 
 
 @router.post("/{case_id}/evidence/text")
@@ -244,13 +319,24 @@ def upload_text_evidence(case_id: str, body: TextEvidenceCreate, request: Reques
             payload={"filename": raw_name, "char_count": len(clean_text), "source_kind": "user_text"},
         )
         started = _continue_after_upload(db, case, request) if body.auto_start else False
-        return {
+        result = {
             "id": row.id,
             "filename": raw_name,
             "parsed": True,
             "char_count": len(clean_text),
             "started": started,
         }
+        result.update(
+            _region_reanalysis_upload_feedback(
+                db,
+                case,
+                evidence_ids=[row.id],
+                workflow_queued=started,
+                auto_start_requested=body.auto_start,
+                readable=True,
+            )
+        )
+        return result
 
 
 @router.get("/{case_id}/evidence/{evidence_id}")

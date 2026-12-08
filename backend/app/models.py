@@ -172,6 +172,23 @@ class AgentDefinition(SQLModel, table=True):
     disabled_by: Optional[str] = None
 
 
+class AgentMemory(SQLModel, table=True):
+    """A per-case, per-Bot memory note that requires user approval before use."""
+
+    id: str = Field(primary_key=True)
+    case_id: str = Field(index=True)
+    agent_slug: str = Field(index=True)
+    content: str
+    content_hash: str = Field(index=True)
+    status: str = Field(default="candidate", index=True)
+    version: int = Field(default=1)
+    source_task_id: Optional[str] = Field(default=None, index=True)
+    source_task_kind: str = ""
+    created_at: str = Field(default_factory=now_iso)
+    reviewed_at: Optional[str] = None
+    reviewed_by: Optional[str] = None
+
+
 class BotGroup(SQLModel, table=True):
     """A case-scoped group chat shared by a bounded roster of bots."""
 
@@ -179,6 +196,7 @@ class BotGroup(SQLModel, table=True):
     case_id: str = Field(index=True)
     name: str
     purpose: str = ""
+    reply_mode: str = Field(default="roundtable", index=True)
     member_slugs: list = Field(default_factory=_json_list, sa_column=Column(JSON))
     created_by: str
     created_by_name: str = ""

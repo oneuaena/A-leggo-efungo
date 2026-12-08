@@ -77,11 +77,45 @@ async def run_group_reply(ctx: RunContext) -> None:
         }
         for row in history_rows
     ]
+    visited = details.get("visited_slugs")
+    if not isinstance(visited, list):
+        visited = [ctx.definition.slug]
+    handoff_count = details.get("handoff_count", 0)
+    if not isinstance(handoff_count, int) or isinstance(handoff_count, bool):
+        handoff_count = 0
+    active_slugs = {
+        row.slug
+        for row in case_roster(ctx.session, ctx.case.id)
+        if row.status == "active"
+    }
+    handoff_candidates = [
+        slug
+        for slug in (group.member_slugs or [])
+        if slug in active_slugs and slug not in visited
+    ]
+    relay_mode = (group.reply_mode or "roundtable") == "relay"
+    handoff_available = bool(
+        relay_mode
+        and not details.get("handoff_used")
+        and handoff_count < 2
+        and len(visited) < 3
+        and handoff_candidates
+    )
+    handoff_reason = details.get("handoff_reason")
     ctx.report(35)
     result = await run_model_loop(
         ctx,
         {
             "group": {"name": group.name, "purpose": group.purpose},
+            "handoff": {
+                "available": handoff_available,
+                "reply_mode": "relay" if relay_mode else "roundtable",
+                "candidates": handoff_candidates,
+                "visited_slugs": visited,
+                "remaining_handoffs": max(0, 2 - handoff_count) if relay_mode else 0,
+                "handoff_reason": (handoff_reason or "")[:500],
+                "handoff_from": details.get("handoff_from"),
+            },
             "trigger_message": {
                 "id": trigger.id,
                 "sender": trigger.sender,

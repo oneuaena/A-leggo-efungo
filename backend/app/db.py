@@ -96,6 +96,10 @@ def _ensure_sqlite_columns() -> None:
                 conn.exec_driver_sql(
                     f'ALTER TABLE "{group_table}" ADD COLUMN generation INTEGER NOT NULL DEFAULT 0'
                 )
+            if "reply_mode" not in group_columns:
+                conn.exec_driver_sql(
+                    f'ALTER TABLE "{group_table}" ADD COLUMN reply_mode VARCHAR NOT NULL DEFAULT \'roundtable\''
+                )
         citation_table = LegalCitation.__tablename__
         if citation_table in tables:
             citation_columns = {
@@ -198,6 +202,10 @@ def _ensure_model_columns() -> None:
             if "generation" not in group_columns:
                 conn.exec_driver_sql(
                     f'ALTER TABLE "{group_table}" ADD COLUMN generation INTEGER NOT NULL DEFAULT 0'
+                )
+            if "reply_mode" not in group_columns:
+                conn.exec_driver_sql(
+                    f'ALTER TABLE "{group_table}" ADD COLUMN reply_mode VARCHAR NOT NULL DEFAULT \'roundtable\''
                 )
 
 

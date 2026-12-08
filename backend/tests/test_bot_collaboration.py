@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
+import json
+
 import pytest
 from sqlmodel import Session, select
 
 from app.db import get_engine
-from app.models import AgentDefinition, AgentTask, Case, Evidence, LegalCitation
+from app.models import AgentDefinition, AgentTask, BotGroup, Case, Evidence, LegalCitation
 from app.services.bot_groups import archive_bot_group, group_messages_and_tasks, post_bot_group_message, restore_bot_group
+from app.services.roster import disable_agent, slugify, spawn_agent
+from app.services.tasks import add_task
 from app.tools.registry import ToolContext, execute_tool
 from tests.harness import running_app
 
@@ -132,6 +136,227 @@ async def test_bot_can_create_scoped_child_and_one_shot_group(tmp_path):
             assert all(message["body"] != "不应发布的迟到回复" for message in messages["messages"])
 
 
+async def test_subbot_and_initial_task_roll_back_together(tmp_path, monkeypatch):
+    async with running_app(tmp_path / "atomic-subbot.db") as client:
+        created = await client.post("/api/cases", json={"title": "原子创建子 Bot", "summary": ""})
+        case_id = created.json()["id"]
+
+        def fail_task(*_args, **_kwargs):
+            raise RuntimeError("simulated task insert failure")
+
+        monkeypatch.setattr("app.services.roster.add_task", fail_task)
+        child_slug = slugify("原子创建测试专员")
+        with Session(get_engine()) as db:
+            ctx = ToolContext(
+                session=db,
+                case_id=case_id,
+                agent_slug="research",
+                allowlist=["create_subbot"],
+                enqueue=lambda _task_id: None,
+                task_kind="legal_research",
+                display_name="研究专员",
+            )
+            result = execute_tool(
+                ctx,
+                "create_subbot",
+                {
+                    "name": "原子创建测试专员",
+                    "role": "模拟事务失败",
+                    "mandate": "用于确认 Bot 记录与初始任务同时回滚。",
+                    "tool_allowlist": ["list_facts"],
+                },
+            )
+            assert result["ok"] is False
+
+        with Session(get_engine()) as db:
+            assert db.exec(
+                select(AgentDefinition).where(
+                    AgentDefinition.case_id == case_id,
+                    AgentDefinition.slug == child_slug,
+                )
+            ).first() is None
+            assert db.exec(
+                select(AgentTask).where(AgentTask.case_id == case_id, AgentTask.agent_id == child_slug)
+            ).all() == []
+
+
+async def test_disabling_parent_stops_descendants_and_their_work(tmp_path):
+    async with running_app(tmp_path / "disable-subtree.db") as client:
+        created = await client.post("/api/cases", json={"title": "停用 Bot 树", "summary": ""})
+        case_id = created.json()["id"]
+        with Session(get_engine()) as db:
+            root = spawn_agent(
+                db,
+                case_id=case_id,
+                name="团队统筹 Bot",
+                role="本案子任务统筹",
+                mandate="拆分并管理一个窄范围问题。",
+                tool_allowlist=["create_subbot"],
+                created_by="user",
+            )
+            child = spawn_agent(
+                db,
+                case_id=case_id,
+                name="证据核验 Bot",
+                role="核验证据",
+                mandate="核验本案证据。",
+                tool_allowlist=["create_subbot"],
+                created_by=root["slug"],
+                parent_slug=root["slug"],
+            )
+            assert root["slug"] != child["slug"]
+            group_id = "subbot-lifecycle-group"
+            db.add(
+                BotGroup(
+                    id=group_id,
+                    case_id=case_id,
+                    name="子 Bot 生命周期",
+                    member_slugs=[root["slug"], child["slug"], "evidence"],
+                    created_by=root["slug"],
+                    status="active",
+                )
+            )
+            child_task = add_task(
+                db,
+                case_id=case_id,
+                agent_id=child["slug"],
+                task_kind="specialist_work",
+                status="running",
+            )
+            group_task = add_task(
+                db,
+                case_id=case_id,
+                agent_id="evidence",
+                task_kind="group_reply",
+                input_ref=json.dumps({"group_id": group_id}),
+                status="running",
+            )
+            close_task = add_task(
+                db,
+                case_id=case_id,
+                agent_id="efango",
+                task_kind="efango_close",
+                depends_on=[child_task.id],
+                status="waiting_dep",
+            )
+
+            queued_after_disable: list[str] = []
+            disabled = disable_agent(
+                db,
+                case_id=case_id,
+                agent_id=root["id"],
+                actor="user",
+                enqueue=queued_after_disable.append,
+            )
+            assert disabled["ok"] is True
+            assert disabled["disabled_descendants"] == [child["slug"]]
+            assert db.get(AgentTask, child_task.id).status == "suspended"
+            assert db.get(AgentTask, group_task.id).status == "suspended"
+            assert db.get(AgentTask, close_task.id).status == "queued"
+            assert db.get(AgentTask, close_task.id).depends_on == []
+            assert close_task.id in queued_after_disable
+            group = db.get(BotGroup, group_id)
+            assert group.status == "archived"
+            assert group.generation == 1
+            assert group.member_slugs == ["evidence"]
+            for slug in (root["slug"], child["slug"]):
+                row = db.exec(
+                    select(AgentDefinition).where(
+                        AgentDefinition.case_id == case_id,
+                        AgentDefinition.slug == slug,
+                    )
+                ).first()
+                assert row is not None and row.status == "disabled" and row.disabled_by == "user"
+
+            ctx = ToolContext(
+                session=db,
+                case_id=case_id,
+                agent_slug=child["slug"],
+                allowlist=["list_facts"],
+                enqueue=lambda _task_id: None,
+                task_kind="specialist_work",
+                display_name="证据核验 Bot",
+            )
+            assert execute_tool(ctx, "list_facts", {})["ok"] is False
+
+
+async def test_legacy_bot_name_stays_reserved_and_suspended_task_cannot_use_tools(tmp_path):
+    async with running_app(tmp_path / "legacy-subbot.db") as client:
+        created = await client.post("/api/cases", json={"title": "旧版子 Bot", "summary": ""})
+        case_id = created.json()["id"]
+        with Session(get_engine()) as db:
+            first = spawn_agent(
+                db,
+                case_id=case_id,
+                name="历史名称 Bot",
+                role="保留标识验证",
+                mandate="验证旧 slug 兼容。",
+                tool_allowlist=["list_facts"],
+                created_by="user",
+            )
+            row = db.exec(
+                select(AgentDefinition).where(
+                    AgentDefinition.case_id == case_id,
+                    AgentDefinition.slug == first["slug"],
+                )
+            ).first()
+            assert row is not None
+            row.slug = "bot"
+            row.status = "disabled"
+            row.disabled_by = "efango"
+            db.add(row)
+            db.commit()
+
+            reused = spawn_agent(
+                db,
+                case_id=case_id,
+                name="历史名称 Bot",
+                role="重新分派",
+                mandate="恢复 Efango 暂停的同名专员。",
+                tool_allowlist=["list_facts"],
+                created_by="user",
+            )
+            assert reused["ok"] is True
+            assert reused["slug"] == "bot"
+
+            task = add_task(
+                db,
+                case_id=case_id,
+                agent_id="bot",
+                task_kind="specialist_work",
+                status="suspended",
+            )
+            ctx = ToolContext(
+                session=db,
+                case_id=case_id,
+                agent_slug="bot",
+                allowlist=["list_facts"],
+                enqueue=lambda _task_id: None,
+                task_kind="specialist_work",
+                display_name="历史名称 Bot",
+                task_id=task.id,
+            )
+            denied = execute_tool(ctx, "list_facts", {})
+            assert denied["ok"] is False
+            assert "任务已停止" in denied["error"]
+
+            row.status = "disabled"
+            row.disabled_by = "user"
+            db.add(row)
+            db.commit()
+            blocked = spawn_agent(
+                db,
+                case_id=case_id,
+                name="历史名称 Bot",
+                role="用户停用后不可自动恢复",
+                mandate="验证停用边界。",
+                tool_allowlist=["list_facts"],
+                created_by="efango",
+            )
+            assert blocked["ok"] is False
+            assert blocked["reason"] == "该专员已被用户停用，本版不能重新启用"
+
+
 async def test_region_change_invalidates_deliverables_and_requires_full_wave(tmp_path):
     async with running_app(tmp_path / "region-reanalysis.db") as client:
         created = await client.post("/api/cases", json={"title": "地点变更", "summary": ""})
@@ -209,7 +434,8 @@ async def test_region_change_invalidates_deliverables_and_requires_full_wave(tmp
             db.commit()
         started = await client.post(f"/api/cases/{case_id}/start")
         assert started.status_code == 200, started.text
-        assert started.json()["region_reanalysis_required"] is False
+        # The gate stays closed while the queued full wave is still running.
+        assert started.json()["region_reanalysis_required"] is True
         with Session(get_engine()) as db:
             kinds = {
                 task.task_kind

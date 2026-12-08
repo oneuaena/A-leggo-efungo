@@ -124,7 +124,12 @@ def _is_delegated_request(body: str) -> bool:
 
 
 def _workflow_ack_response(
-    *, case_id: str, user_message_id: str, assistant_message_id: str, text: str
+    *,
+    case_id: str,
+    user_message_id: str,
+    assistant_message_id: str,
+    text: str,
+    workflow_started: bool = True,
 ) -> StreamingResponse:
     async def generate():
         yield _sse(
@@ -134,7 +139,7 @@ def _workflow_ack_response(
                 "user_message_id": user_message_id,
                 "agent_slug": "efango",
                 "agent_name": "Efango",
-                "workflow_started": True,
+                "workflow_started": workflow_started,
             },
         )
         yield _sse("delta", {"text": text})
@@ -159,6 +164,55 @@ def _start_chat_workflow(db, case: Case, request: Request) -> bool:
             return False
         return schedule_user_workflow(db, case, request.app.state.engine.enqueue_task) is not None
     return False
+
+
+def _handle_pending_region_reanalysis(
+    db,
+    case: Case,
+    request: Request,
+    *,
+    user_message_id: str,
+) -> StreamingResponse | None:
+    """Never answer a case chat from stale jurisdiction context."""
+    if not case.region_reanalysis_required:
+        return None
+
+    active = [task for task in active_tasks(db, case.id) if task.task_kind != "group_reply"]
+    started = False
+    if not active:
+        started = _start_chat_workflow(db, case, request)
+
+    if started:
+        text = (
+            "案件地点变更后的完整法规复核已启动。我已收到这条消息；复核完成前不会先给出未经新地点法规检索支持的结论。"
+        )
+    elif active:
+        text = (
+            "案件地点变更后的法规复核仍有活动任务，本条消息已保存但暂不单独回答。"
+            "请等待任务结束；若案卷仍显示地点重检待办，请点击“重新启动团队分析”。"
+        )
+    else:
+        text = (
+            "案件地点变更后的法规复核尚未排队。本条消息已保存但暂不单独回答，"
+            "请在案卷页点击“重新启动团队分析”。"
+        )
+
+    assistant = publish(
+        db,
+        case_id=case.id,
+        channel="user",
+        sender="efango",
+        sender_name="Efango",
+        body=text,
+        proactive=False,
+    )
+    return _workflow_ack_response(
+        case_id=case.id,
+        user_message_id=user_message_id,
+        assistant_message_id=assistant.id,
+        text=text,
+        workflow_started=started,
+    )
 
 
 def _mentioned_agents(db, case_id: str, body: str):
@@ -820,6 +874,15 @@ async def post_message_stream(case_id: str, body: StreamMessageCreate, request: 
         if case.status != "intake":
             capture_chat_claims(db, case_id)
         mentioned = _mentioned_agents(db, case_id, text)
+        if case.region_reanalysis_required:
+            response = _handle_pending_region_reanalysis(
+                db,
+                case,
+                request,
+                user_message_id=user_message.id,
+            )
+            if response is not None:
+                return response
         if len(mentioned) == 1:
             return _queue_agent_reply(
                 db,

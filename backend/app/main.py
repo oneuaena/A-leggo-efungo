@@ -20,6 +20,7 @@ from app.message_bus import bind_loop
 from app.services.bot_features import ensure_builtin_skills, routine_worker
 from app.routers import (
     actions,
+    agent_memory,
     audit,
     bots,
     bot_features,
@@ -163,6 +164,7 @@ def create_app() -> FastAPI:
     app.include_router(chat.bootstrap_router)
     app.include_router(evidence.router)
     app.include_router(actions.router)
+    app.include_router(agent_memory.router)
     app.include_router(stream.router)
     app.include_router(audit.router)
     app.include_router(strategy.router)

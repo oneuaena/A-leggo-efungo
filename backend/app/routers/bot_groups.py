@@ -7,6 +7,7 @@ from app.db import session as open_session
 from app.models import BotGroup, Case
 from app.schemas import BotGroupCreate, BotGroupMessageCreate
 from app.services.bot_groups import (
+    REGION_REANALYSIS_PENDING_REASON,
     create_bot_group,
     dump_group,
     group_messages_and_tasks,
@@ -38,11 +39,14 @@ def create_user_bot_group(case_id: str, body: BotGroupCreate, request: Request) 
         case = db.get(Case, case_id)
         if case is None or case.status == "deleting":
             raise HTTPException(status_code=404, detail="案件不存在")
+        if case.region_reanalysis_required:
+            raise HTTPException(status_code=409, detail=REGION_REANALYSIS_PENDING_REASON)
         result = create_bot_group(
             db,
             case_id=case_id,
             name=body.name,
             purpose=body.purpose,
+            reply_mode=body.reply_mode,
             member_slugs=body.member_slugs,
             created_by="user",
             creator_name="你",
@@ -77,6 +81,8 @@ def post_user_bot_group_message(
         case = db.get(Case, case_id)
         if case is None or case.status == "deleting":
             raise HTTPException(status_code=404, detail="案件不存在")
+        if case.region_reanalysis_required:
+            raise HTTPException(status_code=409, detail=REGION_REANALYSIS_PENDING_REASON)
         result = post_bot_group_message(
             db,
             case_id=case_id,

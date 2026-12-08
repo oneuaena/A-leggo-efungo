@@ -27,6 +27,8 @@ PLATFORM_TOOL_NAMES = frozenset(
         "create_subbot",
         "create_bot_group",
         "post_bot_group_message",
+        "handoff_group_reply",
+        "propose_agent_memory",
     }
 )
 
@@ -78,6 +80,7 @@ EFANGO_TOOLS = [
     "create_subbot",
     "create_bot_group",
     "post_bot_group_message",
+    "propose_agent_memory",
 ]
 
 EVIDENCE_TOOLS = [
@@ -92,6 +95,7 @@ EVIDENCE_TOOLS = [
     "create_subbot",
     "create_bot_group",
     "post_bot_group_message",
+    "propose_agent_memory",
 ]
 
 RESEARCH_TOOLS = [
@@ -106,6 +110,7 @@ RESEARCH_TOOLS = [
     "create_subbot",
     "create_bot_group",
     "post_bot_group_message",
+    "propose_agent_memory",
 ]
 
 ADVERSARIAL_TOOLS = [
@@ -120,6 +125,7 @@ ADVERSARIAL_TOOLS = [
     "create_subbot",
     "create_bot_group",
     "post_bot_group_message",
+    "propose_agent_memory",
 ]
 
 REVIEW_TOOLS = [
@@ -134,4 +140,5 @@ REVIEW_TOOLS = [
     "create_subbot",
     "create_bot_group",
     "post_bot_group_message",
+    "propose_agent_memory",
 ]
