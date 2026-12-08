@@ -336,3 +336,72 @@ def revoke_device(device_id: str, request: Request) -> dict:
             return revoke_paired_device(db, device_id)
         except UnknownDevice as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.get("/diagnostics")
+def pairing_diagnostics(request: Request) -> dict:
+    """Check owner-side pairing settings without disclosing secrets or contacting a proxy."""
+    _require_loopback_owner(request)
+
+    def configured_url(name: str) -> tuple[str | None, bool]:
+        raw = os.environ.get(name, "").strip()
+        if not raw:
+            return None, False
+        try:
+            parsed = urlsplit(_validate_base_url(raw, name))
+        except (ValueError, PairingConfigurationError):
+            return None, False
+        return parsed.hostname, parsed.scheme == "https"
+
+    frontend_host, frontend_tls = configured_url("REMOTE_CONTROL_PUBLIC_BASE_URL")
+    api_host, api_tls = configured_url("REMOTE_CONTROL_API_BASE_URL")
+    if not os.environ.get("REMOTE_CONTROL_API_BASE_URL", "").strip():
+        api_host, api_tls = frontend_host, frontend_tls
+    proxy_raw = [value.strip() for value in os.environ.get("REMOTE_CONTROL_TRUSTED_PROXY_IPS", "").split(",") if value.strip()]
+    proxy_valid = bool(proxy_raw)
+    for item in proxy_raw:
+        try:
+            network = ipaddress.ip_network(item, strict=False)
+            proxy_valid = proxy_valid and network.prefixlen > 0
+        except ValueError:
+            proxy_valid = False
+    options = [value.strip() for value in os.environ.get("REMOTE_CONTROL_ALLOWED_HOSTS", "").split(",") if value.strip()]
+    explicit_hosts = set()
+    for item in options:
+        try:
+            host = urlsplit(item if "://" in item else "//" + item).hostname
+        except ValueError:
+            host = None
+        if host:
+            explicit_hosts.add(host.lower().rstrip("."))
+    candidates = {host.lower().rstrip(".") for host in (frontend_host, api_host) if host}
+    origins = [value.strip() for value in os.environ.get("REMOTE_CONTROL_ALLOWED_ORIGINS", "").split(",") if value.strip()]
+    bad_origins = []
+    for origin in origins:
+        try:
+            normalized = urlsplit(origin)
+            if (normalized.scheme != "https" or not normalized.hostname or normalized.username is not None
+                or normalized.path not in ("", "/") or normalized.query or normalized.fragment):
+                bad_origins.append(origin)
+        except ValueError:
+            bad_origins.append(origin)
+    secret_ok = len(os.environ.get("DEVICE_PAIRING_SECRET", "").strip().encode("utf-8")) >= 32
+    checks = [
+        {"key": "https", "ok": frontend_tls and api_tls, "detail": "前端和 API 公共地址须使用 HTTPS。"},
+        {"key": "hosts", "ok": bool(candidates) and (not options or candidates <= explicit_hosts),
+         "detail": "前端/API 主机须与允许的 Host 匹配。未填写自定义列表时，从公共地址派生。"},
+        {"key": "origins", "ok": bool(frontend_host) and not bad_origins,
+         "detail": "Origin 使用精确 HTTPS 来源。同源部署从前端公共地址派生。"},
+        {"key": "trusted_proxies", "ok": proxy_valid, "detail": "登记实际反代的 IP 或 CIDR，避免全网段。"},
+        {"key": "pairing_secret", "ok": secret_ok, "detail": "设备配对密钥须至少 32 字节，并跨重启保持一致。"},
+    ]
+    return {
+        "configuration_ready": all(check["ok"] for check in checks),
+        "checks": checks,
+        "public_proxy_live_check": "unverified",
+        "templates": {
+            "caddy": "https://legal.example.com {\n  handle /api/* {\n    reverse_proxy 127.0.0.1:8000\n  }\n  handle {\n    reverse_proxy 127.0.0.1:3000\n  }\n}",
+            "tailscale_serve": "tailscale serve --bg http://127.0.0.1:8088\n# 8088 示例指仅监听回环、同时转发 /api 与前端的网关。",
+            "cloudflare_tunnel": "ingress:\n  - hostname: legal.example.com\n    service: http://127.0.0.1:8088\n  - service: http_status:404\n# 8088 示例指仅监听回环、同时转发 /api 与前端的网关。",
+        },
+    }

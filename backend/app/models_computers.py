@@ -27,6 +27,7 @@ class BotComputer(SQLModel, table=True):
     runtime_mode: str = Field(default="unavailable")
     status: str = Field(default="stopped", index=True)
     tools_enabled: bool = Field(default=False, index=True)
+    desktop_control: str = "bot"
     generation: int = Field(default=1)
     workspace_initialized: bool = Field(default=False)
     container_name: Optional[str] = None

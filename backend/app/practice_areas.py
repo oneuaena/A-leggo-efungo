@@ -10,7 +10,27 @@ notice, never as silence.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
+from typing import Literal
+
+PartyRole = Literal[
+    "plaintiff_applicant", "defendant_respondent", "third_party", "defense_counsel", "non_litigation"
+]
+PARTY_ROLE_LABELS = {
+    "plaintiff_applicant": "原告 / 申请人",
+    "defendant_respondent": "被告 / 被申请人",
+    "third_party": "第三人",
+    "defense_counsel": "刑事辩护 / 嫌疑人方",
+    "non_litigation": "非诉",
+}
+CASE_TYPE_LABELS = {
+    "wage_arrears": "欠薪 / 劳务费定性", "illegal_dismissal": "违法解除",
+    "overtime_no_contract": "加班 / 未签合同", "general_labor": "综合劳动争议",
+    "civil_contract": "合同纠纷", "civil_loan": "民间借贷", "civil_tort": "侵权 / 交通事故",
+    "civil_family": "婚姻家事", "civil_property_consumer": "房产 / 消费",
+    "administrative_litigation": "行政诉讼", "administrative_reconsideration": "行政复议",
+    "enforcement": "强制执行",
+}
 
 # Knowledge-base coverage states. These are surfaced to the UI verbatim.
 COVERAGE_VERIFIED = "verified"
@@ -46,7 +66,7 @@ class PracticeArea:
 
     @property
     def has_knowledge_base(self) -> bool:
-        return self.knowledge_base is not None
+        return self.coverage_status == COVERAGE_VERIFIED and self.knowledge_base is not None
 
     def allows_case_type(self, case_type: str) -> bool:
         return case_type in self.case_types
@@ -58,6 +78,8 @@ class PracticeArea:
             "summary": self.summary,
             "case_types": sorted(self.case_types),
             "default_case_type": self.default_case_type,
+            "case_type_labels": {kind: CASE_TYPE_LABELS.get(kind, self.display_name) for kind in self.case_types},
+            "party_roles": {role: PARTY_ROLE_LABELS[role] for role in roles_for_area(self.slug)},
             "knowledge_base": self.knowledge_base,
             "coverage_status": self.coverage_status,
             "coverage_notice": self.coverage_notice,
@@ -69,7 +91,7 @@ class PracticeArea:
 
 
 _LABOR_RULES = (
-    "本案属于劳动争议领域。法律结论只能依据本地劳动法规知识库的检索结果，并写明法规名称和条文编号。",
+    "本案属于劳动争议领域。法律结论只能依据本案已核验法规库的检索结果，并写明法规名称和条文编号。",
     "仲裁时效、管辖地和地方工资支付规则必须单独核验，不得沿用历史条文或未核验的地方口径。",
     "仲裁申请书草稿会检查《劳动争议调解仲裁法》第二十八条要求的字段；未知信息标为「待核验」，不得补造。",
 )
@@ -77,7 +99,7 @@ _LABOR_RULES = (
 _NO_KB_RULES = (
     "本案所属领域尚未接入已核验的法规知识库。你不得凭记忆写出法条编号、条文原文、司法解释或判例。",
     "任何需要法律依据的结论都必须写成 [待核验]，并说明需要由执业律师核对哪部法律、哪个条文。",
-    "你可以整理事实、证据目录、争点清单和文书结构，但不得输出法律意见或可直接提交的法律文书。",
+    "你可以整理事实、证据目录、争点清单和待律师复核文书草稿。",
 )
 
 _LABOR_ROUTINES = ("limitation_watch", "pending_actions_nudge", "dossier_health_check")
@@ -173,6 +195,30 @@ CRIMINAL_DEFENSE = PracticeArea(
     routine_kinds=("pending_actions_nudge", "dossier_health_check"),
 )
 
+def _unverified_area(slug: str, label: str, summary: str, case_types: set[str], documents: tuple[str, ...]):
+    return PracticeArea(
+        slug=slug, display_name=label, summary=summary, case_types=frozenset(case_types),
+        default_case_type=slug if slug in case_types else "civil_contract",
+        coverage_notice=f"{label}尚未接入已核验法规库。法律依据与适用条件须标注 [待核验]。",
+        deliverables=documents, agent_rules=_NO_KB_RULES, routine_kinds=_LABOR_ROUTINES,
+    )
+
+
+CIVIL_LITIGATION = _unverified_area(
+    "civil_litigation", "民商事诉讼", "合同、借贷、侵权、婚姻家事、房产及消费纠纷。",
+    {"civil_contract", "civil_loan", "civil_tort", "civil_family", "civil_property_consumer"},
+    ("civil_complaint", "defense_statement", "evidence_cross_exam"),
+)
+ADMINISTRATIVE_LITIGATION = _unverified_area(
+    "administrative_litigation", "行政诉讼 / 复议", "行政行为、复议前置与程序合法性核验。",
+    {"administrative_litigation", "administrative_reconsideration"},
+    ("administrative_claim", "defense_statement", "evidence_cross_exam"),
+)
+ENFORCEMENT = _unverified_area(
+    "enforcement", "强制执行", "执行依据、生效情况、履行及财产线索核验。",
+    {"enforcement"}, ("enforcement_application", "evidence_cross_exam"),
+)
+
 PRACTICE_AREAS: dict[str, PracticeArea] = {
     area.slug: area
     for area in (
@@ -181,6 +227,9 @@ PRACTICE_AREAS: dict[str, PracticeArea] = {
         CORPORATE,
         INTELLECTUAL_PROPERTY,
         CRIMINAL_DEFENSE,
+        CIVIL_LITIGATION,
+        ADMINISTRATIVE_LITIGATION,
+        ENFORCEMENT,
     )
 }
 
@@ -225,3 +274,59 @@ def area_rules_for_case_type(case_type: str | None) -> tuple[str, ...]:
 
 def deliverable_kinds(case_type: str | None) -> tuple[str, ...]:
     return area_for_case_type(case_type).deliverables
+
+
+def area_for_case(case) -> PracticeArea:
+    if case is None:
+        return LABOR_DISPUTE
+    return get_area(getattr(case, "practice_area", None)) or area_for_case_type(case.case_type)
+
+
+def roles_for_area(slug: str) -> tuple[PartyRole, ...]:
+    if slug == "criminal_defense":
+        return ("defense_counsel",)
+    if slug in {"contract_review", "corporate"}:
+        return ("non_litigation",)
+    return ("plaintiff_applicant", "defendant_respondent", "third_party", "non_litigation")
+
+
+def role_for_case(case) -> PartyRole:
+    choices = roles_for_area(area_for_case(case).slug)
+    return case.party_role if case.party_role in choices else choices[0]
+
+
+def _primary_documents(case) -> tuple[str, ...]:
+    area = area_for_case(case)
+    role = role_for_case(case)
+    if area is LABOR_DISPUTE:
+        if role == "plaintiff_applicant":
+            return ("plan", "application", "evidence_schedule")
+        return ("defense_statement", "evidence_cross_exam")
+    if area is CRIMINAL_DEFENSE:
+        return ("criminal_defense_outline", "evidence_cross_exam")
+    if role in {"defendant_respondent", "third_party"}:
+        return ("defense_statement", "evidence_cross_exam")
+    if role == "non_litigation" and area.slug in {"civil_litigation", "administrative_litigation", "enforcement"}:
+        return ("matter_checklist", "evidence_cross_exam")
+    return tuple(doc for doc in area.deliverables if doc != "defense_statement")
+
+
+def documents_for_case(case) -> tuple[str, ...]:
+    primary = _primary_documents(case)
+    area = area_for_case(case)
+    role = role_for_case(case)
+    if role == "non_litigation":
+        return primary
+    if area.slug == "criminal_defense":
+        return (*primary, "appeal_points", "evidence_preservation")
+    if area.slug in {"civil_litigation", "administrative_litigation", "labor_dispute", "intellectual_property", "enforcement"}:
+        procedural = ["property_preservation", "lawyer_investigation_order", "evidence_preservation",
+                      "disclosure_extension", "enforcement_application", "appeal_points"]
+        if role in {"defendant_respondent", "third_party"}:
+            procedural.append("jurisdiction_objection")
+        return tuple(dict.fromkeys((*primary, *procedural)))
+    return primary
+
+
+def is_legacy_applicant(case) -> bool:
+    return area_for_case(case) is LABOR_DISPUTE and role_for_case(case) == "plaintiff_applicant"

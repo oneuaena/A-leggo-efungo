@@ -30,17 +30,17 @@
 | --- | --- | --- | --- |
 | Bot 创建与层级 | `backend/app/routers/bot_features.py`、`backend/app/tools/registry.py` | 已支持法律案卷内创建受限子 Bot 和首个任务原子排队；限制两层与每案 5 个增补 Bot。无 CLI Agent 接入、公开 Bot 市集或跨案 Bot 账户。 | 后端动态 Bot/权限回归测试。 |
 | 团队模板导入 | `backend/app/services/team_packs.py`、`backend/app/routers/team_packs.py`、`backend/data/team_packs/` | 参照 OpenMausBot 的 `team apply` 思路，按本项目安全模型独立实现：Markdown + YAML frontmatter 定义 Bot、群聊、技能、巡检；预览后导入；模板不携带凭据、对话、记忆、审批、电脑访问或模型设置；跨领域拒绝；巡检导入后暂停。**未复制任何参考项目代码**；不支持公开模板市集、BotMRR 式在线仓库或组织级模板库。 | `backend/tests/test_team_packs.py`。 |
-| 多业务领域 | `backend/app/practice_areas.py` | 劳动争议完整可用；合同审查、公司法务、知识产权、刑事辩护已注册但未接入法规库，检索与引用均被拦截并声明缺口。不是任意领域的通用法律平台。 | `backend/tests/test_team_packs.py`。 |
+| 多业务领域 | `backend/app/practice_areas.py` | 可按领域和立场建档，维护主体、程序、要件及草稿。劳动争议有已核验法规库，其他领域显示 no_knowledge_base。 | `backend/tests/test_team_packs.py`。 |
 | Bot 群聊 | 案卷级群组服务与 Bot 任务队列；群聊面板 | 支持全员一轮和有限显式接力，服务端校验群代数、重复成员、任务状态与预算；不做跨组织群聊或无限多轮。 | 后端群聊接力与防循环测试。 |
 | 记忆与审核 | Bot 记忆候选写入案卷数据库，人工批准后仅注入同案同 Bot 后续上下文 | 保留来源任务/审核状态，按不可信参考材料处理；不作为证据或法律依据。无跨案个人记忆、云同步、语音/视频记忆。 | 后端记忆审批与隔离测试。 |
 | OCR 与案卷材料 | `backend/app/routers/cases.py`、案卷文件处理服务 | 用户选择文件后进行本机 OCR 和案卷检索；保留上传限制和人工对照提示。不读取未授权的本机目录。 | 后端 OCR、文件导入限制测试。 |
-| Bot 隔离电脑 | `backend/app/services/bot_computer_runtime.py`、`backend/app/routers/bot_computers.py`；`frontend/components/BotComputerWorkspace.tsx` | 每个案卷 + Bot 有独立工作区和进程边界。rootless Docker 持久容器优先；本机 bubblewrap 提供逐命令隔离回退。命令按 argv 白名单执行，不经过 shell；不开放网络或任意宿主路径。bubblewrap 只读暴露 `/usr` 和当前案卷 + Bot 的持久工作区，stdio 另通过 sealed memfd 只读挂载单个请求配置。无图形桌面或浏览器。 | `backend/tests/test_bot_computer_runtime.py`、`test_bot_computer_api.py`，包含隔离配置、读写、SSE 输出和生命周期。 |
+| Bot 隔离电脑 | `backend/app/services/bot_computer_runtime.py`、`backend/app/routers/bot_computers.py`；`frontend/components/BotComputerWorkspace.tsx` | 每个案卷 + Bot 有独立工作区和进程边界。rootless Docker 持久容器优先；本机 bubblewrap 提供逐命令隔离回退。命令按 argv 白名单执行。rootless Docker 提供图形桌面和浏览器，截图与输入经案卷 + Bot API 中转。桌面浏览器经每 Bot 专属代理访问公网地址，私网和环回目的地址被拦截。bubblewrap 提供无网文本沙盒，挂载系统目录和当前工作区。 | `backend/tests/test_bot_computer_runtime.py`、`test_bot_computer_api.py`，包含隔离配置、读写、SSE 输出和生命周期。 |
 | MCP 与 OAuth | `backend/app/services/connectors_runtime.py`、`backend/app/routers/connectors_runtime.py`、`backend/app/services/bot_computer_runtime.py`；`frontend/components/ConnectorManager.tsx` | Streamable HTTP 工具发现、案卷 + Bot 分配、调用、超时/错误隔离、人工审批、审计和 OAuth PKCE 授权、加密 token 存储/刷新/撤销已实现；stdio 每次请求内部执行 `initialize`/`initialized`，对外只支持 `tools/list` 与 `tools/call`，不支持 OAuth 或跨请求状态。bwrap 关闭网络，范围限于 `/usr`、本次临时 workspace 和单个 sealed memfd 只读配置；临时 workspace 按案卷/Bot/connector 隔离，请求结束后销毁，不挂载 Bot 持久电脑目录。stdio 参数与 OAuth 凭证加密存储。每进程 AS 768 MiB、NPROC 8（私有 user namespace 内）、NOFILE 128、FSIZE 64 MiB、CORE 0；每进程 `RLIMIT_CPU` soft 最多 30 秒、hard 为 soft + 1 秒，另有最多 60 秒墙钟超时。无聚合 CPU/内存配额或 cgroup 聚合内存保证。最多 2 个并发请求；锁只在共享同一锁目录及文件系统的实例间生效，等待 250 ms 后拒绝。无 Composio/1,400+ SaaS 目录，真实 HTTP/OAuth 连接器需用户环境密钥。 | `backend/tests/test_connectors_runtime.py` 用本地 Mock MCP/OAuth/stdio 子进程覆盖 allowlist、OAuth 拒绝、审批、超时、坏响应、sealed memfd FD 边界、资源限制、跨进程并发、加密配置和清理；没有主动测试网络和宿主文件拒绝。 |
 | 手机配对 | `backend/app/services/device_pairing.py`、`backend/app/routers/device_pairing.py`；`frontend/components/DevicePairingPanel.tsx`、`MobileRemoteView.tsx` | 短时一次性配对码/二维码、设备绑定、案卷与权限 scope、token 刷新、心跳、远程消息/审批、设备吊销均已实现。需要 HTTPS 反向代理；设备不是用户账号。 | `backend/tests/test_device_pairing.py`、`test_remote_access.py`，含鉴权、来源、刷新和撤销。 |
-| Routines | `backend/app/services/bot_features.py`、`backend/app/models_routine_runs.py`、`frontend/components/BotRoutineManager.tsx` | 固定/自定义只读检查、手动/定时运行、结果和错误历史、超时及进程恢复可用。应用关闭时不运行，无外部 webhook 或云调度。 | `backend/tests/test_routine_run_history.py`。 |
+| Routines | `backend/app/services/bot_features.py`、`backend/app/models_routine_runs.py`、`frontend/components/BotRoutineManager.tsx` | 固定/自定义只读检查、手动/定时运行、结果和错误历史、超时及进程恢复可用。后端运行时可为离线用户分发脱敏通知，支持 Webhook、Bark、ntfy 和 SMTP。 | `backend/tests/test_routine_run_history.py`。 |
 | 交互式文书 Pages | `backend/app/services/artifact_versions.py`、`backend/app/routers/artifact_versions.py`、`frontend/components/ArtifactWorkspace.tsx` | 支持指定文书版本、差异、来源/作者/hash 和审计；修改后律师复核状态会失效。不是任意 HTML Pages 发布系统。 | `backend/tests/test_artifact_versions.py`。 |
 | 执行可视化/审批 | `backend/app/routers/stream.py`、电脑作业和 MCP 审批模型；活动时间线与面板组件 | 任务状态、工具调用结果、电脑输出与连接器审批可见；写操作有人工门控。无外发消息、付款、发布等第三方业务动作。 | 电脑 API SSE 与 MCP 审批集成测试。 |
-| 单用户/云工作区 | SQLite、本机上传和工作区；手机配对仅作为带 scope 的设备凭据 | 本机单用户应用；没有账户、团队/租户权限和托管云运行。也没有图形虚拟机、桌面浏览器、原生手机 App、会议/语音。 | 不适用；对应能力未实现，不以模拟 UI 冒充。 |
+| 单用户/云工作区 | SQLite、本机上传和工作区；手机配对仅作为带 scope 的设备凭据 | 本机单用户应用；没有账户、团队/租户权限和托管云运行。每 Bot 的本地图形容器自带浏览器。尚缺托管图形虚拟机、原生手机 App 与会议/语音。 | 不适用；对应能力未实现，不以模拟 UI 冒充。 |
 
 ## 参考架构如何影响本项目
 
@@ -56,4 +56,4 @@
 
 在 `backend/` 运行全量后端测试：`.venv/bin/pytest -q`。在 `frontend/` 运行 `npx tsc --noEmit` 和 `npm run build`。隔离电脑 API 测试需 bubblewrap；Docker 驱动测试需可用的 rootless Docker daemon，缺少对应宿主机条件时会明确 skip。MCP/OAuth 自动集成测试启动本地 Mock 服务；它证明本地协议实现路径可跑，不证明真实第三方 OAuth provider 配置已完成。各专门测试文件见上表。
 
-已覆盖法律垂直 Agent 的对话交办、受限 Bot 层级、案卷内群聊、人工审核记忆、OCR、定时检查、文书版本和本机隔离工具。仍缺图形云桌面/浏览器、完整长期运行 stdio 会话、语音/会议、集成目录、跨设备云记忆、多用户组织/租户、托管事件触发与远程中继。因此当前不能诚实地声称整体产品达到 Grok Bot 95% 相似度；上表将部分模块标为已完成，只表示表中限定的本地工作流可用，不表示全产品功能等价。
+已覆盖法律垂直 Agent 的对话交办、受限 Bot 层级、案卷内群聊、人工审核记忆、OCR、定时检查、文书版本和本机隔离工具。仍缺托管图形桌面、完整长期运行 stdio 会话、语音/会议、集成目录、跨设备云记忆、多用户组织/租户、托管事件触发与远程中继。因此当前不能诚实地声称整体产品达到 Grok Bot 95% 相似度；上表将部分模块标为已完成，只表示表中限定的本地工作流可用，不表示全产品功能等价。

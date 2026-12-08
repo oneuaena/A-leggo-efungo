@@ -8,9 +8,9 @@ from fastapi import APIRouter, HTTPException
 from sqlmodel import Session, select
 
 from app.db import session as open_session
-from app.law_kb import browse_articles, list_kb_meta, region_coverage, search as kb_search
+from app.law_kb import browse_articles, has_verified_kb, list_kb_meta, region_coverage, search as kb_search
 from app.models import Case, Evidence, FactNode, LegalCitation, Message
-from app.practice_areas import area_for_case_type, list_areas
+from app.practice_areas import area_for_case, list_areas
 
 router = APIRouter(tags=["search"])
 
@@ -102,15 +102,15 @@ def search_kb(
     case_id: str | None = None,
 ) -> dict:
     region_code = "UNSET"
-    area = None
+    area = area_for_case(None)
     if case_id:
         with open_session() as db:
             case = db.get(Case, case_id)
             if case is None:
                 raise HTTPException(status_code=404, detail="案件不存在")
             region_code = case.region_code or "UNSET"
-            area = area_for_case_type(case.case_type)
-    if area is not None and not area.has_knowledge_base:
+            area = area_for_case(case)
+    if not has_verified_kb(area.slug):
         # Never serve another area's statutes. The UI gets the declared gap so it
         # can say plainly that this practice area has no verified knowledge base.
         return {
@@ -119,20 +119,21 @@ def search_kb(
             "statutes": [],
             "topics": [],
             "practice_area": area.slug,
-            "coverage_status": area.coverage_status,
-            "coverage_notice": area.coverage_notice,
+            "coverage_status": "no_knowledge_base",
+            "reason": "no_knowledge_base",
+            "coverage_notice": f"{area.display_name}可用的已核验法规库为空 [待核验]。",
             "region_code": region_code,
             "articles": [],
         }
-    meta = list_kb_meta(region_code=region_code)
+    meta = list_kb_meta(region_code=region_code, practice_area=area.slug)
     q_clean = (q or "").strip()
     stat_clean = (statute or "").strip() or None
     topic_clean = (topic or "").strip() or None
     bounded = max(1, min(100, limit))
     if not q_clean and not stat_clean and not topic_clean:
-        articles = browse_articles(limit=bounded, region_code=region_code)
+        articles = browse_articles(limit=bounded, region_code=region_code, practice_area=area.slug)
     elif not q_clean:
-        articles = browse_articles(statute=stat_clean, topic=topic_clean, limit=bounded, region_code=region_code)
+        articles = browse_articles(statute=stat_clean, topic=topic_clean, limit=bounded, region_code=region_code, practice_area=area.slug)
     else:
         articles = kb_search(
             query=q_clean,
@@ -140,6 +141,7 @@ def search_kb(
             statute=stat_clean,
             limit=bounded,
             region_code=region_code,
+            practice_area=area.slug,
         )
     return {
         "query": q_clean,

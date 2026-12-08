@@ -33,6 +33,7 @@ def _serialize_memory_proposal(function):
 def memory_payload(row: AgentMemory, display_name: str | None = None) -> dict:
     return {
         "id": row.id,
+        "scope": row.scope,
         "case_id": row.case_id,
         "agent_slug": row.agent_slug,
         "agent_name": display_name or row.agent_slug,
@@ -256,3 +257,54 @@ def approved_agent_memory(session: Session, case_id: str, agent_slug: str) -> li
         )
         total_chars += len(content)
     return result
+
+
+def writing_preferences(session: Session, *, approved_only: bool = False) -> list[dict]:
+    query = select(AgentMemory).where(AgentMemory.scope == "user_profile").order_by(AgentMemory.version.desc())
+    if approved_only:
+        query = query.where(AgentMemory.status == "approved").limit(1)
+    else:
+        query = query.limit(20)
+    return [memory_payload(row, "写作偏好") for row in session.exec(query).all()]
+
+
+@_serialize_memory_proposal
+def propose_writing_preferences(session: Session, *, style: str, format_style: str) -> dict:
+    styles = {"concise": "语句简洁", "formal": "正式书面措辞", "plain": "使用通俗表达"}
+    formats = {"bullets": "优先使用分点", "prose": "优先使用自然段", "tables": "适合时使用表格"}
+    text = f"{styles[style]}。{formats[format_style]}。"
+    existing = session.exec(select(AgentMemory).where(AgentMemory.scope == "user_profile")
+                            .order_by(AgentMemory.version.desc()).limit(1)).first()
+    if existing and existing.content == text and existing.status in {"candidate", "approved"}:
+        return memory_payload(existing, "写作偏好")
+    row = AgentMemory(
+        id=str(uuid4()), case_id="", agent_slug="writing_preferences", scope="user_profile",
+        content=text, content_hash=hashlib.sha256(text.encode()).hexdigest(),
+        version=(existing.version + 1) if existing else 1,
+    )
+    session.add(row)
+    write_audit(session, case_id=None, actor="user", action="writing_preferences_proposed",
+                payload={"memory_id": row.id}, commit=False)
+    session.commit()
+    return memory_payload(row, "写作偏好")
+
+
+@_serialize_memory_proposal
+def review_writing_preferences(session: Session, memory_id: str, approve: bool) -> dict:
+    row = session.get(AgentMemory, memory_id)
+    if row is None or row.scope != "user_profile" or row.status != "candidate":
+        raise ValueError("找不到待审核的写作偏好")
+    if approve:
+        for prior in session.exec(select(AgentMemory).where(
+            AgentMemory.scope == "user_profile", AgentMemory.status == "approved"
+        )):
+            prior.status = "archived"
+            session.add(prior)
+    row.status = "approved" if approve else "rejected"
+    row.reviewed_by = "user"
+    row.reviewed_at = now_iso()
+    session.add(row)
+    write_audit(session, case_id=None, actor="user", action="writing_preferences_reviewed",
+                payload={"memory_id": row.id, "status": row.status}, commit=False)
+    session.commit()
+    return memory_payload(row, "写作偏好")

@@ -19,14 +19,16 @@ from app.audit import write_audit
 from app.clock import now_iso
 from app.models import AgentTask, Case
 from app.models_artifacts import ArtifactVersion
-from app.services.validation import DeliverableWrite
+from app.practice_areas import area_for_case, documents_for_case
+from app.services.validation import DRAFT_SECTIONS, DeliverableWrite, draft_completeness_error
 
 DOCUMENT_FIELDS = {
     "plan": "plan_markdown",
     "application": "application_markdown",
 }
 READ_ONLY_DOCUMENT_KINDS = {"evidence_schedule"}
-SUPPORTED_DOCUMENT_KINDS = set(DOCUMENT_FIELDS) | READ_ONLY_DOCUMENT_KINDS
+ALIASES = {"action_plan": "plan", "arbitration_application": "application"}
+LEGACY_DOCUMENT_KINDS = set(DOCUMENT_FIELDS) | READ_ONLY_DOCUMENT_KINDS
 READY_CASE_STATUSES = {"approved", "archived"}
 MAX_ARTIFACT_CHARS = 1_000_000
 MAX_ARTIFACT_BYTES = 4 * 1024 * 1024
@@ -39,16 +41,15 @@ class ArtifactServiceError(Exception):
         self.detail = detail
 
 
-def _validate_document_kind(document_kind: str) -> str:
-    if document_kind not in SUPPORTED_DOCUMENT_KINDS:
-        raise ArtifactServiceError(404, "不支持的文书类型")
-    return document_kind
-
-
 def _check_ready(case: Case | None, document_kind: str) -> Case:
-    _validate_document_kind(document_kind)
+    if document_kind not in LEGACY_DOCUMENT_KINDS and document_kind not in DRAFT_SECTIONS:
+        raise ArtifactServiceError(404, "不支持的文书类型")
     if case is None or case.status == "deleting":
         raise ArtifactServiceError(404, "案件不存在")
+    if document_kind not in documents_for_case(case):
+        raise ArtifactServiceError(404, "文书不适用于本案领域或立场")
+    if document_kind not in LEGACY_DOCUMENT_KINDS:
+        return case
     if (
         case.status not in READY_CASE_STATUSES
         or case.region_reanalysis_required
@@ -183,7 +184,13 @@ def ensure_current_version(
     overwriting any existing version. The source task is recorded only when
     its completed output exactly matches the saved Case document.
     """
+    document_kind = ALIASES.get(document_kind, document_kind)
     _check_ready(case, document_kind)
+    if document_kind in DRAFT_SECTIONS:
+        row = _latest_version(session, case.id, document_kind)
+        if row is None:
+            raise ArtifactServiceError(404, "该文书尚无草稿")
+        return row
     content = _current_document_content(session, case, document_kind)
     digest = _content_hash(content)
     latest = _latest_version(session, case.id, document_kind)
@@ -283,6 +290,7 @@ def history_payload(
     *,
     diff_from: int | None = None,
 ) -> dict:
+    document_kind = ALIASES.get(document_kind, document_kind)
     current = ensure_current_version(session, case, document_kind)
     rows = session.exec(
         select(ArtifactVersion)
@@ -314,6 +322,7 @@ def get_version(
     document_kind: str,
     version_number: int,
 ) -> dict:
+    document_kind = ALIASES.get(document_kind, document_kind)
     _check_ready(case, document_kind)
     row = _version_by_number(session, case.id, document_kind, version_number)
     if row is None:
@@ -345,10 +354,13 @@ def save_manual_version(
     case: Case,
     document_kind: str,
     *,
-    base_version_id: str,
+    base_version_id: str | None,
     content: str,
+    source: str = "user_edit",
+    commit: bool = True,
 ) -> dict:
-    """Atomically save an edit, update the current Case field, and audit it."""
+    """Append a validated version and invalidate review in the same transaction."""
+    document_kind = ALIASES.get(document_kind, document_kind)
     _check_ready(case, document_kind)
     if document_kind in READ_ONLY_DOCUMENT_KINDS:
         raise ArtifactServiceError(409, "证据目录由案卷材料生成，当前为只读版本")
@@ -356,33 +368,30 @@ def save_manual_version(
         raise ArtifactServiceError(422, "文书正文不能为空")
     if len(content) > MAX_ARTIFACT_CHARS or len(content.encode("utf-8")) > MAX_ARTIFACT_BYTES:
         raise ArtifactServiceError(413, "文书正文超过大小限制")
-    _validate_manual_document(case, document_kind, content)
 
-    current = ensure_current_version(session, case, document_kind)
-    base = _version_by_id(session, case.id, document_kind, base_version_id)
-    if base is None:
+    if document_kind in DRAFT_SECTIONS:
+        error = draft_completeness_error(document_kind, content, area_for_case(case).slug)
+        if error:
+            raise ArtifactServiceError(422, error)
+        current = _latest_version(session, case.id, document_kind)
+    else:
+        _validate_manual_document(case, document_kind, content)
+        current = ensure_current_version(session, case, document_kind)
+
+    if base_version_id is not None and _version_by_id(session, case.id, document_kind, base_version_id) is None:
         raise ArtifactServiceError(404, "找不到本案该文书的基础版本")
-    if current.id != base.id:
+    if (current.id if current else None) != base_version_id:
         raise ArtifactServiceError(409, "文书已产生新版本，请刷新后再保存")
-    if _content_hash(content) == current.content_hash:
+    if current and _content_hash(content) == current.content_hash:
         raise ArtifactServiceError(409, "正文没有变化，无需创建新版本")
 
-    created = ArtifactVersion(
-        id=str(uuid4()),
-        case_id=case.id,
-        document_kind=document_kind,
-        version=current.version + 1,
-        content=content,
-        content_hash=_content_hash(content),
-        source="user_edit",
-        source_task_id=current.source_task_id,
-        parent_version=current.version,
-        author="user",
-        author_verified=False,
-        created_at=now_iso(),
+    created = _create_snapshot(
+        session, case, document_kind, content, source=source,
+        source_task_id=current.source_task_id if current else None,
+        author="user" if source == "user_edit" else "system",
     )
-    session.add(created)
-    setattr(case, DOCUMENT_FIELDS[document_kind], content)
+    if document_kind in DOCUMENT_FIELDS:
+        setattr(case, DOCUMENT_FIELDS[document_kind], content)
 
     previous_review_hash = case.lawyer_review_document_hash
     case.lawyer_review_status = "not_reviewed"
@@ -395,7 +404,6 @@ def save_manual_version(
     case.updated_at = now_iso()
     session.add(case)
 
-    _write_version_audit(session, created)
     write_audit(
         session,
         case_id=case.id,
@@ -410,7 +418,7 @@ def save_manual_version(
         commit=False,
     )
     try:
-        session.commit()
+        session.commit() if commit else session.flush()
     except (IntegrityError, OperationalError) as exc:
         session.rollback()
         raise ArtifactServiceError(409, "文书版本发生并发冲突，请刷新后再保存") from exc
@@ -419,7 +427,7 @@ def save_manual_version(
         raise
     session.refresh(case)
     session.refresh(created)
-    return history_payload(session, case, document_kind, diff_from=current.version)
+    return history_payload(session, case, document_kind, diff_from=current.version if current else None)
 
 
 def commit_snapshot(session: Session) -> None:

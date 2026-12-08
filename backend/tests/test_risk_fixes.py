@@ -245,6 +245,7 @@ async def test_closing_http_payload_omits_tool_choice_without_tools(monkeypatch)
 
     use_real_llm()
     monkeypatch.setattr("app.llm_client.httpx.AsyncClient", Client)
+    monkeypatch.setenv("LLM_DISABLE_THINKING_MODE", "strict")
     monkeypatch.setenv("LLM_API_KEY", "unit-test-not-a-real-key")
     turn = await LLMClient().complete_with_tools(
         [{"role": "user", "content": "只返回一个 JSON 对象"}],

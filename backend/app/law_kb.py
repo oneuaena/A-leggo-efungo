@@ -9,6 +9,7 @@ from collections import Counter
 from functools import lru_cache
 
 from app.config import BACKEND_ROOT
+from app.practice_areas import DEFAULT_PRACTICE_AREA, get_area
 
 KB_PATH = BACKEND_ROOT / "data" / "labor_law_kb.json"
 
@@ -81,7 +82,7 @@ def article_in_region(item: dict, region_code: str | None) -> bool:
 
 _CN_DIGITS = "零一二三四五六七八九"
 
-_LEGAL_SYNONYMS: dict[str, list[str]] = {
+_LABOR_SYNONYMS: dict[str, list[str]] = {
     "2n": ["第八十七条", "赔偿金", "二倍", "违法解除", "illegal_dismissal", "compensation_2n"],
     "2N": ["第八十七条", "赔偿金", "二倍", "违法解除", "illegal_dismissal", "compensation_2n"],
     "双倍赔偿": ["第八十七条", "第四十八条", "违法解除", "赔偿金", "二倍"],
@@ -172,16 +173,41 @@ def _tokenize(text: str) -> list[str]:
     return tokens
 
 
-@lru_cache(maxsize=1)
-def load_articles() -> tuple[dict, ...]:
-    payload = json.loads(KB_PATH.read_text(encoding="utf-8"))
-    articles = payload.get("articles") or []
-    return tuple(articles)
+_SYNONYMS_BY_AREA = {
+    "labor_dispute": _LABOR_SYNONYMS,
+    "civil_litigation": {"借款": ["借贷", "借款合同"], "违约": ["违约责任", "违约金"]},
+    "administrative_litigation": {"复议": ["行政复议", "前置程序"]},
+    "enforcement": {"执行": ["生效法律文书", "执行依据"]},
+}
 
 
-@lru_cache(maxsize=1)
-def _bm25_index() -> dict:
-    articles = load_articles()
+@lru_cache(maxsize=16)
+def load_articles(practice_area: str = DEFAULT_PRACTICE_AREA) -> tuple[dict, ...]:
+    area = get_area(practice_area)
+    if area is None or not area.has_knowledge_base:
+        return ()
+    path = KB_PATH if area.slug == DEFAULT_PRACTICE_AREA else KB_PATH.parent / area.knowledge_base
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return ()
+    if not isinstance(payload, dict):
+        return ()
+    required = ("id", "statute", "article", "text", "jurisdiction", "source_url", "version_date", "effective_date")
+    return tuple(
+        entry for entry in payload.get("articles", [])
+        if isinstance(entry, dict) and all(entry.get(key) for key in required)
+        and type(entry.get("needs_verification")) is bool
+    )
+
+
+def has_verified_kb(practice_area: str) -> bool:
+    return any(not entry["needs_verification"] for entry in load_articles(practice_area))
+
+
+@lru_cache(maxsize=16)
+def _bm25_index(practice_area: str) -> dict:
+    articles = load_articles(practice_area)
     doc_tfs: list[Counter[str]] = []
     doc_lens: list[int] = []
     df: Counter[str] = Counter()
@@ -217,16 +243,16 @@ def clear_cache() -> None:
     _bm25_index.cache_clear()
 
 
-def get_article(article_id: str) -> dict | None:
-    for item in load_articles():
+def get_article(article_id: str, *, practice_area: str = DEFAULT_PRACTICE_AREA) -> dict | None:
+    for item in load_articles(practice_area):
         if item.get("id") == article_id:
             return item
     return None
 
 
-def known_article_labels() -> set[str]:
+def known_article_labels(practice_area: str = DEFAULT_PRACTICE_AREA) -> set[str]:
     labels: set[str] = set()
-    for item in load_articles():
+    for item in load_articles(practice_area):
         statute = item.get("statute") or ""
         article = item.get("article") or ""
         labels.add(article)
@@ -234,8 +260,8 @@ def known_article_labels() -> set[str]:
     return labels
 
 
-def list_kb_meta(*, region_code: str | None = "UNSET") -> dict:
-    articles = [item for item in load_articles() if _in_region(item, region_code)]
+def list_kb_meta(*, region_code: str | None = "UNSET", practice_area: str = DEFAULT_PRACTICE_AREA) -> dict:
+    articles = [item for item in load_articles(practice_area) if _in_region(item, region_code)]
     statutes = sorted({item.get("statute") or "" for item in articles if item.get("statute")})
     topics = sorted({topic for item in articles for topic in (item.get("topics") or [])})
     return {
@@ -251,9 +277,10 @@ def browse_articles(
     topic: str | None = None,
     limit: int = 100,
     region_code: str | None = "UNSET",
+    practice_area: str = DEFAULT_PRACTICE_AREA,
 ) -> list[dict]:
     out = []
-    for item in load_articles():
+    for item in load_articles(practice_area):
         if not _in_region(item, region_code):
             continue
         if statute and statute not in (item.get("statute") or ""):
@@ -264,11 +291,11 @@ def browse_articles(
     return out[: max(1, limit)]
 
 
-def _expand_query(needle: str) -> tuple[str, list[str]]:
+def _expand_query(needle: str, practice_area: str) -> tuple[str, list[str]]:
     normalized = _normalize_article_refs(needle)
     extras: list[str] = []
     lowered = normalized.lower()
-    for alias, targets in _LEGAL_SYNONYMS.items():
+    for alias, targets in _SYNONYMS_BY_AREA.get(practice_area, {}).items():
         if alias.lower() in lowered:
             extras.extend(targets)
     return normalized, extras
@@ -282,6 +309,7 @@ def search(
     statute: str | None = None,
     limit: int = 8,
     region_code: str | None = "UNSET",
+    practice_area: str = DEFAULT_PRACTICE_AREA,
 ) -> list[dict]:
     topics = topics or []
     needle = (query or "").strip()
@@ -289,12 +317,12 @@ def search(
     if norm_article and norm_article.isdigit():
         norm_article = f"第{_int_to_cn(int(norm_article))}条"
 
-    idx = _bm25_index()
+    idx = _bm25_index(practice_area)
     articles = idx["articles"]
     n_docs = max(1, idx["n"])
     avgdl = max(1.0, idx["avgdl"])
 
-    norm_needle, syn_extras = _expand_query(needle)
+    norm_needle, syn_extras = _expand_query(needle, practice_area)
     raw_terms = [t for t in re.split(r"[\s,，、；;]+", norm_needle) if t]
     query_tokens = _tokenize(norm_needle)
     syn_tokens = _tokenize(" ".join(syn_extras)) if syn_extras else []

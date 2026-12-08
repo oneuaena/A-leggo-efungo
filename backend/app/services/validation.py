@@ -12,8 +12,9 @@ from sqlmodel import Session, select
 
 from app.audit import write_audit
 from app.clock import now_iso
-from app.law_kb import article_in_region, get_article, normalize_region_code
+from app.law_kb import article_in_region, get_article, has_verified_kb, normalize_region_code
 from app.models import Case, Evidence, FactNode, LegalCitation
+from app.practice_areas import area_for_case
 
 DISCLAIMER = "AI 法律辅助参考，正式提交前建议由执业律师复核"
 
@@ -53,51 +54,102 @@ class DeliverableWrite(BaseModel):
         return True
 
     def application_completeness_error(self) -> str | None:
-        text = self.application_markdown
-        applicant_match = re.search(
-            r"(?m)^\s*(?:#{1,6}\s*)?(?:申请人(?:信息)?\s*(?:[：:]|\s*$)|申请人姓名\s*[：:])",
-            text,
-        )
-        respondent_match = re.search(
-            r"(?m)^\s*(?:#{1,6}\s*)?(?:被申请人(?:信息)?\s*(?:[：:]|\s*$)|被申请人名称\s*[：:])",
-            text,
-        )
-        claims_match = re.search(r"(?m)^\s*(?:#{1,6}\s*)?仲裁请求(?:\s*[：:]|\s*$)", text)
-        facts_match = re.search(r"(?m)^\s*(?:#{1,6}\s*)?事实与理由(?:\s*[：:]|\s*$)", text)
-        evidence_match = re.search(
-            r"(?m)^\s*(?:#{1,6}\s*)?证据(?:和证据来源|与证据来源|及证据来源)?(?:\s*[：:]|\s*$)",
-            text,
-        )
-        if not applicant_match or not respondent_match or not claims_match or not facts_match or not evidence_match:
-            return "申请书必须分列申请人、被申请人、仲裁请求、事实与理由、证据和证据来源。"
+        return arbitration_application_error(self.application_markdown)
 
-        applicant = text[applicant_match.start() : respondent_match.start()]
-        respondent = text[respondent_match.start() : claims_match.start()]
-        missing_fields = [
-            label
-            for label in ("姓名", "性别", "年龄", "职业", "工作单位", "通讯地址", "联系电话")
-            if label not in applicant
-        ]
-        if not any(label in applicant for label in ("住所", "住址")):
-            missing_fields.append("住所")
-        if not any(label in respondent for label in ("住所", "住址", "地址")):
-            missing_fields.append("用人单位住所")
-        if not any(label in respondent for label in ("法定代表人", "主要负责人")):
-            missing_fields.append("法定代表人或主要负责人")
-        if "职务" not in respondent:
-            missing_fields.append("负责人职务")
-        if "证据来源" not in text[evidence_match.start() :]:
-            missing_fields.append("证据来源")
-        witnesses = re.search(r"证人(?:姓名和住所|姓名|住所)?\s*[：:]\s*([^\n]+)", text[evidence_match.start() :])
-        if witnesses is None:
-            missing_fields.append("证人姓名和住所，或明确写无证人")
-        elif "无" not in witnesses.group(1) and not any(
-            label in witnesses.group(1) for label in ("住所", "住址", "地址")
-        ):
-            missing_fields.append("证人住所，或明确写无证人")
-        if missing_fields:
-            return "申请书缺少法定信息字段（未知项请写[待核验]，不得编造）：" + "、".join(missing_fields)
-        return None
+
+def arbitration_application_error(text: str) -> str | None:
+    applicant_match = re.search(
+        r"(?m)^\s*(?:#{1,6}\s*)?(?:申请人(?:信息)?\s*(?:[：:]|\s*$)|申请人姓名\s*[：:])",
+        text,
+    )
+    respondent_match = re.search(
+        r"(?m)^\s*(?:#{1,6}\s*)?(?:被申请人(?:信息)?\s*(?:[：:]|\s*$)|被申请人名称\s*[：:])",
+        text,
+    )
+    claims_match = re.search(r"(?m)^\s*(?:#{1,6}\s*)?仲裁请求(?:\s*[：:]|\s*$)", text)
+    facts_match = re.search(r"(?m)^\s*(?:#{1,6}\s*)?事实与理由(?:\s*[：:]|\s*$)", text)
+    evidence_match = re.search(
+        r"(?m)^\s*(?:#{1,6}\s*)?证据(?:和证据来源|与证据来源|及证据来源)?(?:\s*[：:]|\s*$)",
+        text,
+    )
+    if not applicant_match or not respondent_match or not claims_match or not facts_match or not evidence_match:
+        return "申请书必须分列申请人、被申请人、仲裁请求、事实与理由、证据和证据来源。"
+
+    applicant = text[applicant_match.start() : respondent_match.start()]
+    respondent = text[respondent_match.start() : claims_match.start()]
+    missing_fields = [
+        label
+        for label in ("姓名", "性别", "年龄", "职业", "工作单位", "通讯地址", "联系电话")
+        if label not in applicant
+    ]
+    if not any(label in applicant for label in ("住所", "住址")):
+        missing_fields.append("住所")
+    if not any(label in respondent for label in ("住所", "住址", "地址")):
+        missing_fields.append("用人单位住所")
+    if not any(label in respondent for label in ("法定代表人", "主要负责人")):
+        missing_fields.append("法定代表人或主要负责人")
+    if "职务" not in respondent:
+        missing_fields.append("负责人职务")
+    if "证据来源" not in text[evidence_match.start() :]:
+        missing_fields.append("证据来源")
+    witnesses = re.search(r"证人(?:姓名和住所|姓名|住所)?\s*[：:]\s*([^\n]+)", text[evidence_match.start() :])
+    if witnesses is None:
+        missing_fields.append("证人姓名和住所，或明确写无证人")
+    elif "无" not in witnesses.group(1) and not any(
+        label in witnesses.group(1) for label in ("住所", "住址", "地址")
+    ):
+        missing_fields.append("证人住所，或明确写无证人")
+    if missing_fields:
+        return "申请书缺少法定信息字段（未知项请写[待核验]，不得编造）：" + "、".join(missing_fields)
+    return None
+
+
+PROCEDURAL_DRAFT_SECTIONS = {
+    "property_preservation": ("申请人", "保全请求", "紧急性与理由", "财产线索", "担保材料"),
+    "lawyer_investigation_order": ("申请人", "受调查单位", "拟调取材料", "无法自行取得的理由", "证明目的"),
+    "evidence_preservation": ("申请人", "证据对象", "保全请求", "灭失风险", "证明目的"),
+    "jurisdiction_objection": ("异议人", "管辖异议请求", "事实与理由", "证据"),
+    "disclosure_extension": ("申请人", "延期举证请求", "截止日", "事实与理由", "证据"),
+    "enforcement_application": ("申请执行人", "被执行人", "执行依据", "执行请求", "履行情况", "财产线索"),
+    "appeal_points": ("原审裁判", "拟上诉请求", "逐项回应", "证据与程序问题"),
+}
+DRAFT_SECTIONS: dict[str, tuple[str, ...]] = {
+    **PROCEDURAL_DRAFT_SECTIONS,
+    "civil_complaint": ("原告", "被告", "诉讼请求", "事实与理由", "证据和证据来源", "证人姓名和住所"),
+    "administrative_claim": ("申请人或原告", "行政机关", "被诉行政行为", "请求", "事实与理由", "证据"),
+    "defense_statement": ("答辩人", "答辩请求", "逐条回应", "事实与理由", "证据"),
+    "evidence_cross_exam": ("质证对象", "真实性", "合法性", "关联性", "证明目的回应"),
+    "criminal_defense_outline": ("罪名", "事实核查", "定罪证据", "量刑情节", "排非线索"),
+    "clause_review": ("合同信息", "条款风险", "修改建议"),
+    "matter_checklist": ("事项", "现有材料", "待核验事项"),
+    "infringement_checklist": ("权利基础", "被比对对象", "证据", "待核验事项"),
+}
+
+
+def draft_completeness_error(kind: str, text: str, practice_area: str) -> str | None:
+    if not text.strip().startswith(DISCLAIMER) or not text.strip().endswith(DISCLAIMER):
+        return "文书须保留首尾免责声明"
+    if kind == "arbitration_application":
+        return arbitration_application_error(text)
+
+    headings = list(re.finditer(r"(?m)^#{1,6} +([^\n]+?) *$", text))
+    sections = {}
+    for index, match in enumerate(headings):
+        end = headings[index + 1].start() if index + 1 < len(headings) else len(text)
+        sections[match[1]] = text[match.end():end].strip().removesuffix(DISCLAIMER).strip()
+    missing = [section for section in DRAFT_SECTIONS[kind] if not sections.get(section)]
+    if missing:
+        return "缺少文书栏目或正文（未知项写 [待核验]）：" + "、".join(missing)
+
+    references = re.findall(r"第[ 	]*[零〇一二三四五六七八九十百千两0-9０-９]+[ 	]*条", text)
+    if not has_verified_kb(practice_area):
+        if sections.get("法律依据") != "[待核验]" or references:
+            return "no_knowledge_base：法律依据须写 [待核验]，禁止引用未经核验的条文"
+    elif references:
+        from app.law_kb import known_article_labels
+        if any(reference not in known_article_labels(practice_area) for reference in references):
+            return "文书含有本领域法规库以外的条文编号"
+    return None
 
 
 def fact_stable_key(kind: str, content: str) -> str:
@@ -161,7 +213,11 @@ def commit_citation(session: Session, *, case_id: str, raw: dict) -> dict:
             payload={"reason": "schema", "detail": exc.errors()[0]["msg"]},
         )
         return {"ok": False, "error": "法条引用未通过结构校验"}
-    article = get_article(citation.kb_id)
+    case = session.get(Case, case_id)
+    area = area_for_case(case)
+    if not has_verified_kb(area.slug):
+        return {"ok": False, "reason": "no_knowledge_base", "error": "法律依据 [待核验]"}
+    article = get_article(citation.kb_id, practice_area=area.slug)
     if article is None:
         write_audit(
             session,
@@ -171,7 +227,6 @@ def commit_citation(session: Session, *, case_id: str, raw: dict) -> dict:
             payload={"reason": "unknown_id", "kb_id": citation.kb_id},
         )
         return {"ok": False, "error": "知识库没有这个条目，不能写入已确认出处"}
-    case = session.get(Case, case_id)
     region_code = normalize_region_code(case.region_code if case is not None else None)
     if not article_in_region(article, region_code):
         write_audit(
@@ -252,7 +307,7 @@ def citations_match_kb(session: Session, case_id: str) -> str | None:
     for row in rows:
         if row.region_code != region_code or row.source == "kb_miss" or row.needs_verification:
             continue
-        article = get_article(row.source)
+        article = get_article(row.source, practice_area=area_for_case(case).slug)
         if (
             article is None
             or not article_in_region(article, region_code)

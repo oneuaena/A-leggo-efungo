@@ -708,6 +708,8 @@ def required_device_scope(method: str, path: str) -> str | None:
         return None
     if first == "bots":
         if len(tail) == 5 and tail[2:4] == ["computer", "desktop"]:
+            if tail[4] == "control":
+                return "computer:read" if method == "GET" else "computer:control" if method == "PUT" else None
             if method == "GET" and tail[4] == "screenshot":
                 return "computer:read"
             if method == "POST" and tail[4] == "call":

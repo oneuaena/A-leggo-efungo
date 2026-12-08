@@ -19,6 +19,7 @@ import {
   listBotTemplates,
   listCaseBotRoutines,
   listDemoScenarios,
+  listPracticeAreas,
   listRules,
   loadDemo,
   markRead,
@@ -49,7 +50,7 @@ import {
   type CaseDetail,
   type CaseSearchHit,
   type CaseSummary,
-  type CaseType,
+  type PracticeArea,
   type ChatMessage,
   type DeliverablesResponse,
   type DemoScenario,
@@ -118,7 +119,11 @@ export function Workspace() {
   const [skillManagerOpen, setSkillManagerOpen] = useState(false);
   const [teamPackOpen, setTeamPackOpen] = useState(false);
   const [title, setTitle] = useState("");
-  const [newCaseType, setNewCaseType] = useState<CaseType>("wage_arrears");
+  const [areas, setAreas] = useState<PracticeArea[]>([]);
+  const [newArea, setNewArea] = useState("labor_dispute");
+  const [newCaseType, setNewCaseType] = useState("wage_arrears");
+  const [newPartyRole, setNewPartyRole] = useState("plaintiff_applicant");
+  const formArea = areas.find((area) => area.slug === newArea);
   const [newRegionCode, setNewRegionCode] = useState("UNSET");
   const [health, setHealth] = useState<"unknown" | "down" | "ready" | "nokey">("unknown");
   const [error, setError] = useState("");
@@ -163,16 +168,18 @@ export function Workspace() {
   useEffect(() => {
     void (async () => {
       try {
-        const [status, scList, skills, templates] = await Promise.all([
+        const [status, scList, skills, templates, practiceAreas] = await Promise.all([
           getHealth(),
           listDemoScenarios().catch(() => [] as DemoScenario[]),
           listBotSkills().catch(() => [] as BotSkillOption[]),
           listBotTemplates().catch(() => [] as BotTemplateOption[]),
+          listPracticeAreas(),
         ]);
         setHealth(status.llm_configured ? "ready" : "nokey");
         if (scList.length) setScenarios(scList);
         setBotSkills(skills);
         setBotTemplates(templates);
+        setAreas(practiceAreas);
         await refreshLists();
       } catch {
         setHealth("down");
@@ -779,7 +786,7 @@ export function Workspace() {
               event.preventDefault();
               if (!title.trim()) return;
               void guard(async () => {
-                const created = await createCase(title.trim(), newCaseType, "", newRegionCode);
+                const created = await createCase(title.trim(), newCaseType, "", newRegionCode, newArea, newPartyRole);
                 setTitle("");
                 setSelected(created.id);
                 setTab("dossier");
@@ -794,16 +801,40 @@ export function Workspace() {
               value={title}
               onChange={(event) => setTitle(event.target.value)}
             />
+            <select
+              className="w-full rounded border border-line bg-white px-2 py-1 text-xs"
+              value={newArea}
+              aria-label="业务领域"
+              onChange={(event) => {
+                const area = areas.find((candidate) => candidate.slug === event.target.value);
+                if (!area) return;
+                setNewArea(area.slug);
+                setNewCaseType(area.default_case_type);
+                setNewPartyRole(Object.keys(area.party_roles)[0]);
+              }}
+            >
+              {areas.map((area) => <option key={area.slug} value={area.slug}>{area.display_name}</option>)}
+            </select>
+            <select
+              className="w-full rounded border border-line bg-white px-2 py-1 text-xs"
+              value={newPartyRole}
+              aria-label="我方立场"
+              onChange={(event) => setNewPartyRole(event.target.value)}
+            >
+              {Object.entries(formArea?.party_roles ?? {}).map(([role, label]) =>
+                <option key={role} value={role}>{label}</option>
+              )}
+            </select>
             <div className="flex gap-1.5">
               <select
                 className="min-w-0 flex-1 rounded border border-line bg-white px-2 py-1 text-xs text-slate-700"
                 value={newCaseType}
-                onChange={(e) => setNewCaseType(e.target.value as CaseType)}
+                aria-label="案件类型"
+                onChange={(e) => setNewCaseType(e.target.value)}
               >
-                <option value="wage_arrears">欠薪 / 劳务费定性</option>
-                <option value="illegal_dismissal">违法解除 (2N)</option>
-                <option value="overtime_no_contract">加班 / 未签合同</option>
-                <option value="general_labor">综合劳动争议</option>
+                {Object.entries(formArea?.case_type_labels ?? {}).map(([kind, label]) =>
+                  <option key={kind} value={kind}>{label}</option>
+                )}
               </select>
               <button className="shrink-0 rounded bg-navy px-3 py-1 text-xs font-medium text-white">
                 建档
@@ -811,7 +842,7 @@ export function Workspace() {
             </div>
             <select
               className="w-full rounded border border-line bg-white px-2 py-1.5 text-xs text-slate-700"
-              aria-label="案件劳动合同履行地"
+              aria-label="案件地点"
               value={newRegionCode}
               onChange={(event) => setNewRegionCode(event.target.value)}
             >
@@ -1109,7 +1140,7 @@ export function Workspace() {
                   <TeamPackManager
                     caseId={detail.id}
                     caseTitle={detail.title}
-                    practiceArea={detail.case_type}
+                    practiceArea={detail.practice_area}
                     onClose={() => setTeamPackOpen(false)}
                     onImported={() => {
                       if (selected) void refreshCase(selected);

@@ -2,10 +2,26 @@ export const API_BASE = process.env.NEXT_PUBLIC_API_BASE || "http://127.0.0.1:80
 
 export type CaseType = "wage_arrears" | "illegal_dismissal" | "overtime_no_contract" | "general_labor";
 
+export type CaseParty = {
+  id: string | null;
+  name: string;
+  role_label: string;
+  entity_type: string;
+  contact: string;
+  evidence_ids: string[];
+};
+
 export type CaseSummary = {
   id: string;
   title: string;
   case_type: CaseType | string;
+  practice_area: string;
+  practice_area_name: string;
+  party_role: string;
+  party_role_name: string;
+  procedural_stage: string;
+  document_kinds: string[];
+  draft_sections: Record<string, string[]>;
   region_code: string;
   region_label: string;
   local_coverage_status: string;
@@ -56,11 +72,23 @@ export type FactNode = {
   created_by_agent: string;
 };
 
+export type EvidenceRole = "own_material" | "opponent_complaint" | "opponent_defense" | "counterclaim" |
+  "counter_evidence" | "first_instance_judgment";
+
+export type EvidenceReview = {
+  authenticity_risk?: string;
+  legality_risk?: string;
+  relevance?: string;
+  original_status?: string;
+};
+
 export type EvidenceItem = {
   id: string;
   filename: string;
   mime: string;
   source_kind: string;
+  document_role?: EvidenceRole;
+  probative_review?: EvidenceReview;
   created_at: string;
   char_count?: number;
   excerpt: string;
@@ -72,6 +100,8 @@ export type EvidenceDetail = {
   filename: string;
   mime: string;
   source_kind: string;
+  document_role?: EvidenceRole;
+  probative_review?: EvidenceReview;
   created_at: string;
   char_count: number;
   raw_text: string;
@@ -100,6 +130,7 @@ export type ActionItem = {
 };
 
 export type CaseDetail = CaseSummary & {
+  parties: CaseParty[];
   progress: Record<string, number>;
   agents: AgentState[];
   evidence: EvidenceItem[];
@@ -210,7 +241,7 @@ export type CaseAnalytics = {
     statute: string;
     note: string;
   };
-  tenure: {
+  tenure?: {
     work_start: string | null;
     work_end: string | null;
     months_total: number | null;
@@ -225,6 +256,16 @@ export type CaseAnalytics = {
     is_reference_only: boolean;
     note: string;
   };
+  amounts?: {
+    principal: string | null;
+    contractual_interest: string | null;
+    contractual_penalty: string | null;
+    claimed_total: string | null;
+    note: string;
+  };
+  maximum_protection_period?: { deadline: string | null; note: string };
+  criminal_milestones?: Record<string, string | null>;
+  reconsideration_required?: boolean | null;
   coverage: {
     evidence_count: number;
     parsed_evidence_count: number;
@@ -428,6 +469,8 @@ export type PracticeArea = {
   summary: string;
   case_types: string[];
   default_case_type: string;
+  case_type_labels: Record<string, string>;
+  party_roles: Record<string, string>;
   knowledge_base: string | null;
   coverage_status: string;
   coverage_notice: string;

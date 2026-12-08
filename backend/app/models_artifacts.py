@@ -1,4 +1,4 @@
-"""Append-only snapshots of the two case-backed legal draft documents.
+"""Append-only snapshots of case-scoped legal draft documents.
 
 The API intentionally has no update or delete operation for these rows. A later
 edit is represented by a new row that names its parent version.

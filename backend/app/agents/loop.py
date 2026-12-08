@@ -9,12 +9,12 @@ import json
 import re
 from typing import Any
 
-from app.agents.base import RunContext, _record_model_stop
+from app.agents.base import RunContext, practice_context, _record_model_stop
 from app.audit import write_audit
 from app.config import llm_call_params
 from app.llm_client import LLMClient, LLMError
 from app.services.strategy import active_verified_rules
-from app.services.agent_memory import approved_agent_memory
+from app.services.agent_memory import approved_agent_memory, writing_preferences
 from app.services.untrusted import POLICY, wrap_for_model, wrap_untrusted
 from app.tools.catalog import NON_DELEGABLE_TOOLS
 
@@ -659,7 +659,23 @@ async def run_model_loop(ctx: RunContext, payload: dict) -> dict:
         "upstream_outputs": upstream,
         **wrap_for_model(payload),
     }
+    from app.practice_areas import area_for_case
+    if area_for_case(ctx.case).slug != "labor_dispute":
+        from app.services.litigation import jurisdiction_checks, legal_elements, ordered_evidence, stage_for_case
+
+        body["litigation"] = wrap_untrusted(json.dumps({
+            "stage": stage_for_case(ctx.case),
+            "jurisdiction_checks": jurisdiction_checks(ctx.case),
+            "elements": [item.model_dump() for item in legal_elements(ctx.session, ctx.case.id)[:20]],
+            "evidence_review": [
+                {"id": item.id, "role": item.document_role, "review": item.probative_review}
+                for item in ordered_evidence(ctx.session, ctx.case.id)[:20]
+            ],
+        }, ensure_ascii=False)[:2500], "case procedure and evidence review")
     memory_notes = approved_agent_memory(ctx.session, ctx.case.id, ctx.definition.slug)
+    profile = writing_preferences(ctx.session, approved_only=True)
+    if profile:
+        body["writing_preferences"] = wrap_untrusted(profile[0]["content"], "approved writing style only")
     if memory_notes:
         body["approved_bot_memory"] = [
             {
@@ -670,10 +686,11 @@ async def run_model_loop(ctx: RunContext, payload: dict) -> dict:
             }
             for item in memory_notes
         ]
-    verified_rules = active_verified_rules(ctx.session, limit=5)
+    verified_rules = active_verified_rules(ctx.session, limit=5, case=ctx.case)
     if verified_rules:
         body["verified_strategy_rules"] = [
-            {"id": rule["id"], "title": rule["title"], "body": rule["body"]}
+            {"id": rule["id"], "title": wrap_untrusted(rule["title"], "strategy title"),
+             "body": wrap_untrusted(rule["body"], "strategy reference")}
             for rule in verified_rules
         ]
         body["verified_strategy_note"] = (
@@ -691,6 +708,7 @@ async def run_model_loop(ctx: RunContext, payload: dict) -> dict:
             "role": "system",
             "content": (
                 ctx.definition.system_prompt
+                + "\n\n" + practice_context(ctx.case)
                 + "\n\n"
                 + POLICY
                 + (

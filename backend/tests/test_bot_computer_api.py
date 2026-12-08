@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 from app.routers import bot_computers
+from app.services import bot_computer_runtime
 from app.services.bot_computer_runtime import BotComputerRuntime, BubblewrapDriver
 from tests.harness import running_app
 
@@ -101,3 +102,24 @@ async def test_bot_computer_api_case_bot_file_execution_stream_and_lifecycle(tmp
         )
         assert blocked.status_code == 409
 
+
+
+async def test_bot_computer_reports_413_when_existing_workspace_exceeds_quota(tmp_path, monkeypatch):
+    driver = BubblewrapDriver(tmp_path / "workspaces")
+    runtime = BotComputerRuntime(event_callback=bot_computers._status_event)
+    runtime.workspace_root = driver.root
+    monkeypatch.setattr(runtime, "_choose_driver", lambda: driver)
+    monkeypatch.setattr(bot_computers, "_RUNTIME", runtime)
+
+    async with running_app(tmp_path / "quota.db") as client:
+        case = await client.post("/api/cases", json={"title": "Quota"})
+        base = f"/api/cases/{case.json()['id']}/bots/research/computer"
+        started = await client.post(f"{base}/start")
+        assert started.status_code == 200, started.text
+        written = await client.post(f"{base}/files", json={"path": "a.txt", "content": "12345"})
+        assert written.status_code == 200, written.text
+
+        monkeypatch.setattr(bot_computer_runtime, "MAX_WORKSPACE_BYTES", 4)
+        rejected = await client.post(f"{base}/files", json={"path": "b.txt", "content": "x"})
+        assert rejected.status_code == 413, rejected.text
+        assert (await client.get(f"{base}/files/a.txt")).json()["file"]["content"] == "12345"

@@ -16,7 +16,7 @@ from fastapi.responses import JSONResponse
 from app.config import get_settings
 from app.db import init_db, reset_engine, session as open_session
 from app.event_engine import EventEngine
-from app.message_bus import bind_loop
+from app.message_bus import bind_loop, drain_notifications
 from app.services.bot_features import ensure_builtin_skills, routine_worker
 from app.services.shared_folder_bridge import sweep_expired_operation_payloads
 from app.routers import (
@@ -86,6 +86,7 @@ async def lifespan(app: FastAPI):
             pass
         await engine.stop()
         bind_loop(None)
+        await drain_notifications()
         reset_engine()
 
 
@@ -335,6 +336,7 @@ def create_app() -> FastAPI:
     app.include_router(evidence.router)
     app.include_router(actions.router)
     app.include_router(agent_memory.router)
+    app.include_router(agent_memory.profile_router)
     app.include_router(artifact_versions.router)
     app.include_router(bot_computers.router)
     app.include_router(shared_folder_bridge.router)
@@ -349,6 +351,10 @@ def create_app() -> FastAPI:
     app.include_router(deliverables.router)
     app.include_router(war_room.router)
     app.include_router(search.router)
+    from app.routers import litigation, notifications
+
+    app.include_router(litigation.router)
+    app.include_router(notifications.router)
     app.include_router(hearing.router)
     app.include_router(team_packs.router)
     return app

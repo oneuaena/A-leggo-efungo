@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from app.agents.base import RunContext
 from app.agents.loop import run_model_loop
+from app.law_kb import has_verified_kb
+from app.practice_areas import area_for_case, is_legacy_applicant
 
 
 def _scope_instruction(region_code: str | None) -> str:
@@ -66,11 +68,19 @@ def _research_instruction(case_type: str, region_code: str | None = "UNSET") -> 
 
 async def run_research(ctx: RunContext) -> None:
     case_type = getattr(ctx.case, "case_type", "wage_arrears") or "wage_arrears"
+    area = area_for_case(ctx.case)
+    if not has_verified_kb(area.slug):
+        ctx.set_output({"sources": [], "reason": "no_knowledge_base", "detail": "法律依据 [待核验]"})
+        return
     result = await run_model_loop(
         ctx,
         {
             "case_type": case_type,
-            "instruction": _research_instruction(case_type, getattr(ctx.case, "region_code", "UNSET")),
+            "instruction": (
+                _research_instruction(case_type, getattr(ctx.case, "region_code", "UNSET"))
+                if is_legacy_applicant(ctx.case) else
+                "按我方立场和要件检索本领域已核验法规；只保存来源和原文可核对的条文。"
+            ),
         },
     )
     ctx.set_output(result)

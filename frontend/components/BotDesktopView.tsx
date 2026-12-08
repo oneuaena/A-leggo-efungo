@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type FormEvent, type MouseEvent } from "react";
-import { callBotDesktopTool, getBotDesktopScreenshot } from "@/lib/workstation-api";
+import { callBotDesktopTool, desktopControl, getBotDesktopScreenshot, type DesktopControl } from "@/lib/workstation-api";
 import { BotComputerWorkspace } from "./BotComputerWorkspace";
 
 type Props = { caseId: string; botSlug: string; botName?: string };
@@ -32,6 +32,11 @@ export function BotDesktopView({ caseId, botSlug, botName }: Props) {
   const [desktopAvailable, setDesktopAvailable] = useState(false);
   const [screenshotBusy, setScreenshotBusy] = useState(false);
   const [toolBusy, setToolBusy] = useState(false);
+  const [control, setControl] = useState<DesktopControl>("bot");
+  const [framesPerSecond, setFramesPerSecond] = useState(1);
+  const [paused, setPaused] = useState(false);
+  const [controlBusy, setControlBusy] = useState(false);
+  const canControl = desktopAvailable && control === "human" && !controlBusy;
   const [typeText, setTypeText] = useState("");
   const [key, setKey] = useState("Return");
   const [hotkey, setHotkey] = useState("Control_L+L");
@@ -79,44 +84,72 @@ export function BotDesktopView({ caseId, botSlug, botName }: Props) {
     if (imageUrlRef.current) URL.revokeObjectURL(imageUrlRef.current);
     imageUrlRef.current = "";
     setPanel("desktop");
+    setControl("bot");
+    let active = true;
+    void desktopControl(caseId, botSlug).then(({ control }) => {
+      if (active) setControl(control);
+    }).catch(() => undefined);
+    return () => {
+      active = false;
+      if (imageUrlRef.current) URL.revokeObjectURL(imageUrlRef.current);
+      imageUrlRef.current = "";
+    };
+  }, [botSlug, caseId]);
+
+  useEffect(() => {
+    if (paused || panel !== "desktop") return;
     const controller = new AbortController();
     void refreshScreenshot(controller.signal);
-    const timer = window.setInterval(() => void refreshScreenshot(controller.signal), 5000);
+    const timer = window.setInterval(() => {
+      if (!document.hidden) void refreshScreenshot(controller.signal);
+    }, 1000 / framesPerSecond);
     return () => {
       controller.abort();
       window.clearInterval(timer);
-      if (imageUrlRef.current) URL.revokeObjectURL(imageUrlRef.current);
-      imageUrlRef.current = "";
-      requestInProgress.current = false;
+      setScreenshotBusy(false);
     };
-  }, [refreshScreenshot]);
+  }, [framesPerSecond, panel, paused, refreshScreenshot]);
+
+  async function toggleControl() {
+    setControlBusy(true);
+    setDesktopError("");
+    try {
+      const result = await desktopControl(caseId, botSlug, control === "human" ? "bot" : "human");
+      setControl(result.control);
+      setDesktopNotice(result.control === "human" ? "已取得人工控制。" : "已交还 Bot。");
+    } catch (reason) {
+      setDesktopError(describeDesktopError(reason));
+    } finally {
+      setControlBusy(false);
+    }
+  }
 
   const callTool = useCallback(async (tool_name: ToolName, args: Record<string, unknown>) => {
-    if (!desktopAvailable) {
-      setDesktopError("桌面截图不可用；已禁用屏幕输入，且不会绕过服务器权限检查。");
+    if (!canControl) {
+      setDesktopError("请先取得人工控制并读取桌面画面。");
       return;
     }
     setToolBusy(true);
     setDesktopError("");
     setDesktopNotice("");
     try {
-      const result = await callBotDesktopTool(caseId, botSlug, { tool_name, arguments: args });
+      const result = await callBotDesktopTool(caseId, botSlug, { tool_name, arguments: args, require_human: true });
       setDesktopNotice(`${tool_name} 已发送到 ${botName || botSlug} 的隔离桌面。`);
       if (result !== undefined) {
         const display = typeof result === "string" ? result : JSON.stringify(result, null, 2);
         if (display) setDesktopNotice(`${tool_name} 已完成。${display.slice(0, 500)}`);
       }
-      await refreshScreenshot();
+      if (!paused) await refreshScreenshot();
     } catch (reason) {
       setDesktopError(describeDesktopError(reason));
     } finally {
       setToolBusy(false);
     }
-  }, [botName, botSlug, caseId, desktopAvailable, refreshScreenshot]);
+  }, [botName, botSlug, caseId, canControl, paused, refreshScreenshot]);
 
   function clickScreen(event: MouseEvent<HTMLImageElement>) {
     const image = event.currentTarget;
-    if (!desktopAvailable || !image.naturalWidth || !image.naturalHeight || !image.clientWidth || !image.clientHeight || toolBusy) return;
+    if (!canControl || !image.naturalWidth || !image.naturalHeight || !image.clientWidth || !image.clientHeight || toolBusy) return;
     const bounds = image.getBoundingClientRect();
     const x = Math.max(0, Math.min(image.naturalWidth - 1, Math.round((event.clientX - bounds.left) * image.naturalWidth / image.clientWidth)));
     const y = Math.max(0, Math.min(image.naturalHeight - 1, Math.round((event.clientY - bounds.top) * image.naturalHeight / image.clientHeight)));
@@ -168,7 +201,7 @@ export function BotDesktopView({ caseId, botSlug, botName }: Props) {
 
       <div hidden={panel !== "desktop"} className="space-y-4">
         <div className="rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-sm text-indigo-950">
-          <strong>这是该 Bot 的隔离桌面。</strong> 容器不挂载宿主机或其他案卷目录；网络可访问互联网，且未过滤局域网或宿主机服务地址。服务端拒绝请求时不会尝试绕过权限。
+          <strong>这是该 Bot 的隔离桌面。</strong> 浏览器通过公网代理访问网络。人工接管时暂停 Bot 的鼠标、键盘和命令执行。
         </div>
 
         {desktopError && <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-3 text-sm text-rose-900"><p>{desktopError}</p><p className="mt-1 text-xs">若 Bot 电脑尚未启动，可切换到「电脑 / 文件 / 终端」查看隔离环境状态。桌面 API 未可用时，屏幕控制会保持禁用。</p></div>}
@@ -176,14 +209,32 @@ export function BotDesktopView({ caseId, botSlug, botName }: Props) {
 
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_300px]">
           <section className="min-w-0 space-y-2" aria-label="隔离桌面截图">
-            <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-semibold text-slate-900">实时屏幕</h3><p className="text-xs text-slate-500">截图每 5 秒刷新；单击屏幕可发送 CUA click。</p></div><button type="button" disabled={screenshotBusy} onClick={() => void refreshScreenshot()} className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 disabled:opacity-50">{screenshotBusy ? "读取中…" : "刷新截图"}</button></div>
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="mr-auto font-semibold text-slate-900">桌面画面</h3>
+              <select aria-label="桌面画面刷新频率" value={framesPerSecond}
+                onChange={(event) => setFramesPerSecond(Number(event.target.value))}
+                className="rounded-lg border border-slate-300 px-2 py-2 text-xs">
+                <option value={0.2}>每 5 秒</option><option value={1}>1 帧 / 秒</option>
+                <option value={2}>2 帧 / 秒</option><option value={4}>4 帧 / 秒</option>
+              </select>
+              <button type="button" onClick={() => setPaused((value) => !value)} className="rounded-lg border border-slate-300 px-3 py-2 text-xs">
+                {paused ? "恢复画面" : "暂停画面"}
+              </button>
+              <button type="button" disabled={screenshotBusy} onClick={() => void refreshScreenshot()} className="rounded-lg border border-slate-300 px-3 py-2 text-xs">
+                {screenshotBusy ? "读取中…" : "刷新一帧"}
+              </button>
+              <button type="button" disabled={controlBusy || toolBusy || (!desktopAvailable && control !== "human")}
+                onClick={() => void toggleControl()} className="rounded-lg bg-slate-900 px-3 py-2 text-xs font-semibold text-white disabled:opacity-40">
+                {controlBusy ? "正在切换…" : control === "human" ? "交还 Bot" : "一键人工接管"}
+              </button>
+            </div>
             <div className="flex min-h-64 items-center justify-center overflow-auto rounded-xl border border-slate-300 bg-slate-950 p-2">
               {screenshotUrl ? <img
                 src={screenshotUrl}
                 alt={`${botName || botSlug} 在案卷 ${caseId} 的隔离桌面截图`}
                 onClick={clickScreen}
                 onLoad={(event) => setScreenSize({ width: event.currentTarget.naturalWidth, height: event.currentTarget.naturalHeight })}
-                className={`h-auto max-h-[70vh] max-w-full w-auto select-none object-contain ${toolBusy ? "cursor-wait" : "cursor-crosshair"}`}
+                className={`h-auto max-h-[70vh] max-w-full w-auto select-none object-contain ${toolBusy ? "cursor-wait" : canControl ? "cursor-crosshair" : "cursor-default"}`}
                 draggable={false}
                 title="单击截图位置以发送 CUA click"
               /> : <div className="max-w-lg px-4 py-10 text-center text-sm text-slate-300">
@@ -197,23 +248,23 @@ export function BotDesktopView({ caseId, botSlug, botName }: Props) {
             <div><h3 className="font-semibold text-slate-900">CUA 控制</h3><p className="mt-1 text-xs leading-relaxed text-slate-500">每项操作都会发送到当前案卷和 Bot 的桌面 API，并由服务端进行权限校验。</p></div>
             <form onSubmit={submitTypeText} className="space-y-2 rounded-xl border border-slate-200 p-3">
               <label className="block text-sm font-semibold">输入文本<textarea value={typeText} onChange={(event) => setTypeText(event.target.value)} rows={3} maxLength={4000} placeholder="在 Bot 桌面输入…" className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" /></label>
-              <button disabled={toolBusy || !desktopAvailable || !typeText.trim()} className="w-full rounded-lg bg-blue-700 px-3 py-2 text-sm font-semibold text-white disabled:opacity-40">发送 type_text</button>
+              <button disabled={toolBusy || !canControl || !typeText.trim()} className="w-full rounded-lg bg-blue-700 px-3 py-2 text-sm font-semibold text-white disabled:opacity-40">发送 type_text</button>
             </form>
 
             <div className="space-y-2 rounded-xl border border-slate-200 p-3">
               <label className="block text-sm font-semibold">按键<select value={key} onChange={(event) => setKey(event.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm">{["Return", "Escape", "Tab", "BackSpace", "Delete", "space", "Home", "End", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].map((item) => <option key={item}>{item}</option>)}</select></label>
-              <button type="button" disabled={toolBusy || !desktopAvailable} onClick={() => void callTool("press_key", { key })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold disabled:opacity-40">发送 press_key</button>
+              <button type="button" disabled={toolBusy || !canControl} onClick={() => void callTool("press_key", { key })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold disabled:opacity-40">发送 press_key</button>
             </div>
 
             <form onSubmit={submitHotkey} className="space-y-2 rounded-xl border border-slate-200 p-3">
               <label className="block text-sm font-semibold">快捷键组合<input value={hotkey} onChange={(event) => setHotkey(event.target.value)} maxLength={80} placeholder="Control_L+C" className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm" /></label>
-              <button disabled={toolBusy || !desktopAvailable} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold disabled:opacity-40">发送 hotkey</button>
+              <button disabled={toolBusy || !canControl} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold disabled:opacity-40">发送 hotkey</button>
             </form>
 
             <div className="space-y-2 rounded-xl border border-slate-200 p-3">
               <label className="block text-sm font-semibold">滚动<select value={scrollDirection} onChange={(event) => setScrollDirection(event.target.value as typeof scrollDirection)} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"><option value="up">向上</option><option value="down">向下</option><option value="left">向左</option><option value="right">向右</option></select></label>
               <label className="block text-sm font-medium">像素<input type="number" min={1} max={2000} value={scrollPixels} onChange={(event) => setScrollPixels(Math.max(1, Math.min(2000, Number(event.target.value) || 1)))} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" /></label>
-              <button type="button" disabled={toolBusy || !desktopAvailable} onClick={() => void callTool("scroll", { x: pointForScroll.x, y: pointForScroll.y, direction: scrollDirection, pixels: scrollPixels })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold disabled:opacity-40">在当前点击位置滚动</button>
+              <button type="button" disabled={toolBusy || !canControl} onClick={() => void callTool("scroll", { x: pointForScroll.x, y: pointForScroll.y, direction: scrollDirection, pixels: scrollPixels })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold disabled:opacity-40">在当前点击位置滚动</button>
             </div>
 
             <p className="rounded-lg bg-slate-50 p-2 text-xs leading-relaxed text-slate-600">滚动以最近一次屏幕点击处为中心；尚未点击时使用屏幕中心 {screenSize.width && screenSize.height ? `(${pointForScroll.x}, ${pointForScroll.y})` : "（截图加载后确定）"}。</p>

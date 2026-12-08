@@ -18,23 +18,6 @@ type Props = {
 
 type Stage = "browse" | "review" | "paste" | "done";
 
-// A case type maps onto exactly one practice area. The case row stores the
-// subtype (e.g. wage_arrears), while packs declare the area slug.
-const CASE_TYPE_TO_AREA: Record<string, string> = {
-  wage_arrears: "labor_dispute",
-  illegal_dismissal: "labor_dispute",
-  overtime_no_contract: "labor_dispute",
-  general_labor: "labor_dispute",
-  contract_review: "contract_review",
-  corporate: "corporate",
-  intellectual_property: "intellectual_property",
-  criminal_defense: "criminal_defense",
-};
-
-function areaOf(caseType: string): string {
-  return CASE_TYPE_TO_AREA[caseType] || "labor_dispute";
-}
-
 export function TeamPackManager({
   caseId,
   caseTitle,
@@ -157,8 +140,8 @@ export function TeamPackManager({
     }
   }, [caseId, exportName, exportSlug]);
 
-  const matching = packs.filter((pack) => pack.practice_area === areaOf(practiceArea));
-  const others = packs.filter((pack) => pack.practice_area !== areaOf(practiceArea));
+  const matching = packs.filter((pack) => pack.practice_area === practiceArea);
+  const others = packs.filter((pack) => pack.practice_area !== practiceArea);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">

@@ -35,6 +35,7 @@ class ConnectorServer(SQLModel, table=True):
     transport: str = Field(default="streamable_http", index=True)
     endpoint: str
     stdio_command: Optional[str] = None
+    stdio_case_view: bool = False
     stdio_args_ciphertext: Optional[str] = None
     stdio_env_names: list = Field(default_factory=_json_list, sa_column=Column(JSON, nullable=True))
     active: bool = Field(default=True, index=True)
@@ -64,6 +65,7 @@ class ConnectorTool(SQLModel, table=True):
     name: str
     description: str = ""
     input_schema: dict = Field(default_factory=_json_object, sa_column=Column(JSON))
+    requires_write_approval: bool = False
     discovered_at: str = Field(default_factory=now_iso, index=True)
 
 

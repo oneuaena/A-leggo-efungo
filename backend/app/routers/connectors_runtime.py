@@ -38,6 +38,7 @@ class ConnectorCreate(BaseModel):
     server_url: str | None = None
     transport: Literal["streamable_http", "stdio"] = "streamable_http"
     stdio_command: str | None = None
+    stdio_case_view: bool = False
     stdio_args: list[str] = Field(default_factory=list)
     stdio_env_names: list[str] = Field(default_factory=list)
     request_timeout_seconds: int = Field(default=15, ge=1, le=60)
@@ -93,7 +94,11 @@ def get_connectors(case_id: str, request: Request) -> dict:
 
 
 @router.post("/api/cases/{case_id}/connectors")
-def create_connector(case_id: str, body: ConnectorCreate) -> dict:
+def create_connector(case_id: str, body: ConnectorCreate, request: Request) -> dict:
+    if body.stdio_case_view:
+        from app.routers.device_pairing import _require_loopback_owner
+
+        _require_loopback_owner(request)
     with open_session() as db:
         _require_case(db, case_id)
         data = body.model_dump(exclude_none=True)

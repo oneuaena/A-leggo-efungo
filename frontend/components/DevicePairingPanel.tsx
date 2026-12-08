@@ -4,6 +4,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   createPairingChallenge,
   getPairingChallenge,
+  getPairingDiagnostics,
+  type PairingDiagnostics,
   listPairedDevices,
   revokePairedDevice,
   type PairedDevice,
@@ -40,6 +42,7 @@ export function DevicePairingPanel({ caseId }: Props) {
   const [busyDevice, setBusyDevice] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [diagnostics, setDiagnostics] = useState<PairingDiagnostics | null>(null);
   const [clock, setClock] = useState(Date.now());
   const [selectedScopes, setSelectedScopes] = useState<string[]>(["case:read", "messages:read"]);
 
@@ -147,6 +150,24 @@ export function DevicePairingPanel({ caseId }: Props) {
         <div><p className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">手机端</p><h2 className="mt-1 text-xl font-semibold text-slate-900">远程设备配对</h2><p className="mt-1 text-sm text-slate-600">配对挑战绑定到当前案卷，短时有效且只能使用一次；已绑定设备可随时吊销。</p></div>
         <button disabled={creating} onClick={() => void startPairing()} className="w-fit rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{creating ? "生成中…" : "生成配对码"}</button>
       </header>
+
+      <details className="space-y-2 rounded-lg border border-slate-200 p-3">
+        <summary className="cursor-pointer text-sm font-semibold">远程配对诊断</summary>
+        <button type="button" className="rounded border border-slate-300 px-2 py-1 text-xs" onClick={() => {
+          void getPairingDiagnostics().then(setDiagnostics).catch((reason) => setError(String(reason.message ?? reason)));
+        }}>运行配置检查</button>
+        {diagnostics && <>
+          <ul className="space-y-1 text-xs">
+            {diagnostics.checks.map((check) => <li key={check.key}>{check.ok ? "通过" : "待检查"} · {check.detail}</li>)}
+          </ul>
+          <p className="text-xs text-slate-500">公网反代连通性待实测。</p>
+          {Object.entries(diagnostics.templates).map(([name, template]) =>
+            <details key={name}><summary className="cursor-pointer text-xs">{name}</summary>
+              <pre className="overflow-auto rounded bg-slate-50 p-2 text-xs">{template}</pre>
+            </details>
+          )}
+        </>}
+      </details>
 
       <fieldset className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
         <legend className="px-1 text-sm font-semibold text-slate-800">本次配对授予的权限</legend>

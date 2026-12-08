@@ -1,11 +1,18 @@
 """Case-scoped review queue for Bot memory proposals."""
 
-from fastapi import APIRouter, HTTPException
+from typing import Literal
+
+from fastapi import APIRouter, HTTPException, Request
+from pydantic import BaseModel
 
 from app.db import session as open_session
 from app.models import Case
+from app.routers.device_pairing import _require_loopback_owner
 from app.schemas import AgentMemoryReview
-from app.services.agent_memory import archive_agent_memory, list_agent_memories, review_agent_memory
+from app.services.agent_memory import (
+    archive_agent_memory, list_agent_memories, propose_writing_preferences,
+    review_agent_memory, review_writing_preferences, writing_preferences,
+)
 
 router = APIRouter(prefix="/api/cases", tags=["agent-memory"])
 
@@ -43,3 +50,35 @@ def post_agent_memory_archive(case_id: str, memory_id: str) -> dict:
             reason = result.get("reason") or "归档 Bot 记忆失败"
             raise HTTPException(status_code=404 if "找不到" in reason else 409, detail=reason)
         return {"memory": result["memory"]}
+
+
+profile_router = APIRouter(prefix="/api/profile", tags=["writing-preferences"])
+
+
+class WritingPreferences(BaseModel):
+    style: Literal["concise", "formal", "plain"]
+    format_style: Literal["bullets", "prose", "tables"]
+
+
+@profile_router.get("/writing")
+def list_profile_writing(request: Request) -> dict:
+    _require_loopback_owner(request)
+    with open_session() as db:
+        return {"memories": writing_preferences(db)}
+
+
+@profile_router.post("/writing")
+def propose_profile_writing(request: Request, body: WritingPreferences) -> dict:
+    _require_loopback_owner(request)
+    with open_session() as db:
+        return propose_writing_preferences(db, **body.model_dump())
+
+
+@profile_router.post("/writing/{memory_id}/review")
+def review_profile_writing(memory_id: str, request: Request, body: AgentMemoryReview) -> dict:
+    _require_loopback_owner(request)
+    with open_session() as db:
+        try:
+            return review_writing_preferences(db, memory_id, body.decision == "approve")
+        except ValueError as exc:
+            raise HTTPException(409, str(exc)) from exc

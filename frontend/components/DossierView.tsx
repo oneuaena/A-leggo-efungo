@@ -20,11 +20,15 @@ import {
   type CaseDetail,
   type DeliverablesResponse,
   type EvidenceDetail,
+  type EvidenceRole,
   type LawyerReviewOutcome,
   type LawyerReviewRecord,
 } from "@/lib/types";
 import { MarkdownDoc } from "./MarkdownDoc";
 import { ArtifactWorkspace } from "./ArtifactWorkspace";
+import { CaseDraftPanel } from "./CaseDraftPanel";
+import { LitigationPanel } from "./LitigationPanel";
+import { CasePracticePanel } from "./CasePracticePanel";
 
 type DeliverableDocTab = "plan" | "application" | "evidence_schedule";
 
@@ -51,6 +55,7 @@ export function DossierView({
   const [selectedFactId, setSelectedFactId] = useState<string | null>(null);
   const [previewDoc, setPreviewDoc] = useState<EvidenceDetail | null>(null);
   const [deferIntake, setDeferIntake] = useState(false);
+  const [documentRole, setDocumentRole] = useState<EvidenceRole>("own_material");
   const [dragActive, setDragActive] = useState(false);
   const [evidenceUploadError, setEvidenceUploadError] = useState("");
   const [supportsDirectoryPicker, setSupportsDirectoryPicker] = useState(false);
@@ -131,7 +136,7 @@ export function DossierView({
   }, [detail.id, canRecordLawyerReview]);
 
   useEffect(() => {
-    if (!analytics) return;
+    if (!analytics?.tenure) return;
     if (analytics.tenure.monthly_wage && analytics.tenure.monthly_wage > 0) {
       setCalcWage(analytics.tenure.monthly_wage);
     }
@@ -143,7 +148,7 @@ export function DossierView({
     }
   }, [analytics, detail.case_type]);
 
-  const canModifyEvidence = detail.status === "intake" || detail.status === "waiting_user";
+  const canModifyEvidence = !["archived", "deleting"].includes(detail.status);
   const canDeleteEvidence = detail.status === "intake" || detail.status === "waiting_user";
 
   const selectedFact = detail.facts.find((f) => f.id === selectedFactId) ?? null;
@@ -179,7 +184,7 @@ export function DossierView({
     }
     setEvidenceUploadError("");
     await guard(async () => {
-      await uploadEvidenceBatch(detail.id, arr, detail.status === "intake" ? deferIntake : false);
+      await uploadEvidenceBatch(detail.id, arr, detail.status === "intake" ? deferIntake : false, documentRole);
       await onRefresh();
     });
   }
@@ -294,7 +299,7 @@ export function DossierView({
           永久删除本案
         </button>
       </section>
-      {/* 1. Analytics Summary Strip + Interactive Calculator Toggle */}
+      {detail.practice_area === "labor_dispute" && detail.party_role === "plaintiff_applicant" ? (
       <section className="rounded-lg border border-line bg-white p-4 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -330,10 +335,10 @@ export function DossierView({
           <div className="rounded-md border border-slate-200 bg-slate-50 p-3 text-slate-800">
             <div className="text-[11px] font-medium text-slate-500">工龄与 N/2N 系数（第 47/87 条参考）</div>
             <div className="mt-1 text-base font-bold text-[#1f3a5f]">
-              {analytics?.tenure.years_display || "待核验"} · N={analytics?.tenure.n_multiplier || 0}
+              {analytics?.tenure?.years_display || "待核验"} · N={analytics?.tenure?.n_multiplier || 0}
             </div>
             <div className="mt-1 text-[11px] text-slate-600">
-              {analytics?.tenure.n_amount
+              {analytics?.tenure?.n_amount
                 ? `N≈¥${analytics.tenure.n_amount} / 2N≈¥${analytics.tenure.two_n_amount}`
                 : "月薪基数待核验"}
             </div>
@@ -451,8 +456,14 @@ export function DossierView({
           </div>
         )}
       </section>
+      ) : (
+        <CasePracticePanel key={detail.id} detail={detail} analytics={analytics} onRefresh={onRefresh} guard={guard} />
+      )}
 
-      {/* 2. Multi-format Evidence Upload & Paste Text */}
+      <CaseDraftPanel key={detail.id} detail={detail} onRefresh={onRefresh} guard={guard} />
+      <LitigationPanel key={detail.id} detail={detail} revision={detail.updated_at + detail.evidence.length} guard={guard} />
+
+      {/* Evidence upload */}
       <section ref={evidenceSectionRef} className="scroll-mt-3 rounded-lg border border-line bg-white p-4 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -508,7 +519,7 @@ export function DossierView({
               <input
                 type="file"
                 multiple
-                accept=".pdf,.docx,.xlsx,.csv,.tsv,.txt,.md,.json,.png,.jpg,.jpeg,.tif,.tiff,.webp,.bmp,.heic,.heif"
+                accept=".pdf,.docx,.xlsx,.csv,.tsv,.txt,.md,.json,.png,.jpg,.jpeg,.tif,.tiff,.webp,.bmp,.heic,.heif,.mp3,.wav,.m4a,.aac,.mp4"
                 className="hidden"
                 onChange={(e) => {
                   if (e.target.files?.length) {
@@ -529,7 +540,7 @@ export function DossierView({
             ref={directoryInputRef}
             type="file"
             multiple
-            accept=".pdf,.docx,.xlsx,.csv,.tsv,.txt,.md,.json,.png,.jpg,.jpeg,.tif,.tiff,.webp,.bmp,.heic,.heif"
+            accept=".pdf,.docx,.xlsx,.csv,.tsv,.txt,.md,.json,.png,.jpg,.jpeg,.tif,.tiff,.webp,.bmp,.heic,.heif,.mp3,.wav,.m4a,.aac,.mp4"
             className="hidden"
             onChange={(event) => {
               if (event.target.files?.length) void handleFiles(event.target.files);
@@ -537,6 +548,15 @@ export function DossierView({
             }}
           />
           <p className="mt-1 text-[10px] leading-4 text-slate-500">只读取你明确选中的文件；每批最多 10 份、合计 40MiB，不扫描其他目录。</p>
+          <label className="mt-2 flex items-center justify-center gap-2 text-xs">
+            材料角色
+            <select className="rounded border border-line bg-white px-2 py-1" value={documentRole}
+              onChange={(event) => setDocumentRole(event.target.value as EvidenceRole)}>
+              <option value="own_material">我方 / 一般材料</option><option value="opponent_complaint">对方起诉状</option>
+              <option value="opponent_defense">对方答辩状</option><option value="counterclaim">反诉状</option>
+              <option value="counter_evidence">对方反证</option><option value="first_instance_judgment">一审判决书</option>
+            </select>
+          </label>
           {evidenceUploadError && <p className="mt-2 rounded border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-left text-[11px] text-rose-800" role="alert">{evidenceUploadError}</p>}
           {detail.status === "intake" && (
             <label className="mt-2 inline-flex items-center gap-1.5 text-[11px] text-slate-500">
@@ -557,7 +577,7 @@ export function DossierView({
               e.preventDefault();
               if (!textContent.trim()) return;
               void guard(async () => {
-                await uploadTextEvidence(detail.id, textTitle.trim() || "补充说明.md", textContent, autoStartText);
+                await uploadTextEvidence(detail.id, textTitle.trim() || "补充说明.md", textContent, autoStartText || documentRole !== "own_material", documentRole);
                 setTextContent("");
                 setShowTextForm(false);
                 await onRefresh();

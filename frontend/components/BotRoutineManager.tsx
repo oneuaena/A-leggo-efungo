@@ -20,9 +20,10 @@ type RoutineOption = {
 };
 
 const ROUTINE_OPTIONS: RoutineOption[] = [
+  { kind: "legal_deadline_watch", title: "法定期间倒计时", description: "检查登记的答辩、上诉、执行及其他期间，提前 14 天提醒。" },
   {
     kind: "limitation_watch",
-    title: "仲裁时效提醒",
+    title: "案件时效提醒",
     description: "按卷内日期粗略估算；起算点和中断情况仍需核验。",
   },
   {
@@ -119,6 +120,7 @@ export function BotRoutineManager({ caseId, onClose, onUpdated }: Props) {
   onCloseRef.current = onClose;
   const [routines, setRoutines] = useState<BotRoutine[]>([]);
   const [intervals, setIntervals] = useState<Record<BotRoutineKind, number>>({
+    legal_deadline_watch: 1440,
     limitation_watch: 1440,
     pending_actions_nudge: 1440,
     dossier_health_check: 1440,

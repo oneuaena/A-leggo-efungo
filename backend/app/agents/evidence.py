@@ -143,5 +143,14 @@ def _payload(ctx: RunContext) -> dict:
 
 
 async def run_evidence(ctx: RunContext) -> None:
-    result = await run_model_loop(ctx, _payload(ctx))
+    from app.practice_areas import area_for_case, role_for_case
+
+    payload = _payload(ctx)
+    if area_for_case(ctx.case).slug != "labor_dispute" or role_for_case(ctx.case) != "plaintiff_applicant":
+        payload["instruction"] = (
+            "按本案领域、立场与要件矩阵梳理事实。把对方主张与已证实事实分开。"
+            "逐项核对真实性、合法性、关联性、证明目的及原件核验，缺失值标 [待核验]。"
+            "只引用本案证据 ID，保留已有节点。"
+        )
+    result = await run_model_loop(ctx, payload)
     ctx.set_output(result)
