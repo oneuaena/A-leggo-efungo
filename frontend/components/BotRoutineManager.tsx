@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { API_BASE } from "@/lib/types";
 import {
   createCustomCaseBotRoutine,
   deleteCaseBotRoutine,
@@ -56,6 +57,24 @@ type CustomRoutineDraft = {
   interval_minutes: number;
 };
 
+type RoutineRun = {
+  execution_id: string;
+  case_id: string;
+  routine_id: string;
+  routine_kind: string;
+  routine_title: string | null;
+  trigger_type: "manual" | "scheduled" | "recovery" | string;
+  status: "running" | "succeeded" | "failed" | "cancelled" | "timeout" | string;
+  outcome: string | null;
+  started_at: string;
+  finished_at: string | null;
+  output_summary: string | null;
+  error_summary: string | null;
+};
+
+type RoutineHistoryView = { routineId: string | null; title: string };
+const ROUTINE_HISTORY_PAGE_SIZE = 20;
+
 function displayTimestamp(value: string | null | undefined): string {
   if (!value) return "尚未运行";
   const date = new Date(value);
@@ -68,6 +87,31 @@ function statusLabel(routine: BotRoutine | undefined): string {
   if (routine.last_status === "notified") return "已提醒";
   if (routine.last_status === "clear") return "检查完成，无需提醒";
   return "上次执行失败";
+}
+
+function runStatusLabel(run: RoutineRun): string {
+  switch (run.status) {
+    case "running": return "正在执行";
+    case "succeeded": return run.outcome === "clear" ? "检查完成，无新事项" : "检查完成";
+    case "failed": return "执行失败";
+    case "cancelled": return "已取消";
+    case "timeout": return "执行超时";
+    default: return run.status;
+  }
+}
+
+function runTriggerLabel(trigger: RoutineRun["trigger_type"]): string {
+  switch (trigger) {
+    case "manual": return "手动运行";
+    case "scheduled": return "定时触发";
+    case "recovery": return "重启恢复";
+    default: return trigger;
+  }
+}
+
+function runFinishedLabel(run: RoutineRun): string {
+  if (run.finished_at) return displayTimestamp(run.finished_at);
+  return run.status === "running" ? "进行中" : "未记录";
 }
 
 export function BotRoutineManager({ caseId, onClose, onUpdated }: Props) {
@@ -85,6 +129,13 @@ export function BotRoutineManager({ caseId, onClose, onUpdated }: Props) {
   const [notice, setNotice] = useState("");
   const [customDraft, setCustomDraft] = useState<CustomRoutineDraft | null>(null);
   const [customFormError, setCustomFormError] = useState("");
+  const [historyFor, setHistoryFor] = useState<RoutineHistoryView | null>(null);
+  const [historyRuns, setHistoryRuns] = useState<RoutineRun[]>([]);
+  const [historyTotal, setHistoryTotal] = useState(0);
+  const [historyOffset, setHistoryOffset] = useState(0);
+  const [historyBusy, setHistoryBusy] = useState(false);
+  const [historyError, setHistoryError] = useState("");
+  const historyRequestId = useRef(0);
 
   const refresh = useCallback(async () => {
     const rows = await listCaseBotRoutines(caseId);
@@ -93,6 +144,47 @@ export function BotRoutineManager({ caseId, onClose, onUpdated }: Props) {
       ...current,
       ...Object.fromEntries(rows.map((row) => [row.kind, row.interval_minutes])),
     }) as Record<BotRoutineKind, number>);
+  }, [caseId]);
+
+  const loadHistory = useCallback(async (view: RoutineHistoryView, offset = 0) => {
+    const requestId = ++historyRequestId.current;
+    setHistoryFor(view);
+    setHistoryOffset(offset);
+    setHistoryBusy(true);
+    setHistoryError("");
+    try {
+      const query = new URLSearchParams({
+        limit: String(ROUTINE_HISTORY_PAGE_SIZE),
+        offset: String(offset),
+      });
+      if (view.routineId) query.set("routine_id", view.routineId);
+      const response = await fetch(
+        `${API_BASE}/api/cases/${encodeURIComponent(caseId)}/bot-routine-runs?${query.toString()}`,
+      );
+      if (!response.ok) {
+        const raw = await response.text();
+        let detail = raw || response.statusText;
+        try {
+          const body = JSON.parse(raw) as { detail?: string };
+          if (body.detail) detail = body.detail;
+        } catch {
+          // Keep plain text from the server visible.
+        }
+        throw new Error(detail || `加载历史失败 (${response.status})`);
+      }
+      const data = await response.json() as { runs: RoutineRun[]; total: number; offset: number };
+      if (historyRequestId.current !== requestId) return;
+      setHistoryRuns(data.runs);
+      setHistoryTotal(data.total);
+      setHistoryOffset(data.offset);
+    } catch (reason) {
+      if (historyRequestId.current !== requestId) return;
+      setHistoryRuns([]);
+      setHistoryTotal(0);
+      setHistoryError(reason instanceof Error ? reason.message : "加载运行历史失败");
+    } finally {
+      if (historyRequestId.current === requestId) setHistoryBusy(false);
+    }
   }, [caseId]);
 
   useEffect(() => {
@@ -125,6 +217,24 @@ export function BotRoutineManager({ caseId, onClose, onUpdated }: Props) {
       window.removeEventListener("keydown", onKeyDown);
     };
   }, [caseId]);
+
+  useEffect(() => {
+    historyRequestId.current += 1;
+    setHistoryFor(null);
+    setHistoryRuns([]);
+    setHistoryTotal(0);
+    setHistoryOffset(0);
+    setHistoryBusy(false);
+    setHistoryError("");
+  }, [caseId]);
+
+  useEffect(() => {
+    if (!historyFor || !historyRuns.some((run) => run.status === "running")) return;
+    const timer = window.setTimeout(() => {
+      void loadHistory(historyFor, historyOffset);
+    }, 3000);
+    return () => window.clearTimeout(timer);
+  }, [historyFor, historyRuns, historyOffset, loadHistory]);
 
   async function perform(key: string, action: () => Promise<void>): Promise<boolean> {
     setBusy(key);
@@ -168,10 +278,12 @@ export function BotRoutineManager({ caseId, onClose, onUpdated }: Props) {
     await perform(routine.kind === "custom" ? routine.id : routine.kind, async () => {
       const result = await runCaseBotRoutine(caseId, routine.id);
       setNotice(
-        result.running
+        result.running || result.routine.last_status === "running"
           ? "这项工作流正在执行，请稍后查看结果。"
           : result.discarded
           ? "执行期间工作流已变更，本次结果已丢弃。"
+          : result.routine.last_status === "error"
+            ? "本次巡检失败，请打开运行历史查看错误原因。"
           : result.routine.last_status === "clear"
             ? "巡检完成，当前没有新事项。"
             : result.notified
@@ -262,6 +374,13 @@ export function BotRoutineManager({ caseId, onClose, onUpdated }: Props) {
             <p className="mt-1 text-xs leading-5 text-slate-500">
               固定巡检按案卷状态生成提醒；自定义工作流仅做只读检查，不代替律师判断。本机应用关闭时会暂停，重新启动后继续。
             </p>
+            <button
+              type="button"
+              onClick={() => void loadHistory({ routineId: null, title: "全部巡检运行历史" }, 0)}
+              className="mt-2 min-h-10 rounded-lg border border-slate-300 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            >
+              查看全部运行历史
+            </button>
           </div>
           <button
             type="button"
@@ -276,6 +395,87 @@ export function BotRoutineManager({ caseId, onClose, onUpdated }: Props) {
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3 sm:px-5 sm:py-4">
           {error && <p className="mb-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800" role="alert">{error}</p>}
           {notice && <p className="mb-3 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800" role="status">{notice}</p>}
+          {historyFor && (
+            <section className="mb-4 rounded-xl border border-[#d8e2ee] bg-[#f7f9fc] p-3 sm:p-4" aria-label={historyFor.title}>
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h3 className="text-sm font-semibold text-slate-900">{historyFor.title}</h3>
+                  <p className="mt-1 text-[11px] text-slate-500">按真实执行记录保存；重启未完成的运行会标为超时后再进入恢复检查。</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setHistoryFor(null)}
+                  className="min-h-10 shrink-0 rounded-lg px-3 text-xs font-medium text-slate-600 hover:bg-white"
+                >
+                  收起
+                </button>
+              </div>
+              {historyError && <p className="mt-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800" role="alert">{historyError}</p>}
+              {historyBusy ? (
+                <p className="py-6 text-center text-xs text-slate-500" role="status">正在加载运行历史…</p>
+              ) : historyRuns.length === 0 ? (
+                <p className="mt-3 rounded-lg border border-dashed border-slate-300 bg-white px-3 py-5 text-center text-xs text-slate-500">
+                  {historyError ? "历史暂时无法读取。" : "还没有该范围内的运行记录。"}
+                </p>
+              ) : (
+                <ol className="mt-3 space-y-2">
+                  {historyRuns.map((run) => (
+                    <li key={run.execution_id} className="rounded-lg border border-slate-200 bg-white p-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="min-w-0 text-xs font-semibold text-slate-800">
+                          {run.routine_title || run.routine_kind}
+                          <span className="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-600">
+                            {runStatusLabel(run)}
+                          </span>
+                        </p>
+                        <span className="text-[10px] text-slate-500">{runTriggerLabel(run.trigger_type)}</span>
+                      </div>
+                      <dl className="mt-2 grid grid-cols-1 gap-x-3 gap-y-1 text-[10px] leading-4 text-slate-500 sm:grid-cols-2">
+                        <div><dt className="inline font-medium text-slate-600">开始：</dt><dd className="inline">{displayTimestamp(run.started_at)}</dd></div>
+                        <div><dt className="inline font-medium text-slate-600">结束：</dt><dd className="inline">{runFinishedLabel(run)}</dd></div>
+                        <div className="sm:col-span-2 break-all"><dt className="inline font-medium text-slate-600">执行编号：</dt><dd className="inline">{run.execution_id}</dd></div>
+                      </dl>
+                      {run.output_summary && (
+                        <div className="mt-2 rounded-lg bg-slate-50 p-2.5">
+                          <p className="text-[10px] font-semibold text-slate-600">本次结果</p>
+                          <p className="mt-1 whitespace-pre-wrap break-words text-xs leading-5 text-slate-700">{run.output_summary}</p>
+                        </div>
+                      )}
+                      {run.error_summary && (
+                        <div className="mt-2 rounded-lg bg-rose-50 p-2.5">
+                          <p className="text-[10px] font-semibold text-rose-700">错误或取消原因</p>
+                          <p className="mt-1 whitespace-pre-wrap break-words text-xs leading-5 text-rose-800">{run.error_summary}</p>
+                        </div>
+                      )}
+                    </li>
+                  ))}
+                </ol>
+              )}
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-3">
+                <p className="text-[10px] text-slate-500">
+                  {historyTotal ? `${historyOffset + 1}–${historyOffset + historyRuns.length} / ${historyTotal} 条` : "0 条"}
+                </p>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    disabled={historyBusy || historyOffset <= 0}
+                    onClick={() => void loadHistory(historyFor, Math.max(0, historyOffset - ROUTINE_HISTORY_PAGE_SIZE))}
+                    className="min-h-10 rounded-lg border border-slate-300 px-3 text-xs font-medium text-slate-700 disabled:opacity-40"
+                  >
+                    上一页
+                  </button>
+                  <button
+                    type="button"
+                    disabled={historyBusy || historyOffset + ROUTINE_HISTORY_PAGE_SIZE >= historyTotal}
+                    onClick={() => void loadHistory(historyFor, historyOffset + ROUTINE_HISTORY_PAGE_SIZE)}
+                    className="min-h-10 rounded-lg border border-slate-300 px-3 text-xs font-medium text-slate-700 disabled:opacity-40"
+                  >
+                    下一页
+                  </button>
+                </div>
+              </div>
+            </section>
+          )}
           {loading ? (
             <p className="py-8 text-center text-sm text-slate-500" role="status">正在加载巡检任务…</p>
           ) : (
@@ -331,6 +531,16 @@ export function BotRoutineManager({ caseId, onClose, onUpdated }: Props) {
                         >
                           {rowBusy ? "处理中…" : "立即检查"}
                         </button>
+                        {routine && (
+                          <button
+                            type="button"
+                            disabled={rowBusy}
+                            onClick={() => void loadHistory({ routineId: routine.id, title: `${option.title}运行历史` }, 0)}
+                            className="min-h-11 rounded-lg border border-slate-300 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+                          >
+                            运行历史
+                          </button>
+                        )}
                         {routine && (
                           <button
                             type="button"
@@ -415,6 +625,7 @@ export function BotRoutineManager({ caseId, onClose, onUpdated }: Props) {
                             <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
                               <button type="button" disabled={rowBusy} onClick={() => beginCustomEdit(routine)} className="min-h-11 rounded-lg border border-slate-300 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40">编辑</button>
                               <button type="button" disabled={!routine.enabled || rowBusy} onClick={() => void runNow(routine)} className="min-h-11 rounded-lg border border-slate-300 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40">{rowBusy ? "处理中…" : "立即运行"}</button>
+                              <button type="button" disabled={rowBusy} onClick={() => void loadHistory({ routineId: routine.id, title: `${routine.title || "自定义工作流"}运行历史` }, 0)} className="min-h-11 rounded-lg border border-slate-300 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40">运行历史</button>
                               <button type="button" disabled={rowBusy} onClick={() => void remove(routine)} className="min-h-11 rounded-lg border border-rose-200 px-3 text-xs font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-40">删除</button>
                             </div>
                           </div>

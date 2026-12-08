@@ -55,6 +55,7 @@ import {
   type DemoScenario,
   type HearingDrill,
   type StrategyRule,
+  type StreamEvent,
 } from "@/lib/types";
 import { DossierView } from "./DossierView";
 import { MockHearingPanel } from "./MockHearingPanel";
@@ -65,8 +66,11 @@ import { BotRoutineManager } from "./BotRoutineManager";
 import { BotSkillManager } from "./BotSkillManager";
 import { BotGroupsPanel } from "./BotGroupsPanel";
 import { AgentMemoryPanel } from "./AgentMemoryPanel";
+import { BotComputerWorkspace } from "./BotComputerWorkspace";
+import { ConnectorManager } from "./ConnectorManager";
+import { DevicePairingPanel } from "./DevicePairingPanel";
 
-type Tab = "chat" | "war" | "groups" | "memory" | "dossier" | "search" | "hearing" | "audit";
+type Tab = "chat" | "war" | "groups" | "memory" | "dossier" | "computer" | "connectors" | "devices" | "search" | "hearing" | "audit";
 
 const REGION_OPTIONS = [
   ["UNSET", "未设置（仅全国法）"],
@@ -90,10 +94,13 @@ export function Workspace() {
   const [war, setWar] = useState<ChatMessage[]>([]);
   const [audit, setAudit] = useState<AuditEntry[]>([]);
   const [rules, setRules] = useState<StrategyRule[]>([]);
+  const [activityEvents, setActivityEvents] = useState<StreamEvent[]>([]);
+  const [activityHistoryIncomplete, setActivityHistoryIncomplete] = useState(false);
 
   const [tab, setTab] = useState<Tab>("chat");
   const [grokMode, setGrokMode] = useState(true);
   const [agent, setAgent] = useState("efango");
+  const [computerBotSlug, setComputerBotSlug] = useState("efango");
   const [draft, setDraft] = useState("");
   const [chatPending, setChatPending] = useState(false);
   const [taskActionPending, setTaskActionPending] = useState(false);
@@ -183,13 +190,22 @@ export function Workspace() {
 
   useEffect(() => {
     if (!selected) return;
+    setActivityEvents([]);
+    setActivityHistoryIncomplete(false);
     let stop = () => {};
     void refreshCase(selected)
       .then(() => refreshLists())
       .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "加载失败"));
     stop = subscribeCase(
       selected,
-      () => {
+      (event) => {
+        if (event.case_id === selected) {
+          setActivityEvents((current) => {
+            if (event.id !== null && current.some((item) => item.id === event.id)) return current;
+            const next = [...current, event];
+            return next.length > 500 ? next.slice(-500) : next;
+          });
+        }
         void refreshCase(selected).then((next) => {
           if (tab !== "chat" && next.unread_count > 0) {
             setAttention("Efango 有新消息找你");
@@ -198,6 +214,7 @@ export function Workspace() {
         void refreshLists();
       },
       async () => {
+        setActivityHistoryIncomplete(true);
         setDetail((current) => (current ? { ...current, progress: {} } : current));
         await refreshCase(selected);
         await refreshLists();
@@ -485,6 +502,8 @@ export function Workspace() {
           onSelectCase={handleBotCaseSelect}
           onNewChat={handleNewBotChat}
           messages={messages}
+          activityEvents={activityEvents}
+          activityHistoryIncomplete={activityHistoryIncomplete}
           draft={draft}
           setDraft={setDraft}
           onSubmit={() => void handleBotSubmit()}
@@ -876,14 +895,20 @@ export function Workspace() {
                 ["groups", "Bot 群聊"],
                 ["memory", "Bot 记忆"],
                 ["dossier", "案卷与交付物"],
+                ["computer", "Bot 隔离电脑"],
+                ["connectors", "MCP / OAuth"],
+                ["devices", "手机配对"],
                 ["search", "全卷与法条检索"],
                 ["hearing", "模拟庭审预演"],
                 ["audit", "审计与策略"],
               ] as const
-            ).map(([key, label]) => (
+            ).map(([key, label]) => {
+              const caseRequired = ["war", "groups", "memory", "dossier", "computer", "connectors", "devices", "hearing", "audit"].includes(key);
+              return (
               <button
                 key={key}
-                className={`shrink-0 whitespace-nowrap rounded-md px-3 py-1.5 font-medium transition ${
+                disabled={caseRequired && !detail}
+                className={`shrink-0 whitespace-nowrap rounded-md px-3 py-1.5 font-medium transition disabled:cursor-not-allowed disabled:opacity-40 ${
                   tab === key ? "bg-navy text-white" : "text-slate-600 hover:bg-slate-100"
                 }`}
                 onClick={() => setTab(key)}
@@ -892,7 +917,8 @@ export function Workspace() {
                 {key === "war" && war.some((w) => w.disagreement) ? " !" : ""}
                 {key === "dossier" && detail?.deliverables_ready ? " ✓" : ""}
               </button>
-            ))}
+              );
+            })}
           </div>
 
           <div className="min-h-0 flex-1 overflow-auto p-4">
@@ -1033,6 +1059,31 @@ export function Workspace() {
             {detail && tab === "groups" && <BotGroupsPanel caseId={detail.id} agents={detail.agents} />}
 
             {detail && tab === "memory" && <AgentMemoryPanel caseId={detail.id} agents={detail.agents} />}
+
+            {detail && tab === "computer" && (() => {
+              const selectedBot = detail.agents.find((item) => item.slug === computerBotSlug) || detail.agents[0];
+              return (
+                <div className="space-y-4">
+                  <label className="block max-w-xl text-xs font-semibold text-slate-600">
+                    案卷内 Bot
+                    <select
+                      value={selectedBot?.slug || ""}
+                      onChange={(event) => setComputerBotSlug(event.target.value)}
+                      className="mt-1 w-full rounded-lg border border-line bg-white px-3 py-2 text-sm"
+                    >
+                      {detail.agents.map((item) => <option key={item.slug} value={item.slug}>{item.display_name} · {item.slug}</option>)}
+                    </select>
+                  </label>
+                  {selectedBot ? (
+                    <BotComputerWorkspace caseId={detail.id} botSlug={selectedBot.slug} botName={selectedBot.display_name} />
+                  ) : <p className="rounded-xl border border-dashed border-slate-300 p-5 text-sm text-slate-600">此案卷没有可用 Bot。</p>}
+                </div>
+              );
+            })()}
+
+            {detail && tab === "connectors" && <ConnectorManager caseId={detail.id} agents={detail.agents} />}
+
+            {detail && tab === "devices" && <DevicePairingPanel caseId={detail.id} />}
 
             {detail && tab === "dossier" && (
               <DossierView

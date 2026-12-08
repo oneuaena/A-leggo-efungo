@@ -2,9 +2,10 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
-import { BARS, STATUS_LABEL, type CaseSummary, type ChatMessage } from "@/lib/types";
+import { BARS, STATUS_LABEL, type CaseSummary, type ChatMessage, type StreamEvent } from "@/lib/types";
 import { MarkdownDoc } from "./MarkdownDoc";
 import { LocalFileRelay } from "./LocalFileRelay";
+import { TaskActivityTimeline } from "./TaskActivityTimeline";
 
 export type GrokBotAgentOption = {
   slug: string;
@@ -33,6 +34,8 @@ export type GrokBotViewProps = {
   onSelectCase: (caseId: string) => void;
   onNewChat: () => void;
   messages: ChatMessage[];
+  activityEvents: StreamEvent[];
+  activityHistoryIncomplete?: boolean;
   draft: string;
   setDraft: (value: string) => void;
   onSubmit: () => void;
@@ -121,6 +124,8 @@ export function GrokBotView({
   onSelectCase,
   onNewChat,
   messages,
+  activityEvents,
+  activityHistoryIncomplete = false,
   draft,
   setDraft,
   onSubmit,
@@ -555,6 +560,17 @@ export function GrokBotView({
               </button>
             </div>
 
+            {hasCase && (
+              <div className="mt-5 border-t border-slate-100 pt-4">
+                <TaskActivityTimeline
+                  events={activityEvents}
+                  compact
+                  maxEvents={30}
+                  historyIncomplete={activityHistoryIncomplete}
+                />
+              </div>
+            )}
+
             <div className="mt-auto pt-5">
               <LocalFileRelay
                 onFiles={async (files) => {
@@ -858,6 +874,15 @@ export function GrokBotView({
               管理巡检任务
             </button>
           </div>
+
+          {hasCase && (
+            <TaskActivityTimeline
+              events={activityEvents}
+              compact
+              maxEvents={50}
+              historyIncomplete={activityHistoryIncomplete}
+            />
+          )}
 
           <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
             <div className="flex items-center justify-between gap-2">

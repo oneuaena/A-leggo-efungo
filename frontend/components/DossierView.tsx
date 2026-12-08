@@ -24,6 +24,7 @@ import {
   type LawyerReviewRecord,
 } from "@/lib/types";
 import { MarkdownDoc } from "./MarkdownDoc";
+import { ArtifactWorkspace } from "./ArtifactWorkspace";
 
 type DeliverableDocTab = "plan" | "application" | "evidence_schedule";
 
@@ -63,6 +64,7 @@ export function DossierView({
   // Deliverable tab & copy state
   const [docTab, setDocTab] = useState<DeliverableDocTab>("plan");
   const [copiedDoc, setCopiedDoc] = useState(false);
+  const [artifactWorkspaceOpen, setArtifactWorkspaceOpen] = useState(false);
   const [lawyerReview, setLawyerReview] = useState<LawyerReviewRecord | null>(null);
   const [lawyerReviewLoading, setLawyerReviewLoading] = useState(false);
   const [lawyerReviewSaving, setLawyerReviewSaving] = useState(false);
@@ -859,6 +861,14 @@ export function DossierView({
               >
                 {copiedDoc ? "已复制文本" : "复制当前文书"}
               </button>
+              <button
+                type="button"
+                aria-expanded={artifactWorkspaceOpen}
+                onClick={() => setArtifactWorkspaceOpen((value) => !value)}
+                className={`rounded border px-2.5 py-1.5 text-xs font-medium ${artifactWorkspaceOpen ? "border-[#1f3a5f] bg-slate-100 text-[#1f3a5f]" : "border-line text-slate-700 hover:bg-slate-50"}`}
+              >
+                {artifactWorkspaceOpen ? "收起版本工作区" : "版本与编辑"}
+              </button>
               {detail.status === "approved" && (
                 <button
                   className="rounded border border-emerald-300 bg-emerald-50 px-2.5 py-1.5 text-xs font-medium text-emerald-800 hover:bg-emerald-100"
@@ -1029,6 +1039,17 @@ export function DossierView({
           <div className="mt-4 rounded-lg border border-slate-200 bg-white p-5">
             <MarkdownDoc content={activeDeliverableText} />
           </div>
+          {artifactWorkspaceOpen && (
+            <div className="mt-4">
+              <ArtifactWorkspace
+                key={`${detail.id}-${docTab}`}
+                caseId={detail.id}
+                documentKind={docTab}
+                ready={detail.deliverables_ready}
+                onSaved={onRefresh}
+              />
+            </div>
+          )}
         </section>
       )}
     </div>
