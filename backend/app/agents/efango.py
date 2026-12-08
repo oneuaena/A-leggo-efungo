@@ -59,6 +59,11 @@ async def _intake(ctx: RunContext) -> None:
 
 
 async def _gate(ctx: RunContext) -> None:
+    from app.practice_areas import is_legacy_applicant
+
+    if not is_legacy_applicant(ctx.case):
+        await _litigation_gate(ctx)
+        return
     review = latest_task(ctx.session, ctx.case.id, ["review"])
     review_payload: dict = {}
     if review and review.output_ref:
@@ -212,3 +217,29 @@ async def _reply(ctx: RunContext) -> None:
     if not result.get("replied"):
         result["replied"] = True
     ctx.set_output(result)
+
+
+async def _litigation_gate(ctx: RunContext) -> None:
+    from app.practice_areas import documents_for_case
+    from app.services.artifact_versions import ArtifactServiceError, save_manual_version
+    from app.services.delivery import build_litigation_draft
+
+    review = latest_task(ctx.session, ctx.case.id, ["review"])
+    result = json.loads(review.output_ref) if review and review.output_ref else {}
+    model_passed = result.get("passed") is True and result.get("model_decided") is True
+    created = []
+    if model_passed:
+        kind = documents_for_case(ctx.case)[0]
+        content = build_litigation_draft(ctx.session, ctx.case, kind)
+        try:
+            draft = save_manual_version(ctx.session, ctx.case, kind, base_version_id=None,
+                                        content=content, source="dossier_draft", commit=False)
+            created.append(draft["current"]["id"])
+        except ArtifactServiceError as exc:
+            if exc.status_code != 409:
+                raise
+    ctx.case.status = "waiting_user"
+    ctx.case.lifecycle_stage = "待人工核验"
+    ctx.session.add(ctx.case)
+    ctx.set_output({"passed": False, "review_model_passed": model_passed,
+                    "draft_artifact_ids": created, "needs_user": True})

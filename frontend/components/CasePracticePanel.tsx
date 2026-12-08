@@ -1,16 +1,7 @@
 "use client";
 
-import { useState } from "react";
 import { API_BASE, type CaseAnalytics, type CaseDetail } from "@/lib/types";
-import { ArtifactWorkspace } from "./ArtifactWorkspace";
 
-const TITLES: Record<string, string> = {
-  civil_complaint: "民事起诉状", administrative_claim: "行政起诉 / 复议申请",
-  defense_statement: "答辩状", evidence_cross_exam: "质证意见",
-  criminal_defense_outline: "刑事辩护提纲", enforcement_application: "强制执行申请书",
-  clause_review: "合同审查", matter_checklist: "事项清单", infringement_checklist: "侵权比对清单",
-};
-const DISCLAIMER = "AI 法律辅助参考，正式提交前建议由执业律师复核";
 const FIELD = "rounded border border-line bg-white px-2 py-1.5 text-xs";
 
 export function CasePracticePanel({ detail, analytics, onRefresh, guard }: {
@@ -19,8 +10,6 @@ export function CasePracticePanel({ detail, analytics, onRefresh, guard }: {
   onRefresh: () => Promise<void>;
   guard: (work: () => Promise<void>) => Promise<void>;
 }) {
-  const [kind, setKind] = useState(Object.keys(detail.draft_sections)[0] ?? "");
-  const sections = detail.draft_sections[kind];
   const limitation = analytics?.statute_of_limitations;
   const fields: [string, string, string][] = detail.practice_area === "civil_litigation" ? [
     ["awareness_date", "知道或应当知道权益受损日期", "date"],
@@ -96,16 +85,6 @@ export function CasePracticePanel({ detail, analytics, onRefresh, guard }: {
           <button className={FIELD}>添加主体</button>
         </form>
       </section>
-      {sections && (
-        <>
-          <select className={FIELD} aria-label="选择文书类型" value={kind} onChange={(event) => setKind(event.target.value)}>
-            {Object.keys(detail.draft_sections).map((value) => <option key={value} value={value}>{TITLES[value] ?? value}</option>)}
-          </select>
-          <ArtifactWorkspace key={kind} caseId={detail.id} documentKind={kind} title={TITLES[kind]}
-            draftTemplate={[DISCLAIMER, ...[...sections, "法律依据"].map((section) => `## ${section}\n\n[待核验]`), DISCLAIMER].join("\n\n")}
-            onSaved={() => void onRefresh()} />
-        </>
-      )}
     </div>
   );
 }

@@ -85,7 +85,7 @@ _BOT_TEMPLATES = [
     },
 ]
 
-_ROUTINE_KINDS = {"limitation_watch", "pending_actions_nudge", "dossier_health_check"}
+_ROUTINE_KINDS = {"legal_deadline_watch", "limitation_watch", "pending_actions_nudge", "dossier_health_check"}
 _MAX_CUSTOM_ROUTINES_PER_CASE = 20
 _CUSTOM_ROUTINE_TITLE_MAX = 100
 _CUSTOM_ROUTINE_PROMPT_MAX = 4000
@@ -447,6 +447,18 @@ def update_routine(
 
 
 def _routine_message(session: Session, case: Case, routine: BotRoutine, stamp) -> str | None:
+    if routine.kind == "legal_deadline_watch":
+        from app.services.litigation import case_deadlines, deadline_payload
+
+        entries = [deadline_payload(row, stamp.date()) for row in case_deadlines(session, case.id)]
+        due = [entry for entry in entries if -7 <= entry["days_remaining"] <= 14]
+        if not due:
+            return None
+        dates = "；".join(
+            f"{row['label']} {row['due_date']}（剩余 {row['days_remaining']} 天）" for row in due[:10]
+        )
+        return f"法定期间提醒：{dates}。请核对送达、实际起算与顺延 [待核验]。"
+
     if routine.kind == "limitation_watch":
         data = build_case_analytics(session, case.id)["statute_of_limitations"]
         days = data.get("days_remaining")

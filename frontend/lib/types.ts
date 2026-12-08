@@ -72,11 +72,23 @@ export type FactNode = {
   created_by_agent: string;
 };
 
+export type EvidenceRole = "own_material" | "opponent_complaint" | "opponent_defense" | "counterclaim" |
+  "counter_evidence" | "first_instance_judgment";
+
+export type EvidenceReview = {
+  authenticity_risk?: string;
+  legality_risk?: string;
+  relevance?: string;
+  original_status?: string;
+};
+
 export type EvidenceItem = {
   id: string;
   filename: string;
   mime: string;
   source_kind: string;
+  document_role?: EvidenceRole;
+  probative_review?: EvidenceReview;
   created_at: string;
   char_count?: number;
   excerpt: string;
@@ -88,6 +100,8 @@ export type EvidenceDetail = {
   filename: string;
   mime: string;
   source_kind: string;
+  document_role?: EvidenceRole;
+  probative_review?: EvidenceReview;
   created_at: string;
   char_count: number;
   raw_text: string;

@@ -13,6 +13,7 @@ from app.audit import write_audit
 from app.clock import now_iso
 from app.db import session as open_session
 from app.models import Case, LawyerReviewHistory
+from app.models_artifacts import ArtifactVersion
 from app.services.delivery import DISCLAIMER, build_evidence_schedule
 from app.services.docx_export import markdown_to_docx_bytes
 
@@ -28,12 +29,22 @@ class LawyerReviewWrite(BaseModel):
     notes: str | None = Field(default=None, max_length=4000)
 
 
-def _document_hash(case: Case) -> str | None:
-    if not case.plan_markdown or not case.application_markdown:
+def _document_hash(db, case: Case) -> str | None:
+    rows = db.exec(select(ArtifactVersion).where(
+        ArtifactVersion.case_id == case.id, ArtifactVersion.document_kind.not_in({"plan", "application", "evidence_schedule"})
+    ).order_by(ArtifactVersion.version.desc())).all()
+    current: dict[str, str] = {}
+    for row in rows:
+        current.setdefault(row.document_kind, row.content_hash)
+    if case.plan_markdown and case.application_markdown:
+        documents = [case.plan_markdown, case.application_markdown]
+        if current:
+            documents.append(current)
+    elif current:
+        documents = [current]
+    else:
         return None
-    serialized = json.dumps(
-        [case.plan_markdown, case.application_markdown], ensure_ascii=False, separators=(",", ":")
-    )
+    serialized = json.dumps(documents, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
     return hashlib.sha256(serialized.encode("utf-8")).hexdigest()
 
 
@@ -76,7 +87,7 @@ def _ensure_legacy_review(db, case: Case) -> None:
 
 
 def _lawyer_review_payload(db, case: Case) -> dict:
-    current_hash = _document_hash(case)
+    current_hash = _document_hash(db, case)
     _ensure_legacy_review(db, case)
     rows = db.exec(
         select(LawyerReviewHistory)
@@ -143,11 +154,11 @@ def record_lawyer_review(case_id: str, body: LawyerReviewWrite) -> dict:
         case = db.get(Case, case_id)
         if case is None or case.status == "deleting":
             raise HTTPException(status_code=404, detail="案件不存在")
-        if case.status not in _READY_STATUSES or not case.plan_markdown or not case.application_markdown:
-            raise HTTPException(status_code=409, detail="AI 独立审查通过并生成文书草稿后，才能记录人工复核")
-
-        document_hash = _document_hash(case)
-        assert document_hash is not None
+        document_hash = _document_hash(db, case)
+        if document_hash is None or case.region_reanalysis_required or (
+            case.plan_markdown and case.application_markdown and case.status not in _READY_STATUSES
+        ):
+            raise HTTPException(status_code=409, detail="需先保存当前文书草稿并处理地点重检")
         stamp = now_iso()
         _ensure_legacy_review(db, case)
         db.add(

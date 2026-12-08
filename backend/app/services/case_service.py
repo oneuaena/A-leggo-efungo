@@ -7,6 +7,7 @@ from sqlmodel import Session, select
 from app.law_kb import region_coverage
 from app.practice_areas import area_for_case, role_for_case, PARTY_ROLE_LABELS, documents_for_case
 from app.services.analytics import case_parties
+from app.services.litigation import ordered_evidence, stage_for_case
 from app.services.validation import DRAFT_SECTIONS
 from app.models import (
     ActionItem,
@@ -101,7 +102,7 @@ def case_summary(session: Session, case: Case) -> dict:
         "practice_area_name": area.display_name,
         "party_role": role,
         "party_role_name": PARTY_ROLE_LABELS[role],
-        "procedural_stage": case.procedural_stage,
+        "procedural_stage": stage_for_case(case),
         "document_kinds": documents_for_case(case),
         "draft_sections": {
             kind: DRAFT_SECTIONS[kind] for kind in documents_for_case(case) if kind in DRAFT_SECTIONS
@@ -124,7 +125,7 @@ def case_summary(session: Session, case: Case) -> dict:
 
 def case_detail(session: Session, case: Case) -> dict:
     tasks = session.exec(select(AgentTask).where(AgentTask.case_id == case.id)).all()
-    evidence = session.exec(select(Evidence).where(Evidence.case_id == case.id)).all()
+    evidence = ordered_evidence(session, case.id)
     facts = session.exec(select(FactNode).where(FactNode.case_id == case.id)).all()
     citations = session.exec(select(LegalCitation).where(LegalCitation.case_id == case.id)).all()
     actions = session.exec(select(ActionItem).where(ActionItem.case_id == case.id)).all()
@@ -141,6 +142,8 @@ def case_detail(session: Session, case: Case) -> dict:
                     "filename": row.filename,
                     "mime": row.mime,
                     "source_kind": row.source_kind,
+                    "document_role": row.document_role,
+                    "probative_review": row.probative_review or {},
                     "created_at": row.created_at,
                     "char_count": len(row.raw_text or ""),
                     "excerpt": (row.raw_text or "")[:280],

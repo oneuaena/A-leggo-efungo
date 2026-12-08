@@ -295,7 +295,7 @@ def role_for_case(case) -> PartyRole:
     return case.party_role if case.party_role in choices else choices[0]
 
 
-def documents_for_case(case) -> tuple[str, ...]:
+def _primary_documents(case) -> tuple[str, ...]:
     area = area_for_case(case)
     role = role_for_case(case)
     if area is LABOR_DISPUTE:
@@ -309,3 +309,24 @@ def documents_for_case(case) -> tuple[str, ...]:
     if role == "non_litigation" and area.slug in {"civil_litigation", "administrative_litigation", "enforcement"}:
         return ("matter_checklist", "evidence_cross_exam")
     return tuple(doc for doc in area.deliverables if doc != "defense_statement")
+
+
+def documents_for_case(case) -> tuple[str, ...]:
+    primary = _primary_documents(case)
+    area = area_for_case(case)
+    role = role_for_case(case)
+    if role == "non_litigation":
+        return primary
+    if area.slug == "criminal_defense":
+        return (*primary, "appeal_points", "evidence_preservation")
+    if area.slug in {"civil_litigation", "administrative_litigation", "labor_dispute", "intellectual_property", "enforcement"}:
+        procedural = ["property_preservation", "lawyer_investigation_order", "evidence_preservation",
+                      "disclosure_extension", "enforcement_application", "appeal_points"]
+        if role in {"defendant_respondent", "third_party"}:
+            procedural.append("jurisdiction_objection")
+        return tuple(dict.fromkeys((*primary, *procedural)))
+    return primary
+
+
+def is_legacy_applicant(case) -> bool:
+    return area_for_case(case) is LABOR_DISPUTE and role_for_case(case) == "plaintiff_applicant"

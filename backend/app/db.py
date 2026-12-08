@@ -52,6 +52,7 @@ def init_db() -> None:
     _ensure_model_columns()
     _ensure_connector_columns()
     _ensure_case_platform_columns()
+    _ensure_litigation_columns()
 
 
 def _ensure_case_platform_columns() -> None:
@@ -78,6 +79,27 @@ def _ensure_case_platform_columns() -> None:
                     conn.execute(text(
                         'UPDATE "case" SET practice_area = :area, party_role = :role WHERE case_type = :kind'
                     ), {"area": area.slug, "role": roles_for_area(area.slug)[0], "kind": case_type})
+
+
+def _ensure_litigation_columns() -> None:
+    engine = get_engine()
+    definitions = {
+        "case": {"procedure_profile": "JSON", "dispute_tags": "JSON"},
+        "evidence": {"document_role": "VARCHAR NOT NULL DEFAULT 'own_material'", "probative_review": "JSON"},
+        "strategyrule": {
+            "practice_area": "VARCHAR NOT NULL DEFAULT 'labor_dispute'",
+            "region_code": "VARCHAR NOT NULL DEFAULT 'UNSET'", "dispute_tags": "JSON",
+        },
+        "agentmemory": {"scope": "VARCHAR NOT NULL DEFAULT 'case'"},
+    }
+    with engine.begin() as conn:
+        if engine.dialect.name == "sqlite":
+            conn.exec_driver_sql("BEGIN IMMEDIATE")
+        for table, additions in definitions.items():
+            columns = {entry["name"] for entry in inspect(conn).get_columns(table)}
+            for name, definition in additions.items():
+                if name not in columns:
+                    conn.exec_driver_sql(f'ALTER TABLE "{table}" ADD COLUMN "{name}" {definition}')
 
 
 def _ensure_connector_columns() -> None:

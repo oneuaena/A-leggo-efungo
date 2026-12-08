@@ -357,6 +357,7 @@ def save_manual_version(
     base_version_id: str | None,
     content: str,
     source: str = "user_edit",
+    commit: bool = True,
 ) -> dict:
     """Append a validated version and invalidate review in the same transaction."""
     document_kind = ALIASES.get(document_kind, document_kind)
@@ -417,7 +418,7 @@ def save_manual_version(
         commit=False,
     )
     try:
-        session.commit()
+        session.commit() if commit else session.flush()
     except (IntegrityError, OperationalError) as exc:
         session.rollback()
         raise ArtifactServiceError(409, "文书版本发生并发冲突，请刷新后再保存") from exc

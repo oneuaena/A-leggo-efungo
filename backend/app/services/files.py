@@ -13,6 +13,8 @@ import xml.etree.ElementTree as ET
 from io import BytesIO
 from pathlib import Path
 
+from app.services.offline_asr import SUFFIXES as ASR_SUFFIXES, transcribe
+
 SUPPORTED_EXTENSIONS = (
     ".md",
     ".txt",
@@ -31,6 +33,7 @@ SUPPORTED_EXTENSIONS = (
     ".bmp",
     ".heic",
     ".heif",
+    *ASR_SUFFIXES,
 )
 
 
@@ -121,6 +124,8 @@ def _decode_text(data: bytes) -> str:
 
 def read_bytes(filename: str, data: bytes) -> str:
     suffix = Path(filename or "").suffix.lower()
+    if suffix in ASR_SUFFIXES:
+        return transcribe(suffix, data)
     if suffix == ".pdf":
         return _read_pdf(data)
     if suffix in {

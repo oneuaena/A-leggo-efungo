@@ -29,6 +29,8 @@ class Case(SQLModel, table=True):
     party_role: str = ""
     procedural_stage: str = ""
     analysis_inputs: dict = Field(default_factory=dict, sa_column=Column(JSON))
+    procedure_profile: dict = Field(default_factory=dict, sa_column=Column(JSON))
+    dispute_tags: list[str] = Field(default_factory=list, sa_column=Column(JSON))
     region_code: str = Field(default="UNSET", index=True)
     region_reanalysis_required: bool = Field(default=False, index=True)
     plan_markdown: Optional[str] = None
@@ -78,7 +80,30 @@ class Evidence(SQLModel, table=True):
     raw_text: str = ""
     source_kind: str = "user_upload"
     storage_path: str = ""
+    document_role: str = "own_material"
+    probative_review: dict = Field(default_factory=dict, sa_column=Column(JSON))
     created_at: str = Field(default_factory=now_iso)
+
+
+class LegalElement(SQLModel, table=True):
+    id: str = Field(primary_key=True)
+    case_id: str = Field(foreign_key="case.id", index=True)
+    category: str
+    claim_basis: str
+    element: str
+    burden: str
+    evidence_ids: list[str] = Field(default_factory=list, sa_column=Column(JSON))
+    coverage: str = "unverified"
+    created_at: str = Field(default_factory=now_iso)
+
+
+class LegalDeadline(SQLModel, table=True):
+    id: str = Field(primary_key=True)
+    case_id: str = Field(foreign_key="case.id", index=True)
+    kind: str
+    anchor_date: Optional[str] = None
+    due_date: str
+    user_entered: bool = False
 
 
 class FactNode(SQLModel, table=True):
@@ -166,6 +191,9 @@ class StrategyRule(SQLModel, table=True):
     body: str
     status: str = Field(default="candidate", index=True)
     source_case_id: Optional[str] = Field(default=None, index=True)
+    practice_area: str = "labor_dispute"
+    region_code: str = "UNSET"
+    dispute_tags: list[str] = Field(default_factory=list, sa_column=Column(JSON))
     created_at: str = Field(default_factory=now_iso)
     reviewed_at: Optional[str] = None
 
@@ -192,6 +220,7 @@ class AgentMemory(SQLModel, table=True):
     id: str = Field(primary_key=True)
     case_id: str = Field(index=True)
     agent_slug: str = Field(index=True)
+    scope: str = "case"
     content: str
     content_hash: str = Field(index=True)
     status: str = Field(default="candidate", index=True)

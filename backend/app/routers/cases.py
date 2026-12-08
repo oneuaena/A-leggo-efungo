@@ -30,6 +30,8 @@ from app.models import (
     HearingDrill,
     LawyerReviewHistory,
     LegalCitation,
+    LegalDeadline,
+    LegalElement,
     Message,
     StrategyRule,
 )
@@ -50,6 +52,7 @@ from app.models_shared_bridge import BotSharedBridgeSession, BotSharedFileOperat
 from app.practice_areas import area_for_case_type, get_area, is_valid_case_type, roles_for_area
 from app.schemas import CaseAnalysisInputs, CaseCreate, CasePartyWrite, CaseRegionUpdate
 from app.services.analytics import build_case_analytics
+from app.services.litigation import stage_for_case
 from app.services.case_service import case_detail, case_summary
 from app.services.demo import attach_supplement, create_demo_case, list_demo_scenarios
 from app.services.intake import ensure_intake, schedule_case_followup, schedule_user_workflow
@@ -354,6 +357,7 @@ def create_case(body: CaseCreate) -> dict:
             case_type=case_type,
             practice_area=area.slug,
             party_role=party_role,
+            dispute_tags=list(dict.fromkeys(tag.strip()[:60] for tag in body.dispute_tags if tag.strip())),
             region_code=region_code,
             status="intake",
             lifecycle_stage="接受委托",
@@ -362,6 +366,7 @@ def create_case(body: CaseCreate) -> dict:
             created_at=now_iso(),
             updated_at=now_iso(),
         )
+        case.procedural_stage = stage_for_case(case)
         db.add(case)
         write_audit(
             db,
@@ -561,6 +566,8 @@ async def delete_case(case_id: str, request: Request) -> dict:
             ("messages", delete(Message).where(Message.case_id == case_id)),
             ("actions", delete(ActionItem).where(ActionItem.case_id == case_id)),
             ("evidence", delete(Evidence).where(Evidence.case_id == case_id)),
+            ("legal_elements", delete(LegalElement).where(LegalElement.case_id == case_id)),
+            ("legal_deadlines", delete(LegalDeadline).where(LegalDeadline.case_id == case_id)),
             ("case_parties", delete(CaseParty).where(CaseParty.case_id == case_id)),
             ("facts", delete(FactNode).where(FactNode.case_id == case_id)),
             ("legal_citations", delete(LegalCitation).where(LegalCitation.case_id == case_id)),

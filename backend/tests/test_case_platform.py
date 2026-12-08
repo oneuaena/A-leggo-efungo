@@ -42,7 +42,8 @@ async def test_civil_area_roles_parties_and_draft_versions(tmp_path):
         case = result.json()
         case_id = case["id"]
         assert case["case_type"] == "civil_contract"
-        assert case["document_kinds"] == ["defense_statement", "evidence_cross_exam"]
+        assert case["document_kinds"][:2] == ["defense_statement", "evidence_cross_exam"]
+        assert "jurisdiction_objection" in case["document_kinds"]
         base = f"/api/cases/{case_id}"
         kb = await client.get("/api/kb/search", params={"case_id": case_id, "q": "劳动合同"})
         assert kb.json()["reason"] == "no_knowledge_base"

@@ -9,6 +9,7 @@ from sqlmodel import Session, select
 from app.audit import write_audit
 from app.clock import now_iso
 from app.models import Case, StrategyRule
+from app.practice_areas import area_for_case
 
 
 class StrategyError(Exception):
@@ -42,13 +43,18 @@ _DEFAULT_BODY = (
 )
 
 
-def active_verified_rules(session: Session, limit: int = 5) -> list[dict]:
+def active_verified_rules(session: Session, limit: int = 5, *, case: Case | None = None) -> list[dict]:
     """Return ONLY human-verified strategy rules. Candidate and rolled_back rules are never returned."""
     rows = session.exec(
         select(StrategyRule)
         .where(StrategyRule.status == "verified")
         .order_by(StrategyRule.reviewed_at.desc(), StrategyRule.created_at.desc())
     ).all()
+    if case is not None:
+        area = area_for_case(case).slug
+        tags = set(case.dispute_tags or [case.case_type])
+        rows = [row for row in rows if row.practice_area == area and row.region_code == case.region_code
+                and (not row.dispute_tags or tags.intersection(row.dispute_tags))]
     selected = rows[: max(1, limit)]
     return [
         {
@@ -72,13 +78,27 @@ def propose_candidate(session: Session, case_id: str) -> StrategyRule:
         return existing
     case = session.get(Case, case_id)
     case_type = case.case_type if case is not None else "wage_arrears"
-    title, body = _SCENARIO_CANDIDATES.get(case_type, (_DEFAULT_TITLE, _DEFAULT_BODY))
+    area = area_for_case(case)
+    if area.slug == "labor_dispute":
+        title, body = _SCENARIO_CANDIDATES.get(case_type, (_DEFAULT_TITLE, _DEFAULT_BODY))
+    else:
+        title = f"{area.display_name}结案复盘"
+        from app.services.litigation import case_deadlines, legal_elements, ordered_evidence
+
+        evidence_count = len(ordered_evidence(session, case_id))
+        element_count = len(legal_elements(session, case_id))
+        deadline_count = len(case_deadlines(session, case_id))
+        body = (f"结案时登记了 {element_count} 项要件、{evidence_count} 份证据与 {deadline_count} 个期间。"
+                "请人工提炼可复用的核验步骤及适用范围，移除个人信息后审核 [待核验]。")
     rule = StrategyRule(
         id=str(uuid4()),
         title=title,
         body=body,
         status="candidate",
         source_case_id=case_id,
+        practice_area=area.slug,
+        region_code=case.region_code if case else "UNSET",
+        dispute_tags=(case.dispute_tags or [case_type]) if case else [],
         created_at=now_iso(),
         reviewed_at=None,
     )
@@ -97,12 +117,16 @@ def propose_candidate(session: Session, case_id: str) -> StrategyRule:
 
 
 def create_candidate(session: Session, *, title: str, body: str, source_case_id: str | None) -> StrategyRule:
+    case = session.get(Case, source_case_id) if source_case_id else None
     rule = StrategyRule(
         id=str(uuid4()),
         title=title.strip(),
         body=body.strip(),
         status="candidate",
         source_case_id=source_case_id,
+        practice_area=area_for_case(case).slug,
+        region_code=case.region_code if case else "UNSET",
+        dispute_tags=(case.dispute_tags or [case.case_type]) if case else [],
         created_at=now_iso(),
     )
     session.add(rule)

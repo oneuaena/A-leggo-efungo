@@ -9,6 +9,7 @@ REQUIRED_FIELDS = {
     "evidence_analysis": ["gaps"],
     "legal_research": ["sources"],
     "adversarial": ["raised", "addressed"],
+    "opponent_round": ["issues", "artifacts"],
     "review": ["passed", "reasons", "gaps"],
     "specialist_work": ["statute_ids", "mandate"],
     "efango_intake": ["next_task"],

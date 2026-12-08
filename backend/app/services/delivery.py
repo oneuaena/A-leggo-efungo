@@ -364,3 +364,49 @@ def build_evidence_schedule(session: Session, case_id: str) -> str:
 {DISCLAIMER}
 """
     return schedule.strip() + "\n"
+
+
+def build_litigation_draft(session: Session, case: Case, kind: str, *, round_sections: dict[str, str] | None = None) -> str:
+    """Render only supplied case data. Unfilled fields remain explicitly unverified."""
+    import re
+
+    from app.practice_areas import documents_for_case
+    from app.services.analytics import case_parties
+    from app.services.artifact_versions import ArtifactServiceError
+    from app.services.litigation import legal_elements, ordered_evidence
+    from app.services.validation import DRAFT_SECTIONS
+
+    if kind not in documents_for_case(case) or kind not in DRAFT_SECTIONS:
+        raise ArtifactServiceError(404, "该文书类型不适用于当前案卷")
+
+    def plain(value: str) -> str:
+        value = " ".join(value.split())
+        # Source text may contain article numbers. They must come from the
+        # verified citation path before they can appear in a generated draft.
+        return re.sub(r"第\s*[零〇一二三四五六七八九十百千两0-9０-９]+\s*条", "[条文待核验]", value)
+
+    parties = case_parties(session, case)
+    elements = legal_elements(session, case.id)
+    evidence = ordered_evidence(session, case.id)
+    evidence_list = "\n".join(f"- {plain(item.filename)}（{item.id}）" for item in evidence[:60])
+    matrix = "\n".join(f"- {plain(item.element)}（举证：{plain(item.burden)}；证据：{'、'.join(item.evidence_ids) or '[待核验]'}）"
+                       for item in elements[:25])
+    values = {
+        "事实与理由": matrix, "事实核查": matrix, "现有材料": evidence_list,
+        "证据": evidence_list, "证据和证据来源": evidence_list,
+        "质证对象": evidence_list, "事项": plain(case.title),
+    }
+    for heading in ("原告", "被告", "答辩人", "申请人", "申请执行人", "被执行人", "行政机关"):
+        names = [plain(party["name"]) for party in parties if heading == party["role_label"]]
+        if names:
+            values[heading] = "、".join(names) + "；地址、身份及联系方式 [待核验]"
+    for key, label in (("authenticity_risk", "真实性"), ("legality_risk", "合法性"), ("relevance", "关联性")):
+        values[label] = "\n".join(
+            f"- {plain(item.filename)}：{plain(item.probative_review[key])}"
+            for item in evidence[:60] if item.probative_review and item.probative_review.get(key)
+        )
+    for heading, value in (round_sections or {}).items():
+        if value:
+            values[heading] = plain(value) + " [待核验]"
+    blocks = [f"## {heading}\n\n{values.get(heading) or '[待核验]'}" for heading in DRAFT_SECTIONS[kind]]
+    return "\n\n".join([DISCLAIMER, *blocks, "## 法律依据\n\n[待核验]", DISCLAIMER])

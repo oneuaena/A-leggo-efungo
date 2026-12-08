@@ -34,7 +34,7 @@ logger = logging.getLogger("efango.engine")
 
 def _is_interactive_task(task: AgentTask) -> bool:
     """User and bounded group replies may run while the case is waiting or halted."""
-    return task.task_kind.endswith("user_reply") or task.task_kind == "group_reply"
+    return task.task_kind.endswith("user_reply") or task.task_kind in {"group_reply", "opponent_round"}
 
 
 def _war_room_count(db, case_id: str) -> int:
@@ -502,7 +502,11 @@ class EventEngine:
             ctx = RunContext(db, case, task, definition, self.enqueue_task)
 
             async def _invoke() -> None:
-                if task.task_kind == "group_reply":
+                if task.task_kind == "opponent_round":
+                    from app.agents.adversarial import run_opponent_round
+
+                    await run_opponent_round(ctx)
+                elif task.task_kind == "group_reply":
                     await run_group_reply(ctx)
                 elif task.task_kind.endswith("user_reply") and definition.origin == "builtin" and definition.slug != "efango":
                     await run_direct_reply(ctx)

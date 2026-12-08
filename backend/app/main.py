@@ -335,6 +335,7 @@ def create_app() -> FastAPI:
     app.include_router(evidence.router)
     app.include_router(actions.router)
     app.include_router(agent_memory.router)
+    app.include_router(agent_memory.profile_router)
     app.include_router(artifact_versions.router)
     app.include_router(bot_computers.router)
     app.include_router(shared_folder_bridge.router)
@@ -349,6 +350,9 @@ def create_app() -> FastAPI:
     app.include_router(deliverables.router)
     app.include_router(war_room.router)
     app.include_router(search.router)
+    from app.routers import litigation
+
+    app.include_router(litigation.router)
     app.include_router(hearing.router)
     app.include_router(team_packs.router)
     return app

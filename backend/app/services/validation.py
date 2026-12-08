@@ -104,13 +104,22 @@ def arbitration_application_error(text: str) -> str | None:
     return None
 
 
+PROCEDURAL_DRAFT_SECTIONS = {
+    "property_preservation": ("申请人", "保全请求", "紧急性与理由", "财产线索", "担保材料"),
+    "lawyer_investigation_order": ("申请人", "受调查单位", "拟调取材料", "无法自行取得的理由", "证明目的"),
+    "evidence_preservation": ("申请人", "证据对象", "保全请求", "灭失风险", "证明目的"),
+    "jurisdiction_objection": ("异议人", "管辖异议请求", "事实与理由", "证据"),
+    "disclosure_extension": ("申请人", "延期举证请求", "截止日", "事实与理由", "证据"),
+    "enforcement_application": ("申请执行人", "被执行人", "执行依据", "执行请求", "履行情况", "财产线索"),
+    "appeal_points": ("原审裁判", "拟上诉请求", "逐项回应", "证据与程序问题"),
+}
 DRAFT_SECTIONS: dict[str, tuple[str, ...]] = {
+    **PROCEDURAL_DRAFT_SECTIONS,
     "civil_complaint": ("原告", "被告", "诉讼请求", "事实与理由", "证据和证据来源", "证人姓名和住所"),
     "administrative_claim": ("申请人或原告", "行政机关", "被诉行政行为", "请求", "事实与理由", "证据"),
     "defense_statement": ("答辩人", "答辩请求", "逐条回应", "事实与理由", "证据"),
     "evidence_cross_exam": ("质证对象", "真实性", "合法性", "关联性", "证明目的回应"),
     "criminal_defense_outline": ("罪名", "事实核查", "定罪证据", "量刑情节", "排非线索"),
-    "enforcement_application": ("申请执行人", "被执行人", "执行依据", "执行请求", "履行情况", "财产线索"),
     "clause_review": ("合同信息", "条款风险", "修改建议"),
     "matter_checklist": ("事项", "现有材料", "待核验事项"),
     "infringement_checklist": ("权利基础", "被比对对象", "证据", "待核验事项"),

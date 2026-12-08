@@ -1,0 +1,2 @@
+# Optional. Install on an ASR host that has ffmpeg and local model weights.
+faster-whisper==1.2.1

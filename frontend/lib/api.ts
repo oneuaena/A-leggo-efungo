@@ -14,6 +14,7 @@ import {
   type DeliverablesResponse,
   type DemoScenario,
   type EvidenceDetail,
+  type EvidenceRole,
   type HearingDrill,
   type KbSearchResponse,
   type LawyerReviewRecord,
@@ -227,7 +228,7 @@ export async function postMessage(id: string, body: string, agentSlug: string): 
 
 export type BotSkillOption = { slug: string; title: string; description: string; prompt: string; enabled: boolean };
 export type BotTemplateOption = { slug: string; name: string; role: string; mandate: string; tool_allowlist: string[] };
-export type BotRoutineKind = "limitation_watch" | "pending_actions_nudge" | "dossier_health_check";
+export type BotRoutineKind = "legal_deadline_watch" | "limitation_watch" | "pending_actions_nudge" | "dossier_health_check";
 export type BotRoutineType = BotRoutineKind | "custom";
 export type BotRoutine = {
   id: string;
@@ -495,6 +496,7 @@ export async function uploadEvidenceBatch(
   id: string,
   files: File[],
   deferIntake = false,
+  documentRole: EvidenceRole = "own_material",
 ): Promise<{
   items: { id: string; filename: string; parsed: boolean; char_count: number; error: string | null }[];
   uploaded_count: number;
@@ -505,8 +507,8 @@ export async function uploadEvidenceBatch(
   for (const file of files) {
     form.append("files", file);
   }
-  const query = deferIntake ? "?defer_intake=true" : "";
-  return parse(await fetch(`${API_BASE}/api/cases/${id}/evidence/batch${query}`, { method: "POST", body: form }));
+  const query = new URLSearchParams({ defer_intake: String(deferIntake), document_role: documentRole });
+  return parse(await fetch(`${API_BASE}/api/cases/${id}/evidence/batch?${query}`, { method: "POST", body: form }));
 }
 
 export async function uploadTextEvidence(
@@ -514,12 +516,13 @@ export async function uploadTextEvidence(
   filename: string,
   text: string,
   autoStart = false,
+  documentRole: EvidenceRole = "own_material",
 ): Promise<{ id: string; filename: string; parsed: boolean; char_count: number; started: boolean }> {
   return parse(
     await fetch(`${API_BASE}/api/cases/${id}/evidence/text`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ filename, text, auto_start: autoStart }),
+      body: JSON.stringify({ filename, text, auto_start: autoStart, document_role: documentRole }),
     }),
   );
 }

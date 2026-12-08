@@ -1,3 +1,4 @@
+import asyncio
 from pathlib import Path
 from uuid import uuid4
 
@@ -9,10 +10,12 @@ from app.clock import now_iso
 from app.config import BACKEND_ROOT, PROJECT_ROOT
 from app.db import session as open_session
 from app.message_bus import notify_user
-from app.models import ActionItem, Case, Evidence
-from app.schemas import TextEvidenceCreate
+from app.models import ActionItem, Case, CaseParty, Evidence, LegalElement
+from sqlmodel import select
+from app.schemas import EvidenceRole, TextEvidenceCreate
 from app.services.files import FileResourceLimitExceeded, ParseFailed, read_bytes
 from app.services.intake import ensure_intake, schedule_case_followup
+from app.services.litigation import queue_opponent_round
 
 router = APIRouter(prefix="/api/cases", tags=["evidence"])
 
@@ -31,6 +34,16 @@ def _continue_after_upload(db, case: Case, request: Request) -> bool:
     elif case.status in {"waiting_user", "approved", "analyzing", "adversarial_review", "failed"}:
         return schedule_case_followup(db, case, enqueue)
     return False
+
+
+def _queue_uploaded_material(db, case: Case, request: Request, ids: list[str], role: EvidenceRole) -> bool:
+    if role == "own_material":
+        return _continue_after_upload(db, case, request)
+    tasks = [queue_opponent_round(db, case, db.get(Evidence, evidence_id)) for evidence_id in ids]
+    for task in tasks:
+        if task is not None:
+            request.app.state.engine.enqueue_task(task.id)
+    return any(task is not None for task in tasks)
 
 
 def _region_reanalysis_upload_feedback(
@@ -87,6 +100,15 @@ def _region_reanalysis_upload_feedback(
     }
 
 
+def _parse_upload(filename: str, data: bytes) -> tuple[str, str | None]:
+    try:
+        return read_bytes(filename, data), None
+    except FileResourceLimitExceeded as exc:
+        raise HTTPException(status_code=413, detail=f"文件《{filename}》超过解压资源限制：{exc}") from exc
+    except ParseFailed as exc:
+        return "", str(exc)
+
+
 def _ingest_bytes(
     db,
     *,
@@ -95,22 +117,13 @@ def _ingest_bytes(
     mime: str,
     data: bytes,
     source_kind: str = "user_upload",
+    document_role: EvidenceRole = "own_material",
     parsed_result: tuple[str, str | None] | None = None,
 ) -> dict:
     clean_name = Path(filename or "upload.txt").name or "upload.txt"
     if len(data) > MAX_UPLOAD_BYTES:
         raise HTTPException(status_code=413, detail=f"文件《{clean_name}》超过 20MB 限制")
-    if parsed_result is None:
-        try:
-            text = read_bytes(clean_name, data)
-            failed = None
-        except FileResourceLimitExceeded as exc:
-            raise HTTPException(status_code=413, detail=f"文件《{clean_name}》超过解压资源限制：{exc}") from exc
-        except ParseFailed as exc:
-            text = ""
-            failed = str(exc)
-    else:
-        text, failed = parsed_result
+    text, failed = parsed_result if parsed_result is not None else _parse_upload(clean_name, data)
     folder = BACKEND_ROOT / "data" / "uploads" / case.id
     folder.mkdir(parents=True, exist_ok=True)
     destination = folder / f"{uuid4().hex}-{clean_name}"
@@ -122,6 +135,7 @@ def _ingest_bytes(
         mime=mime or "application/octet-stream",
         raw_text=text,
         source_kind=source_kind,
+        document_role=document_role,
         storage_path=str(destination),
         created_at=now_iso(),
     )
@@ -168,6 +182,7 @@ def _ingest_bytes(
         "parsed": not failed,
         "char_count": len(text),
         "error": failed,
+        "document_role": document_role,
     }
 
 
@@ -177,6 +192,7 @@ async def upload_evidence(
     request: Request,
     file: UploadFile = File(...),
     defer_intake: bool = False,
+    document_role: EvidenceRole = "own_material",
 ) -> dict:
     data = await file.read(MAX_UPLOAD_BYTES + 1)
     if len(data) > MAX_UPLOAD_BYTES:
@@ -184,7 +200,11 @@ async def upload_evidence(
         raise HTTPException(status_code=413, detail=f"文件《{clean_name}》超过 20MB 限制")
     with open_session() as db:
         case = db.get(Case, case_id)
-        if case is None:
+        if case is None or case.status == "deleting":
+            raise HTTPException(status_code=404, detail="案件不存在")
+        parsed = await asyncio.to_thread(_parse_upload, Path(file.filename or "upload.txt").name, data)
+        db.refresh(case)
+        if case.status == "deleting":
             raise HTTPException(status_code=404, detail="案件不存在")
         result = _ingest_bytes(
             db,
@@ -193,10 +213,12 @@ async def upload_evidence(
             mime=file.content_type or "application/octet-stream",
             data=data,
             source_kind="user_upload",
+            document_role=document_role,
+            parsed_result=parsed,
         )
         workflow_queued = False
         if result["parsed"] and not defer_intake:
-            workflow_queued = _continue_after_upload(db, case, request)
+            workflow_queued = _queue_uploaded_material(db, case, request, [result["id"]], document_role)
         result["workflow_queued"] = workflow_queued
         result.update(
             _region_reanalysis_upload_feedback(
@@ -217,6 +239,7 @@ async def upload_evidence_batch(
     request: Request,
     files: list[UploadFile] = File(...),
     defer_intake: bool = False,
+    document_role: EvidenceRole = "own_material",
 ) -> dict:
     if not files:
         raise HTTPException(status_code=400, detail="请至少选择一个文件")
@@ -244,23 +267,30 @@ async def upload_evidence_batch(
         )
     with open_session() as db:
         case = db.get(Case, case_id)
-        if case is None:
+        if case is None or case.status == "deleting":
             raise HTTPException(status_code=404, detail="案件不存在")
-        results = [
-            _ingest_bytes(
+        results = []
+        for fname, media_type, data in payloads:
+            parsed = await asyncio.to_thread(_parse_upload, Path(fname).name, data)
+            db.refresh(case)
+            if case.status == "deleting":
+                raise HTTPException(status_code=404, detail="案件不存在")
+            results.append(_ingest_bytes(
                 db,
                 case=case,
                 filename=fname,
-                mime=mime,
+                mime=media_type,
                 data=data,
                 source_kind="user_upload",
-            )
-            for fname, mime, data in payloads
-        ]
+                document_role=document_role,
+                parsed_result=parsed,
+            ))
         any_parsed = any(item["parsed"] for item in results)
         workflow_queued = False
         if any_parsed and not defer_intake:
-            workflow_queued = _continue_after_upload(db, case, request)
+            workflow_queued = _queue_uploaded_material(
+                db, case, request, [item["id"] for item in results if item["parsed"]], document_role,
+            )
         result = {
             "items": results,
             "uploaded_count": len(results),
@@ -293,7 +323,7 @@ def upload_text_evidence(case_id: str, body: TextEvidenceCreate, request: Reques
         raw_name = f"{raw_name}.md"
     with open_session() as db:
         case = db.get(Case, case_id)
-        if case is None:
+        if case is None or case.status == "deleting":
             raise HTTPException(status_code=404, detail="案件不存在")
         folder = BACKEND_ROOT / "data" / "uploads" / case_id
         folder.mkdir(parents=True, exist_ok=True)
@@ -306,6 +336,7 @@ def upload_text_evidence(case_id: str, body: TextEvidenceCreate, request: Reques
             mime="text/markdown",
             raw_text=clean_text,
             source_kind="user_text",
+            document_role=body.document_role,
             storage_path=str(destination),
             created_at=now_iso(),
         )
@@ -318,7 +349,7 @@ def upload_text_evidence(case_id: str, body: TextEvidenceCreate, request: Reques
             action="evidence_uploaded",
             payload={"filename": raw_name, "char_count": len(clean_text), "source_kind": "user_text"},
         )
-        started = _continue_after_upload(db, case, request) if body.auto_start else False
+        started = _queue_uploaded_material(db, case, request, [row.id], body.document_role) if body.auto_start else False
         result = {
             "id": row.id,
             "filename": raw_name,
@@ -343,7 +374,7 @@ def upload_text_evidence(case_id: str, body: TextEvidenceCreate, request: Reques
 def get_evidence_detail(case_id: str, evidence_id: str) -> dict:
     with open_session() as db:
         case = db.get(Case, case_id)
-        if case is None:
+        if case is None or case.status == "deleting":
             raise HTTPException(status_code=404, detail="案件不存在")
         row = db.get(Evidence, evidence_id)
         if row is None or row.case_id != case_id:
@@ -355,6 +386,8 @@ def get_evidence_detail(case_id: str, evidence_id: str) -> dict:
             "filename": row.filename,
             "mime": row.mime,
             "source_kind": row.source_kind,
+            "document_role": row.document_role,
+            "probative_review": row.probative_review or {},
             "created_at": row.created_at,
             "char_count": len(raw),
             "raw_text": raw,
@@ -392,7 +425,7 @@ def download_evidence_original(case_id: str, evidence_id: str) -> FileResponse:
 def delete_evidence(case_id: str, evidence_id: str) -> dict:
     with open_session() as db:
         case = db.get(Case, case_id)
-        if case is None:
+        if case is None or case.status == "deleting":
             raise HTTPException(status_code=404, detail="案件不存在")
         if case.status not in {"intake", "waiting_user"}:
             raise HTTPException(status_code=409, detail="当前阶段不可删除证据（仅初筛或待补充阶段支持移除）")
@@ -408,6 +441,13 @@ def delete_evidence(case_id: str, evidence_id: str) -> dict:
                 resolved.unlink()
         except OSError:
             pass
+        for model in (CaseParty, LegalElement):
+            for linked in db.exec(select(model).where(model.case_id == case_id)):
+                if evidence_id in (linked.evidence_ids or []):
+                    linked.evidence_ids = [item for item in linked.evidence_ids if item != evidence_id]
+                    if isinstance(linked, LegalElement) and not linked.evidence_ids and linked.coverage == "supported":
+                        linked.coverage = "unverified"
+                    db.add(linked)
         db.delete(row)
         db.commit()
         write_audit(
