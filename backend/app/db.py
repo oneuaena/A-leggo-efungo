@@ -36,6 +36,7 @@ def reset_engine() -> None:
 
 def init_db() -> None:
     from app import models  # noqa: F401
+    from app import models_notifications  # noqa: F401
     from app import models_artifacts  # noqa: F401
     from app import models_computers, models_connectors, models_pairing, models_routine_runs, models_shared_bridge  # noqa: F401
 
@@ -91,6 +92,8 @@ def _ensure_litigation_columns() -> None:
             "region_code": "VARCHAR NOT NULL DEFAULT 'UNSET'", "dispute_tags": "JSON",
         },
         "agentmemory": {"scope": "VARCHAR NOT NULL DEFAULT 'case'"},
+        "botcomputer": {"desktop_control": "VARCHAR NOT NULL DEFAULT 'bot'"},
+        "connector_tool": {"requires_write_approval": "BOOLEAN NOT NULL DEFAULT FALSE"},
     }
     with engine.begin() as conn:
         if engine.dialect.name == "sqlite":
@@ -111,6 +114,7 @@ def _ensure_connector_columns() -> None:
     columns = {item["name"] for item in inspect(engine).get_columns(table)}
     additions = {
         "stdio_command": "VARCHAR",
+        "stdio_case_view": "BOOLEAN NOT NULL DEFAULT FALSE",
         "stdio_args_ciphertext": "VARCHAR",
         "stdio_env_names": "JSON",
     }

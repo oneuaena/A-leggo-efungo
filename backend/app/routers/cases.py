@@ -46,6 +46,7 @@ from app.models_connectors import (
     ConnectorServer,
     ConnectorTool,
 )
+from app.models_notifications import NotificationDelivery
 from app.models_pairing import DevicePairingChallenge, PairedDevice
 from app.models_routine_runs import BotRoutineRun
 from app.models_shared_bridge import BotSharedBridgeSession, BotSharedFileOperation
@@ -563,6 +564,7 @@ async def delete_case(case_id: str, request: Request) -> dict:
                 },
             )
         deletion_targets = [
+            ("notification_deliveries", delete(NotificationDelivery).where(NotificationDelivery.case_id == case_id)),
             ("messages", delete(Message).where(Message.case_id == case_id)),
             ("actions", delete(ActionItem).where(ActionItem.case_id == case_id)),
             ("evidence", delete(Evidence).where(Evidence.case_id == case_id)),

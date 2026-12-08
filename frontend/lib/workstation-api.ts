@@ -87,6 +87,7 @@ export type Connector = {
   server_url: string;
   endpoint?: string;
   stdio_command?: string | null;
+  stdio_case_view?: boolean;
   stdio_args?: string[];
   stdio_env_names?: string[];
   transport: "stdio" | "streamable_http" | "sse" | string;
@@ -264,13 +265,21 @@ export async function getBotDesktopScreenshot(caseId: string, botSlug: string, s
 export async function callBotDesktopTool(
   caseId: string,
   botSlug: string,
-  input: { tool_name: "click" | "type_text" | "press_key" | "hotkey" | "scroll"; arguments: Record<string, unknown> },
+  input: { tool_name: "click" | "type_text" | "press_key" | "hotkey" | "scroll"; arguments: Record<string, unknown>; require_human?: boolean },
 ): Promise<unknown> {
   return json(`${botDesktopPath(caseId, botSlug)}/call`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(input),
   });
+}
+
+export type DesktopControl = "human" | "bot";
+
+export async function desktopControl(caseId: string, botSlug: string, control?: DesktopControl): Promise<{ control: DesktopControl }> {
+  return json(`${botDesktopPath(caseId, botSlug)}/control`, control ? {
+    method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ control }),
+  } : undefined);
 }
 
 function botSharedFolderPath(caseId: string, botSlug: string): string {
@@ -464,6 +473,7 @@ export async function registerConnector(
     endpoint?: string;
     transport: "streamable_http" | "stdio";
     stdio_command?: string;
+    stdio_case_view?: boolean;
     stdio_args?: string[];
     stdio_env_names?: string[];
     request_timeout_seconds?: number;
@@ -647,4 +657,15 @@ export function assertSecureRemoteBase(base: string): void {
   const url = new URL(base);
   const local = url.hostname === "localhost" || url.hostname === "127.0.0.1" || url.hostname === "[::1]";
   if (url.protocol !== "https:" && !local) throw new Error("远程手机配对只允许 HTTPS；本地开发可使用 localhost。");
+}
+
+export type PairingDiagnostics = {
+  configuration_ready: boolean;
+  checks: { key: string; ok: boolean; detail: string }[];
+  public_proxy_live_check: string;
+  templates: Record<string, string>;
+};
+
+export async function getPairingDiagnostics(): Promise<PairingDiagnostics> {
+  return json("/api/pairing/diagnostics");
 }

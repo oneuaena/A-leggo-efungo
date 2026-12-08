@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import ipaddress
 import json
 import os
 import re
@@ -54,8 +55,12 @@ BASE_DESKTOP_IMAGE = (
     "ghcr.io/trycua/linux:24.04@sha256:"
     "a54f40c5d5153d7d93b401081282d0aadc143bfb4352ea4efe65a3b135a0ae01"
 )
-DEFAULT_IMAGE = "localhost/aleggo-efango/bot-desktop:0.58.1-1"
-LEGACY_DEFAULT_IMAGES = frozenset({"python:3.12-alpine"})
+DEFAULT_IMAGE = "localhost/aleggo-efango/bot-desktop:0.58.1-2"
+LEGACY_DEFAULT_IMAGES = frozenset({"python:3.12-alpine", "localhost/aleggo-efango/bot-desktop:0.58.1-1"})
+EGRESS_LABEL = "com.aleggo.bot-egress"
+EGRESS_VERSION = "public-only-v1"
+EGRESS_PROXY = "http://aleggo-egress:3128"
+_EGRESS_MARKER = "com.aleggo.egress-proxy"
 DESKTOP_IMAGE_LABEL = "com.aleggo.bot-desktop"
 DESKTOP_DRIVER_LABEL = "com.aleggo.cua-driver"
 DESKTOP_BUILD_CONTEXT = BACKEND_ROOT / "docker" / "bot-computer"
@@ -537,6 +542,7 @@ class DockerDriver:
             if self.image != DEFAULT_IMAGE or (
                 labels.get(DESKTOP_IMAGE_LABEL) == "1"
                 and labels.get(DESKTOP_DRIVER_LABEL) == CUA_DRIVER_VERSION
+                and labels.get(EGRESS_LABEL) == EGRESS_VERSION
             ):
                 return
             raise ComputerUnavailable("本机 Bot 桌面镜像标签与固定的 CUA Driver 版本不匹配")
@@ -571,6 +577,7 @@ class DockerDriver:
             raise ComputerUnavailable("Bot 电脑镜像拉取或构建后仍无法核验")
         if self.image == DEFAULT_IMAGE and (
             labels.get(DESKTOP_IMAGE_LABEL) != "1" or labels.get(DESKTOP_DRIVER_LABEL) != CUA_DRIVER_VERSION
+            or labels.get(EGRESS_LABEL) != EGRESS_VERSION
         ):
             raise ComputerUnavailable("Bot 桌面镜像构建完成，但 CUA Driver 标签无法核验")
 
@@ -579,40 +586,128 @@ class DockerDriver:
         digest = identity_digest(row.case_id, row.bot_slug)[:24]
         return f"leggo-net-{digest}-g{row.generation}"
 
+    def _network_details(self, name: str) -> dict | None:
+        inspected = self._run("network", "inspect", name, "--format", "{{json .}}", timeout_seconds=8)
+        if inspected.exit_code != 0:
+            if self._resource_missing(inspected):
+                return None
+            raise ComputerUnavailable("无法核验 Bot 容器网络")
+        try:
+            return json.loads(inspected.stdout)
+        except (TypeError, json.JSONDecodeError) as exc:
+            raise ComputerUnavailable("Bot 容器网络信息无效") from exc
+
     def _ensure_network(self, row: BotComputer) -> str:
         name = self._network_name(row)
-        inspected = self._run("network", "inspect", name, "--format", "{{json .}}", timeout_seconds=8)
-        if inspected.exit_code == 0:
-            try:
-                network = json.loads(inspected.stdout)
-            except (TypeError, json.JSONDecodeError) as exc:
-                raise ComputerUnavailable("无法核验 Bot 桌面专属网络") from exc
+        scope = identity_digest(row.case_id, row.bot_slug)[:24]
+        desktop = self.image == DEFAULT_IMAGE
+        network = self._network_details(name)
+        if network is not None:
             labels = network.get("Labels") or {}
             options = network.get("Options") or {}
-            if (
-                network.get("Driver") != "bridge"
-                or network.get("Internal") is not False
-                or labels.get("com.aleggo.bot-computer") != "true"
-                or labels.get("com.aleggo.scope") != identity_digest(row.case_id, row.bot_slug)[:24]
-                or options.get("com.docker.network.bridge.enable_icc") != "false"
-            ):
-                raise ComputerUnavailable("Bot 桌面专属网络与当前案卷/Bot 安全标签不匹配")
-            return name
+            if (network.get("Driver") != "bridge" or labels.get("com.aleggo.bot-computer") != "true"
+                or labels.get("com.aleggo.scope") != scope):
+                raise ComputerUnavailable("Bot 专属网络与当前案卷/Bot 的安全标签不匹配")
+            correct = (
+                network.get("Internal") is desktop
+                and options.get("com.docker.network.bridge.enable_icc") == ("true" if desktop else "false")
+                and (not desktop or options.get("com.docker.network.bridge.gateway_mode_ipv4") == "isolated")
+            )
+            if correct:
+                return name
+            if not desktop or network.get("Internal") is not False:
+                raise ComputerUnavailable("Bot 网络隔离策略不匹配")
+            # Replace only a validated old bridge and container. The named
+            # workspace volume is reused.
+            self._remove_owned_container(row)
+            self._command("network", "rm", name, timeout_seconds=20)
+        options = ["--opt", f"com.docker.network.bridge.enable_icc={'true' if desktop else 'false'}"]
+        if desktop:
+            options += ["--internal", "--ipv6=false", "--opt", "com.docker.network.bridge.gateway_mode_ipv4=isolated"]
         self._command(
-            "network",
-            "create",
-            "--driver",
-            "bridge",
-            "--opt",
-            "com.docker.network.bridge.enable_icc=false",
-            "--label",
-            "com.aleggo.bot-computer=true",
-            "--label",
-            f"com.aleggo.scope={identity_digest(row.case_id, row.bot_slug)[:24]}",
-            name,
-            timeout_seconds=15,
+            "network", "create", "--driver", "bridge", *options,
+            "--label", "com.aleggo.bot-computer=true", "--label", f"com.aleggo.scope={scope}",
+            name, timeout_seconds=15,
         )
         return name
+
+    def _proxy_name(self, row: BotComputer) -> str:
+        return self._network_name(row).replace("leggo-net-", "leggo-egress-", 1)
+
+    def _proxy_details(self, row: BotComputer) -> dict | None:
+        result = self._run("container", "inspect", self._proxy_name(row), "--format", "{{json .}}",
+                           timeout_seconds=8, output_limit=64 * 1024)
+        if result.exit_code:
+            if self._resource_missing(result):
+                return None
+            raise ComputerUnavailable("无法核验 Bot 出口代理")
+        try:
+            data = json.loads(result.stdout)
+        except (TypeError, json.JSONDecodeError) as exc:
+            raise ComputerUnavailable("Bot 出口代理信息无效") from exc
+        labels = data.get("Config", {}).get("Labels") or {}
+        if labels.get(_EGRESS_MARKER) != EGRESS_VERSION or labels.get("com.aleggo.scope") != identity_digest(row.case_id, row.bot_slug)[:24]:
+            raise ComputerUnavailable("Bot 出口代理名称已被其他容器占用")
+        return data
+
+    def _remove_proxy(self, row: BotComputer) -> None:
+        if self._proxy_details(row) is not None:
+            self._command("container", "rm", "--force", self._proxy_name(row), timeout_seconds=20)
+
+    def _ensure_proxy(self, row: BotComputer, network_name: str) -> None:
+        if self.image != DEFAULT_IMAGE:
+            return
+        via_docker_proxy = "1" if os.environ.get("BOT_COMPUTER_EGRESS_USE_DOCKER_PROXY") == "1" else "0"
+        proxy_env = f"ALEGGO_EGRESS_USE_DOCKER_PROXY={via_docker_proxy}"
+        proxy = self._proxy_details(row)
+        if proxy:
+            networks = proxy.get("NetworkSettings", {}).get("Networks") or {}
+            config = proxy.get("HostConfig") or {}
+            safe = (
+                set(networks) == {"bridge", network_name}
+                and "aleggo-egress" in (networks[network_name].get("Aliases") or [])
+                and proxy.get("Config", {}).get("Image") == self.image
+                and proxy_env in (proxy.get("Config", {}).get("Env") or [])
+                and not proxy.get("Mounts") and not config.get("PortBindings")
+                and config.get("ReadonlyRootfs") is True
+                and "ALL" in (config.get("CapDrop") or [])
+            )
+            if safe and proxy.get("State", {}).get("Running") is True:
+                return
+            self._remove_proxy(row)
+        network = self._network_details(network_name)
+        candidates = (network or {}).get("IPAM", {}).get("Config", [])
+        try:
+            subnet = next(str(ipaddress.IPv4Network(item["Subnet"])) for item in candidates if ":" not in item["Subnet"])
+        except (KeyError, ValueError, StopIteration) as exc:
+            raise ComputerUnavailable("无法确定 Bot 出口代理的专属子网") from exc
+        name = self._proxy_name(row)
+        scope = identity_digest(row.case_id, row.bot_slug)[:24]
+        self._command(
+            "container", "create", "--name", name, "--network", "bridge", "--read-only",
+            "--user", "65534:65534", "--cap-drop", "ALL", "--security-opt", "no-new-privileges:true",
+            "--pids-limit", "48", "--memory", "134217728", "--cpus", "0.5",
+            "--label", f"{_EGRESS_MARKER}={EGRESS_VERSION}", "--label", f"com.aleggo.scope={scope}",
+            "--env", f"ALEGGO_DESKTOP_SUBNET={subnet}", "--env", proxy_env, "--entrypoint", "/usr/bin/python3",
+            self.image, "-I", "/usr/local/libexec/aleggo/egress_proxy.py", timeout_seconds=20,
+        )
+        try:
+            self._command("network", "connect", "--alias", "aleggo-egress", network_name, name, timeout_seconds=15)
+            self._command("start", name, timeout_seconds=20)
+            for _ in range(10):
+                ready = self._run(
+                    "exec", name, "/usr/bin/python3", "-Ic",
+                    "import socket; socket.create_connection(('127.0.0.1', 3128), 0.5).close()",
+                    timeout_seconds=2, output_limit=1024,
+                )
+                if ready.exit_code == 0 and not ready.timed_out:
+                    break
+                time.sleep(0.2)
+            else:
+                raise ComputerUnavailable("Bot 出口代理未就绪，桌面没有启动")
+        except ComputerRuntimeError:
+            self._remove_proxy(row)
+            raise
 
     def _state(self, row: BotComputer) -> str:
         if not row.container_name:
@@ -670,6 +765,7 @@ class DockerDriver:
             raise ComputerUnavailable(reason)
         self._image_ready()
         network_name = self._ensure_network(row)
+        self._ensure_proxy(row, network_name)
         state = self._state(row)
         if state in {"running", "paused", "stopped"}:
             if self._container_matches_runtime(row, network_name):
@@ -738,7 +834,8 @@ class DockerDriver:
             (item for item in mounts if item.get("Destination") == home_destination),
             None,
         )
-        network_options = host.get("NetworkMode") == network_name
+        networks = data.get("NetworkSettings", {}).get("Networks") or {}
+        network_options = host.get("NetworkMode") == network_name and set(networks) == {network_name}
         hardening_ok = (
             bool(host.get("ReadonlyRootfs")) is False
             and int(host.get("PidsLimit") or 0) >= 1024
@@ -756,6 +853,7 @@ class DockerDriver:
                 not desktop_image
                 or labels.get(DESKTOP_IMAGE_LABEL) == "1"
                 and labels.get(DESKTOP_DRIVER_LABEL) == CUA_DRIVER_VERSION
+                and labels.get(EGRESS_LABEL) == EGRESS_VERSION
             )
             and network_options
             and home_mount is not None
@@ -804,6 +902,7 @@ class DockerDriver:
                     f"{DESKTOP_IMAGE_LABEL}=1",
                     "--label",
                     f"{DESKTOP_DRIVER_LABEL}={CUA_DRIVER_VERSION}",
+                    "--label", f"{EGRESS_LABEL}={EGRESS_VERSION}",
                 ]
             )
         args = [
@@ -844,6 +943,10 @@ class DockerDriver:
             "TMPDIR=/tmp",
         ]
         if is_desktop:
+            for variable in ("HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy"):
+                args.extend(["--env", f"{variable}={EGRESS_PROXY}"])
+            for variable in ("NO_PROXY", "no_proxy", "ALL_PROXY", "all_proxy"):
+                args.extend(["--env", f"{variable}="])
             # The upstream entrypoint prepares an owned /run directory and
             # supervisord starts desktop processes as cua/messagebus. These
             # namespace-scoped capabilities are only needed during setup and
@@ -908,6 +1011,8 @@ class DockerDriver:
     ) -> Any:
         if self.image != DEFAULT_IMAGE:
             raise ComputerUnavailable("当前 Bot 电脑镜像没有图形桌面")
+        if row.image != DEFAULT_IMAGE:
+            raise ComputerUnavailable("请重新启动 Bot 电脑以应用私网出口防护")
         if tool_name not in DESKTOP_TOOLS:
             raise ComputerRuntimeError("不支持此 Bot 桌面工具", 400)
         argv = [
@@ -1032,6 +1137,7 @@ class DockerDriver:
 
     def destroy(self, row: BotComputer) -> None:
         self._remove_owned_container(row)
+        self._remove_proxy(row)
         if row.volume_name:
             inspect = self._run("volume", "inspect", row.volume_name, "--format", "{{json .}}", timeout_seconds=8)
             if inspect.exit_code == 0:
@@ -1072,6 +1178,8 @@ class DockerDriver:
         timeout_seconds: int,
         output_callback: Callable[[str, bytes], None] | None = None,
     ) -> ProcessResult:
+        if self.image == DEFAULT_IMAGE and row.image != DEFAULT_IMAGE:
+            raise ComputerUnavailable("请重新启动 Bot 电脑以应用私网出口防护")
         if self._state(row) != "running":
             raise ComputerConflict("Bot 电脑必须处于运行状态才能执行命令")
         payload = json.dumps(
@@ -1352,33 +1460,34 @@ class BubblewrapDriver:
         )
         return args
 
-    def _base_with_config_fd(self, workspace: Path, config_fd: int | None) -> list[str]:
+    def _base_with_config_fd(self, workspace: Path, config_fd: int | None, case_view_fd: int | None = None) -> list[str]:
         args = self._base(workspace)
-        if config_fd is None:
-            return args
-        import fcntl
-        import stat
+        mounts = []
+        for fd, destination in ((config_fd, "/mcp-stdio-config.json"), (case_view_fd, "/mcp-case-view.json")):
+            if fd is None:
+                continue
+            try:
+                import fcntl
 
-        try:
-            info = os.fstat(config_fd)
-            f_get_seals = getattr(fcntl, "F_GET_SEALS", 1034)
-            seals = fcntl.fcntl(config_fd, f_get_seals)
-        except (AttributeError, OSError) as exc:
-            raise ComputerUnavailable("MCP stdio memfd/seal 功能不可用") from exc
-        required_seals = (
-            getattr(fcntl, "F_SEAL_SEAL", 0x0001)
-            | getattr(fcntl, "F_SEAL_SHRINK", 0x0002)
-            | getattr(fcntl, "F_SEAL_GROW", 0x0004)
-            | getattr(fcntl, "F_SEAL_WRITE", 0x0008)
-        )
-        if not stat.S_ISREG(info.st_mode) or info.st_size > 512 * 1024 or seals & required_seals != required_seals:
-            raise ComputerUnavailable("MCP stdio 配置 fd 必须是已封印且不超过 512 KiB 的 memfd")
-        try:
-            os.lseek(config_fd, 0, os.SEEK_SET)
-        except OSError as exc:
-            raise ComputerUnavailable("MCP stdio memfd 无法定位到开头") from exc
-        # Bubblewrap sees only this one inherited sealed fd, exposed read-only.
-        return [*args[:-1], "--ro-bind-data", str(config_fd), "/mcp-stdio-config.json", args[-1]]
+                info = os.fstat(fd)
+                f_get_seals = getattr(fcntl, "F_GET_SEALS", 1034)
+                seals = fcntl.fcntl(fd, f_get_seals)
+            except (ImportError, AttributeError, OSError) as exc:
+                raise ComputerUnavailable("MCP stdio memfd/seal 功能不可用") from exc
+            required_seals = (
+                getattr(fcntl, "F_SEAL_SEAL", 0x0001)
+                | getattr(fcntl, "F_SEAL_SHRINK", 0x0002)
+                | getattr(fcntl, "F_SEAL_GROW", 0x0004)
+                | getattr(fcntl, "F_SEAL_WRITE", 0x0008)
+            )
+            if not stat.S_ISREG(info.st_mode) or info.st_size > 512 * 1024 or seals & required_seals != required_seals:
+                raise ComputerUnavailable("MCP stdio 配置 fd 必须是已封印且不超过 512 KiB 的 memfd")
+            try:
+                os.lseek(fd, 0, os.SEEK_SET)
+            except OSError as exc:
+                raise ComputerUnavailable("MCP stdio memfd 无法定位到开头") from exc
+            mounts.extend(["--ro-bind-data", str(fd), destination])
+        return [*args[:-1], *mounts, args[-1]]
 
     def start(self, row: BotComputer) -> None:
         if not self.binary:
@@ -1459,6 +1568,7 @@ class BubblewrapDriver:
         output_callback: Callable[[str, bytes], None] | None = None,
         output_limit: int = MAX_OUTPUT_BYTES_PER_STREAM,
         config_fd: int | None = None,
+        case_view_fd: int | None = None,
     ) -> ProcessResult:
         if output_limit < 1 or output_limit > MAX_PROCESS_OUTPUT_LIMIT:
             raise ComputerRuntimeError("命令输出上限配置无效", 400)
@@ -1525,13 +1635,13 @@ class BubblewrapDriver:
                         continue
 
         capture = _bounded_capture(
-            [*self._base_with_config_fd(workspace, config_fd), "python3", "-c", _BWRAP_RUNNER, payload],
+            [*self._base_with_config_fd(workspace, config_fd, case_view_fd), "python3", "-c", _BWRAP_RUNNER, payload],
             timeout_seconds=timeout_seconds + 15,
             max_output_bytes=16 * 1024,
             env=host_env,
             on_output=consume_protocol,
             scope_key=(row.case_id, row.bot_slug),
-            pass_fds=(config_fd,) if config_fd is not None else (),
+            pass_fds=tuple(fd for fd in (config_fd, case_view_fd) if fd is not None),
         )
         if pending:
             consume_protocol("stdout", b"\n")
@@ -1863,6 +1973,7 @@ class BotComputerRuntime:
                 row.generation += 1
                 row.status = "stopped"
                 row.tools_enabled = False
+                row.desktop_control = "bot"
                 row.workspace_initialized = False
                 row.container_name = None
                 row.volume_name = None
@@ -1967,6 +2078,7 @@ class BotComputerRuntime:
                         raise
                     row.status = "destroyed"
                     row.tools_enabled = False
+                    row.desktop_control = "bot"
                     row.workspace_initialized = False
                     row.last_error = None
                     row.updated_at = now_iso()
@@ -2013,6 +2125,7 @@ class BotComputerRuntime:
             "execution_location": execution_location,
             "persistent": bool(row and row.driver == "docker"),
             "tools_enabled": bool(row and row.tools_enabled),
+            "desktop_control": row.desktop_control if row else "bot",
             "workspace": {"id": digest[:16], "root": "/workspace"},
             "limits": {
                 "command_timeout_seconds_max": MAX_TIMEOUT_SECONDS,
@@ -2020,7 +2133,7 @@ class BotComputerRuntime:
                 "file_bytes_max": MAX_FILE_BYTES,
                 "workspace_bytes_max": MAX_WORKSPACE_BYTES,
                 "workspace_entries_max": MAX_WORKSPACE_ENTRIES,
-                "network": "isolated-per-bot-with-internet-egress",
+                "network": "public-address-proxy" if row and row.image == DEFAULT_IMAGE else "isolated-runtime",
             },
             "last_error": row.last_error if row else None,
             "created_at": row.created_at if row else None,
@@ -2035,12 +2148,17 @@ class BotComputerRuntime:
         argv: list[str],
         timeout_seconds: int | None = None,
         output_callback: Callable[[str, bytes], None] | None = None,
+        *,
+        for_bot: bool = False,
     ) -> ProcessResult:
         validated = validate_argv(argv)
         timeout = _normalize_timeout(timeout_seconds)
         with self._command_lock(case_id, bot_slug):
             with self._lock(case_id, bot_slug):
                 row = self._require_row(session, case_id, bot_slug)
+                session.refresh(row)
+                if for_bot and (not row.tools_enabled or row.desktop_control == "human"):
+                    raise ComputerConflict("人工接管中或 Bot 电脑工具未获授权")
                 if row.status != "running":
                     raise ComputerConflict("Bot 电脑必须处于运行状态才能执行命令")
                 driver = self._driver_for(row)
@@ -2102,7 +2220,6 @@ class BotComputerRuntime:
             if not isinstance(driver, DockerDriver):
                 raise ComputerUnavailable("图形桌面需要已启用 CUA 的 Docker Bot 电脑")
             screenshot = driver.desktop_screenshot(row)
-            self._emit(row, "desktop_screenshot")
             return screenshot
 
     def desktop_call(
@@ -2112,10 +2229,18 @@ class BotComputerRuntime:
         bot_slug: str,
         tool_name: str,
         arguments: dict[str, Any],
+        *,
+        for_bot: bool = False,
+        require_human: bool = False,
     ) -> Any:
         normalize_desktop_action(tool_name, arguments)
         with self._command_lock(case_id, bot_slug):
             row = self._require_row(session, case_id, bot_slug)
+            session.refresh(row)
+            if for_bot and (not row.tools_enabled or row.desktop_control == "human"):
+                raise ComputerConflict("人工接管中或 Bot 桌面工具未获授权")
+            if require_human and row.desktop_control != "human":
+                raise ComputerConflict("请先取得人工接管锁")
             if row.status != "running":
                 raise ComputerConflict("Bot 电脑必须处于运行状态才能操作桌面")
             driver = self._driver_for(row)
@@ -2124,6 +2249,24 @@ class BotComputerRuntime:
             result = driver.desktop_call(row, tool_name, arguments)
             self._emit(row, "desktop_action", tool_name=tool_name)
             return result
+
+    def set_desktop_control(self, session: Session, case_id: str, bot_slug: str, control: str) -> str:
+        from app.audit import write_audit
+
+        with self._command_lock(case_id, bot_slug):
+            row = self._require_row(session, case_id, bot_slug)
+            session.refresh(row)
+            if row.driver != "docker" or row.status != "running":
+                raise ComputerConflict("只有运行中的图形桌面可以接管")
+            if row.desktop_control != control:
+                row.desktop_control = control
+                row.updated_at = now_iso()
+                session.add(row)
+                write_audit(session, case_id=case_id, actor="user", action="bot_desktop_control_changed",
+                            payload={"bot_slug": bot_slug, "control": control}, commit=False)
+                session.commit()
+                self._emit(row, "desktop_control_changed", control=control)
+            return row.desktop_control
 
     def desktop_observe_for_bot(self, session: Session, case_id: str, bot_slug: str) -> tuple[Any, bytes]:
         self.require_bot_tool_access(session, case_id, bot_slug)
@@ -2138,7 +2281,7 @@ class BotComputerRuntime:
         arguments: dict[str, Any],
     ) -> Any:
         self.require_bot_tool_access(session, case_id, bot_slug)
-        return self.desktop_call(session, case_id, bot_slug, tool_name, arguments)
+        return self.desktop_call(session, case_id, bot_slug, tool_name, arguments, for_bot=True)
 
     def exec_for_bot(
         self,

@@ -2,9 +2,9 @@
 
 Justice belongs to everyone. 正义属于每一个人。
 
-数字化法律事务所工作台。包含劳动争议案卷分析、团队协作、证据与法规检索、定时巡检和可导出的维权文书草稿。简洁聊天模式支持直接开聊，可随时切换到专业工作台。
+数字化法律事务所工作台，支持按领域和立场建档、程序登记、多方主体、材料与法规检索、定时巡检及文书版本。
 
-平台按**业务领域**组织：劳动争议是完整可用的领域，已接入核验过的法规库；合同审查、公司法务、知识产权和刑事辩护以领域形式注册，但**尚未接入法规库**，只能做事实梳理、清单和文书结构，不会引用法条或输出法律意见。详见[团队模板与业务领域](docs/TEAM_PACKS.md)。
+劳动争议已接入核验过的法规库。民商事、合同审查、公司法务、知识产权、行政、刑事辩护及执行案卷支持各自的材料梳理和律师复核草稿，法规库缺口明确显示 `no_knowledge_base`。
 
 AI 法律辅助参考，正式提交前建议由执业律师复核。
 
@@ -59,7 +59,7 @@ AI 法律辅助参考，正式提交前建议由执业律师复核。
 
 ### Bot 电脑与用户电脑文件桥
 
-每个「案卷 + Bot」有独立的 rootless Docker 桌面容器、专属工作区卷和专属网络。图形桌面使用固定 digest 的 Ubuntu/XFCE/Xvfb 桌面镜像和 SHA-256 固定的 CUA Driver；VNC/桌面端口不发布到宿主机，截图和鼠标/键盘操作经案卷 + Bot 作用域校验后的 API 中转。容器限制为 2 CPU、2 GiB 内存、2 GiB swap、1024 个 PID 和 1 GiB 共享内存；Bot 间 bridge 网络互相隔离，桌面允许外网访问浏览器，但没有过滤局域网、宿主机网关或私网目的地址。容器没有宿主机目录挂载；不要把密码或凭据保存在 Bot 浏览器里。暂停/恢复保留工作区卷；销毁电脑会删除对应容器、工作区卷和专属网络。
+每个「案卷 + Bot」有独立的 rootless Docker 桌面容器、专属工作区卷和专属网络。图形桌面使用固定 digest 的 Ubuntu/XFCE/Xvfb 桌面镜像和 SHA-256 固定的 CUA Driver；VNC/桌面端口不发布到宿主机，截图和鼠标/键盘操作经案卷 + Bot 作用域校验后的 API 中转。容器限制为 2 CPU、2 GiB 内存、2 GiB swap、1024 个 PID 和 1 GiB 共享内存；桌面使用无默认出口的专属 Docker bridge。浏览器通过每 Bot 的 HTTP/HTTPS 代理访问公网；代理拒绝私网、环回、链路本地、混合公网/私网解析与相关 IPv6 转换网段，并连接已经检查的地址。容器没有宿主机目录挂载；不要把密码或凭据保存在 Bot 浏览器里。暂停/恢复保留工作区卷；销毁电脑会删除对应容器、工作区卷和专属网络。
 
 桌面应用可把用户电脑作为文件桥：用户在 Bot 电脑面板里通过浏览器目录选择器为当前「案卷 + Bot」单独授权文件夹。浏览器主动轮询服务端的受限文件操作队列，并在所选目录内执行 list/read/write；服务端不读取或挂载本机绝对路径。读权限默认开启；写入需要用户显式选中读写目录并启用写授权。桥接仅在浏览器页面保持打开并在线时可用；断开会吊销短效令牌、取消未完成操作。操作内容会暂存在本机 SQLite 中，Bot 取走后立即清除；若 Bot 未取走，完成结果在 5 分钟后清除。案卷删除会先清除所有桥接内容。SQLite WAL 文件和备份不保证物理安全擦除，因此这不是安全擦除承诺。普通导入/导出仍可使用电脑面板中的文件选择器，上传和下载只作用于当前 Bot 工作区。
 
@@ -71,7 +71,7 @@ AI 法律辅助参考，正式提交前建议由执业律师复核。
 
 ### Bot 电脑、MCP 连接器与手机配对
 
-- 每个 Bot 在每个案卷中拥有独立图形桌面容器和持久工作区卷。默认使用固定版本的 CUA 桌面镜像；没有 rootless Docker 时 bubblewrap 只提供文本命令/文件能力，不会伪装成图形桌面。电脑支持启动、暂停、恢复、销毁、桌面截图、有限 CUA 输入、命令输出和文件管理；Bot 的电脑工具默认关闭，用户需明确启用。电脑命令、桌面、文件和浏览器目录桥都绑定案卷 + Bot。每 Bot 专属 bridge 禁止容器间互访，但为浏览器保留外网出口；运行环境不挂载任意宿主路径。
+- 每个 Bot 在每个案卷中拥有独立图形桌面容器和持久工作区卷。默认使用固定版本的 CUA 桌面镜像；没有 rootless Docker 时 bubblewrap 只提供文本命令/文件能力，不会伪装成图形桌面。电脑支持启动、暂停、恢复、销毁、桌面截图、有限 CUA 输入、命令输出和文件管理；Bot 的电脑工具默认关闭，用户需明确启用。电脑命令、桌面、文件和浏览器目录桥都绑定案卷 + Bot。画面刷新支持暂停、手动刷新和多档帧率。人工接管后，Bot 输入和命令执行由运行时门禁拒绝；可显式交还控制。
 - MCP 连接器支持 Streamable HTTP OAuth 与本机隔离 stdio。工具发现和调用受案卷、Bot 授权控制；写入工具需用户审批。OAuth 凭证和 stdio 参数在 SQLite 中以 `MCP_CONNECTOR_ENCRYPTION_KEY` 加密；第三方 Client ID/Secret 只从服务器环境变量读取。stdio 每次请求都在 Bubblewrap 中运行独立进程和临时 workspace，不保留跨请求进程状态；该临时目录按案卷、Bot 和连接器隔离，不挂载 Bot 的持久电脑工作区。不开放网络或任意宿主路径，只只读挂载 `/usr` 和临时 workspace，并通过 sealed memfd 单文件只读 bind 传入请求配置。stdio 必须配置精确可执行文件 allowlist `MCP_STDIO_ALLOWED_COMMANDS`（JSON 数组，最终可执行文件必须在 `/usr`），并且每个选用的环境变量名还须列入 `MCP_STDIO_ENV_ALLOWLIST`；变量值只在内存中暂存并经该只读 bind 传入。proxy 和 MCP 服务进程在独立 user/PID namespace 内使用硬限制：每个进程 `RLIMIT_CPU` soft 最多 30 秒、hard 为 soft + 1 秒；每个进程 AS 768 MiB、NPROC 8（仅限私有 user namespace 内）、NOFILE 128、FSIZE 64 MiB、CORE 0。请求另有最多 60 秒墙钟超时；这些限制不构成聚合 CPU/内存配额，当前没有 cgroup 聚合内存保证。最多 2 个并发 stdio 请求；跨进程 scope 锁和并发槽只对共享同一锁目录及文件系统的服务实例生效，等待 250 ms 后繁忙请求以 429 失败。不得把凭据写进 argv；使用 allowlist 环境变量。stdio 不支持 OAuth，也不保留 MCP 进程会话。若 Bubblewrap、memfd/seal、user/PID namespace 或上述资源限制不可用，stdio 请求会失败关闭。HTTP endpoint 和本机 stdio 命令都应只登记可信来源；当前部署仍是单用户信任模型，不适合让不可信用户注册连接器。保存 OAuth 加密密钥时请妥善备份；更换密钥后，已有令牌和加密参数无法解密。
 - 手机配对由本机所有者发起：选择案卷和权限后生成短时一次性二维码；设备令牌绑定这些案卷与权限，并可在配对管理界面吊销。远程控制要求 HTTPS、受信 Host、CORS 来源和已配对令牌。设备配对不是用户账号系统；电脑关闭或网络不可达时无法访问。
 
@@ -236,3 +236,22 @@ LLM_MODEL=gpt-4o-mini
 流水核对接收单币种 CSV、TSV、分隔文本及单工作表 XLSX。需要日期、对手方、收入、支出和币种列。PDF 卷宗以案卷证据顺序编排原始 PDF、可打印图片与其他材料的明确标注摘录。原始载体仍从对应证据的下载入口取得。
 
 离线音视频转写要求本机 ffmpeg、`backend/requirements-asr.txt` 中的可选依赖及 `OFFLINE_ASR_MODEL_DIR` 指向的 CTranslate2 模型目录。支持 MP3、WAV、M4A、AAC 和 MP4，单件限制为 20 MiB、20 分钟和 150 秒处理时间。转写须对照原录音核验。
+
+### 桌面、法律 MCP 和离线通知验收
+
+运行 `scripts/verify_bot_desktop_e2e.sh` 验收固定镜像、CUA socket、截图、输入、出口代理及生命周期清理。桌面网络需要支持隔离网关模式的 rootless Docker。升级旧版桌面时重新启动对应 Bot 电脑，运行时重建网络和容器并使用原命名工作区卷。依赖 Docker 客户端配置的 HTTP 出口代理时，可设置 `BOT_COMPUTER_EGRESS_USE_DOCKER_PROXY=1`。侧车向上游传递已通过检查的数字地址，浏览器继续执行 TLS 证书校验。
+
+从 `backend/` 用已安装依赖的 Python 运行以下本机参考连接器。服务绑定回环。通过案卷连接器界面明确登记、发现工具并赋权。
+
+```sh
+.venv/bin/python -m uvicorn examples.mcp_calendar:app --host 127.0.0.1 --port 8766
+.venv/bin/python -m uvicorn examples.mcp_public_records:app --host 127.0.0.1 --port 8767
+```
+
+日历地址为 `http://127.0.0.1:8766/mcp`，工具生成 `.ics` 和 `.eml`，需要写权限及当次人工审批。公开检索地址为 `http://127.0.0.1:8767/mcp`，提供美国 eCFR 与 GLEIF LEI 的只读查询，返回结果保留来源与待核验状态。
+
+stdio 仍默认使用无网 Bubblewrap。所有者在注册时可启用本案只读导出，单次获授权调用可读取 `/mcp-case-view.json` 中的程序阶段和期间；连接器等待审核前不会执行写工具。导出视图采用单独的 sealed memfd，无需把宿主机目录或 Bot 工作区挂载进进程。
+
+本机所有者用 `PUT /api/notifications/{webhook|bark|ntfy|smtp}` 登记一个分发目标。请求体支持 `enabled`、`url`、`token`，SMTP 使用 `smtp_host`、`smtp_port`、`sender`、`recipient`、`username` 与 `token`。配置由 `MCP_CONNECTOR_ENCRYPTION_KEY` 加密。默认关闭，启用时分发脱敏摘要，结果与去重在本机留痕。后端必须运行。手机配对页的诊断面板检查 HTTPS、Host、Origin、Trusted Proxy 及密钥配置，并提供反代模板。
+
+逐阶段文件清单和验收结果见 [升级验收](docs/UPGRADE_VERIFICATION.md)。

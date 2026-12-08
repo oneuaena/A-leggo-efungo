@@ -61,6 +61,7 @@ def transcribe(suffix: str, data: bytes) -> str:
 
 def _process(source: Path, model_path: str) -> list[str]:
     try:
+        import numpy as np
         from faster_whisper import WhisperModel
     except ImportError as exc:
         raise ValueError("缺少 faster-whisper 本机依赖") from exc
@@ -78,10 +79,14 @@ def _process(source: Path, model_path: str) -> list[str]:
     except (OSError, subprocess.SubprocessError) as exc:
         raise ValueError("ffmpeg 不可用、输入无法解码或解码超时") from exc
     with wave.open(str(wav), "rb") as decoded:
-        if decoded.getnframes() > decoded.getframerate() * MAX_SECONDS:
+        frames = decoded.getnframes()
+        if frames > decoded.getframerate() * MAX_SECONDS:
             raise ValueError("音视频超过 20 分钟上限")
+        # FFmpeg has already normalized the signal to signed 16-bit mono PCM.
+        # Passing samples avoids a second container decode and PyAV version coupling.
+        samples = np.frombuffer(decoded.readframes(frames), dtype="<i2").astype(np.float32) / 32768.0
     model = WhisperModel(model_path, device="cpu", compute_type="int8", cpu_threads=2, local_files_only=True)
-    segments, _ = model.transcribe(str(wav), language="zh", beam_size=3, vad_filter=False)
+    segments, _ = model.transcribe(samples, language="zh", beam_size=3, vad_filter=False)
     lines = []
     chars = 0
     for seg in segments:

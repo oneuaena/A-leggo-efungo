@@ -43,11 +43,20 @@ RUN printf '%s\n' \
       'priority=30' \
       >> /etc/supervisor/supervisord.conf
 
+RUN install -d -m 0755 /usr/local/libexec/aleggo /etc/chromium/policies/managed \
+    /etc/opt/chrome/policies/managed /etc/firefox/policies /usr/lib/firefox/distribution
+
+COPY --chmod=0644 egress_proxy.py /usr/local/libexec/aleggo/egress_proxy.py
+COPY --chmod=0644 chromium-egress.json /etc/chromium/policies/managed/aleggo-egress.json
+COPY --chmod=0644 chromium-egress.json /etc/opt/chrome/policies/managed/aleggo-egress.json
+COPY --chmod=0644 firefox-egress.json /etc/firefox/policies/policies.json
+COPY --chmod=0644 firefox-egress.json /usr/lib/firefox/distribution/policies.json
 COPY entrypoint.sh /usr/local/bin/aleggo-desktop-entrypoint
 COPY start-cua-driver.sh /usr/local/bin/aleggo-start-cua-driver
 RUN chmod 0755 /usr/local/bin/aleggo-desktop-entrypoint /usr/local/bin/aleggo-start-cua-driver
 
-LABEL com.aleggo.bot-desktop="1" \
+LABEL com.aleggo.bot-egress="public-only-v1" \
+      com.aleggo.bot-desktop="1" \
       com.aleggo.cua-driver="0.58.1" \
       com.aleggo.base-image="sha256:a54f40c5d5153d7d93b401081282d0aadc143bfb4352ea4efe65a3b135a0ae01"
 

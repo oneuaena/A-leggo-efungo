@@ -1,0 +1,15 @@
+{
+  "policies": {
+    "Proxy": {
+      "Mode": "manual",
+      "Locked": true,
+      "HTTPProxy": "aleggo-egress:3128",
+      "UseHTTPProxyForAllProtocols": true,
+      "Passthrough": ""
+    },
+    "Preferences": {
+      "network.proxy.allow_hijacking_localhost": { "Value": true, "Status": "locked" },
+      "network.http.http3.enable": { "Value": false, "Status": "locked" }
+    }
+  }
+}

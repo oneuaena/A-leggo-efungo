@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 from uuid import uuid4
 
 from sqlmodel import Session
@@ -14,6 +15,7 @@ from app.models import DomainEvent, Message
 from app.sse import broadcast
 
 _loop: asyncio.AbstractEventLoop | None = None
+_notification_tasks: set[asyncio.Task] = set()
 
 
 def bind_loop(loop: asyncio.AbstractEventLoop | None) -> None:
@@ -161,6 +163,29 @@ def publish(
     return OutboxResult(message, False)
 
 
+async def _dispatch_notification(case_id: str, dedupe_key: str, deadline: bool) -> None:
+    from app.services.notifications import dispatch
+
+    try:
+        await asyncio.to_thread(dispatch, case_id, dedupe_key, deadline=deadline)
+    except Exception:
+        logging.getLogger(__name__).warning("Notification dispatch could not be scheduled")
+
+
+def _start_notification(case_id: str, key: str, deadline: bool) -> None:
+    if _loop is None:
+        return
+    task = _loop.create_task(_dispatch_notification(case_id, key, deadline))
+    _notification_tasks.add(task)
+    task.add_done_callback(_notification_tasks.discard)
+
+
+async def drain_notifications() -> None:
+    tasks = tuple(_notification_tasks)
+    if tasks:
+        await asyncio.gather(*tasks, return_exceptions=True)
+
+
 def notify_user(
     session: Session,
     case_id: str,
@@ -172,7 +197,7 @@ def notify_user(
     dedupe_key: str | None = None,
 ) -> OutboxResult:
     """User-facing outbound. Persist the proactive row, then SSE. Same key is a no-op."""
-    return publish(
+    result = publish(
         session,
         case_id=case_id,
         channel="user",
@@ -183,3 +208,8 @@ def notify_user(
         related_action_id=related_action_id,
         dedupe_key=dedupe_key,
     )
+    if not result.deduped and _loop is not None and _loop.is_running():
+        key = dedupe_key or result.message.id
+        deadline = body.startswith("法定期间提醒")
+        _loop.call_soon_threadsafe(_start_notification, case_id, key, deadline)
+    return result

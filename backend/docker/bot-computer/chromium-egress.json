@@ -1,0 +1,8 @@
+{
+  "ProxySettings": {
+    "ProxyMode": "fixed_servers",
+    "ProxyServer": "http://aleggo-egress:3128",
+    "ProxyBypassList": "<-loopback>"
+  },
+  "QuicAllowed": false
+}

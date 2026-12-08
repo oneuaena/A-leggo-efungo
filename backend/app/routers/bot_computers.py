@@ -6,7 +6,7 @@ import asyncio
 import json
 import threading
 from concurrent.futures import ThreadPoolExecutor
-from typing import Any
+from typing import Any, Literal
 from uuid import uuid4
 
 from fastapi import APIRouter, HTTPException, Query
@@ -54,6 +54,7 @@ class ToolAccessRequest(BaseModel):
 class DesktopCallRequest(BaseModel):
     tool_name: str = Field(min_length=1, max_length=80)
     arguments: dict[str, Any]
+    require_human: bool = False
 
 
 def _status_event(event: dict[str, Any]) -> None:
@@ -276,6 +277,28 @@ def get_bot_desktop_screenshot(case_id: str, bot_slug: str) -> Response:
         )
 
 
+class DesktopControlRequest(BaseModel):
+    control: Literal["human", "bot"]
+
+
+@router.get("/api/cases/{case_id}/bots/{bot_slug}/computer/desktop/control")
+def get_desktop_control(case_id: str, bot_slug: str) -> dict:
+    with open_session() as db:
+        _scope_or_404(db, case_id, bot_slug)
+        row = _RUNTIME.get_row(db, case_id, bot_slug)
+        return {"control": row.desktop_control if row else "bot"}
+
+
+@router.put("/api/cases/{case_id}/bots/{bot_slug}/computer/desktop/control")
+def set_desktop_control(case_id: str, bot_slug: str, body: DesktopControlRequest) -> dict:
+    with open_session() as db:
+        _scope_or_404(db, case_id, bot_slug)
+        try:
+            return {"control": _RUNTIME.set_desktop_control(db, case_id, bot_slug, body.control)}
+        except ComputerRuntimeError as exc:
+            _raise_http(exc)
+
+
 @router.post("/api/cases/{case_id}/bots/{bot_slug}/computer/desktop/call")
 def call_bot_desktop_tool(
     case_id: str, bot_slug: str, body: DesktopCallRequest
@@ -288,7 +311,8 @@ def call_bot_desktop_tool(
                 detail={"code": "desktop_tool_not_allowed", "message": "此桌面工具不在 CUA allowlist 中。"},
             )
         try:
-            return _RUNTIME.desktop_call(db, case_id, bot_slug, body.tool_name, body.arguments)
+            return _RUNTIME.desktop_call(db, case_id, bot_slug, body.tool_name, body.arguments,
+                                         require_human=body.require_human)
         except ComputerRuntimeError as exc:
             _raise_http(exc)
 

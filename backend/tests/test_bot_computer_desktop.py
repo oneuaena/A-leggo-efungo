@@ -281,3 +281,26 @@ def test_remote_desktop_routes_require_separate_read_and_control_scopes():
     assert required_device_scope("POST", call_path) == "computer:control"
     assert required_device_scope("POST", screenshot_path) is None
     assert required_device_scope("GET", call_path) is None
+
+
+async def test_human_takeover_denies_bot_input_until_released(tmp_path, monkeypatch):
+    from app.db import session
+    from app.services.bot_computer_runtime import ComputerConflict
+
+    _install_mock_docker(monkeypatch)
+    async with running_app(tmp_path / "desktop-takeover.db") as client:
+        case_id, bot_slug = await _create_case_and_bot(client, title="接管", bot_name="Takeover")
+        await _start_computer(client, case_id, bot_slug)
+        desktop = f"/api/cases/{case_id}/bots/{bot_slug}/computer/desktop"
+        with session() as db:
+            bot_computers._RUNTIME.set_tools_enabled(db, case_id, bot_slug, True)
+        call = {"tool_name": "press_key", "arguments": {"key": "Escape"}, "require_human": True}
+        assert (await client.post(f"{desktop}/call", json=call)).status_code == 409
+        assert (await client.put(f"{desktop}/control", json={"control": "human"})).json() == {"control": "human"}
+        with session() as db, pytest.raises(ComputerConflict, match="人工接管"):
+            bot_computers._RUNTIME.desktop_call_for_bot(db, case_id, bot_slug, "press_key", {"key": "Escape"})
+        assert (await client.post(f"{desktop}/call", json=call)).status_code == 200
+        assert (await client.put(f"{desktop}/control", json={"control": "bot"})).status_code == 200
+        with session() as db:
+            result = bot_computers._RUNTIME.desktop_call_for_bot(db, case_id, bot_slug, "press_key", {"key": "Escape"})
+            assert result["status"] == "completed"

@@ -30,6 +30,7 @@ import httpx
 from sqlalchemy import update
 from sqlmodel import Session, select
 
+from app.audit import write_audit
 from app.clock import now, now_iso, parse_iso
 from app.models_connectors import (
     ConnectorApproval,
@@ -634,6 +635,7 @@ def register_server(db: Session, case_id: str, data: dict[str, Any]) -> Connecto
     oauth = data.get("oauth") or {}
     if not isinstance(oauth, dict):
         raise ConnectorRuntimeError("invalid_oauth_config", "oauth must be an object.")
+    stdio_case_view = data.get("stdio_case_view") is True
     stdio_command = None
     stdio_args_ciphertext: str | None = None
     stdio_env_names: list[str] = []
@@ -650,7 +652,7 @@ def register_server(db: Session, case_id: str, data: dict[str, Any]) -> Connecto
         stdio_env_names = _validate_stdio_env_names(data.get("stdio_env_names", []))
         endpoint = "stdio://isolated"
     elif transport == "streamable_http":
-        if data.get("stdio_command") or data.get("stdio_args") or data.get("stdio_env_names"):
+        if data.get("stdio_command") or data.get("stdio_args") or data.get("stdio_env_names") or stdio_case_view:
             raise ConnectorRuntimeError("stdio_fields_not_allowed", "stdio command configuration is only valid for stdio transport.", 422)
         endpoint = _safe_endpoint(str(data.get("endpoint") or ""), "endpoint")
     else:
@@ -689,6 +691,7 @@ def register_server(db: Session, case_id: str, data: dict[str, Any]) -> Connecto
         transport=transport,
         endpoint=endpoint,
         stdio_command=stdio_command,
+        stdio_case_view=stdio_case_view,
         stdio_args_ciphertext=stdio_args_ciphertext,
         stdio_env_names=stdio_env_names,
         request_timeout_seconds=timeout,
@@ -703,6 +706,9 @@ def register_server(db: Session, case_id: str, data: dict[str, Any]) -> Connecto
         oauth_scopes=scopes,
     )
     db.add(row)
+    if stdio_case_view:
+        write_audit(db, case_id=case_id, actor="user", action="stdio_case_view_enabled",
+                    payload={"connector_id": row.id, "mode": "case_export_readonly"}, commit=False)
     try:
         db.commit()
     except Exception as exc:
@@ -858,6 +864,8 @@ def _mcp_stdio_request(
     bot_slug: str,
     operation: str,
     params: dict[str, Any] | None = None,
+    *,
+    case_view: bytes | None = None,
 ) -> dict[str, Any]:
     if server.oauth_enabled:
         raise ConnectorRuntimeError("stdio_oauth_unsupported", "OAuth is disabled for stdio connectors; use an HTTP OAuth connector.", 422)
@@ -914,8 +922,13 @@ def _mcp_stdio_request(
     driver = BubblewrapDriver()
     driver.root = driver.root / "mcp_stdio"
     config_fd = _sealed_stdio_config_memfd(config_bytes)
+    view_fd = None
     workspace_maybe_exists = False
     try:
+        if case_view is not None:
+            if not server.stdio_case_view or operation != "tools/call" or len(case_view) > 128 * 1024:
+                raise ConnectorRuntimeError("case_view_denied", "This stdio request cannot receive the case export.", 403)
+            view_fd = _sealed_stdio_config_memfd(case_view)
         with _stdio_request_locks(driver, case_id, bot_slug, server.id):
             workspace_path = driver.workspace_path(row)
             if workspace_path.exists() or workspace_path.is_symlink():
@@ -930,6 +943,7 @@ def _mcp_stdio_request(
                     workspace=workspace,
                     output_limit=MAX_STDIO_RESPONSE_BYTES + 8192,
                     config_fd=config_fd,
+                    **({"case_view_fd": view_fd} if view_fd is not None else {}),
                 )
                 if result.timed_out:
                     raise ConnectorRuntimeError("stdio_timeout", "MCP stdio request timed out.", 504)
@@ -970,6 +984,8 @@ def _mcp_stdio_request(
         raise ConnectorRuntimeError("stdio_isolation_unavailable", "MCP stdio sandbox or temporary configuration is unavailable.", 503) from exc
     finally:
         os.close(config_fd)
+        if view_fd is not None:
+            os.close(view_fd)
         # BubblewrapDriver only removes its opaque case+Bot+connector temporary workspace.
         try:
             if workspace_maybe_exists:
@@ -1118,6 +1134,8 @@ def discover_tools(db: Session, case_id: str, server_id: str) -> list[dict]:
         description = str(remote.get("description") or "")
         existing.description = "".join(char for char in description if char.isprintable() or char in "\r\n\t")[:2000]
         existing.input_schema = schema
+        annotations = remote.get("annotations")
+        existing.requires_write_approval = isinstance(annotations, dict) and annotations.get("readOnlyHint") is False
         existing.discovered_at = discovered_at
         db.add(existing)
         keep_names.add(name)
@@ -1141,6 +1159,7 @@ def _tool_dict(tool: ConnectorTool) -> dict:
         "name": tool.name,
         "description": tool.description,
         "input_schema": tool.input_schema,
+        "requires_write_approval": tool.requires_write_approval,
         "discovered_at": tool.discovered_at,
     }
 
@@ -1224,6 +1243,8 @@ def set_tool_permission(
     ).first()
     if tool is None:
         raise ConnectorRuntimeError("tool_not_found", "Discover this tool before assigning its permission.", 404)
+    if enabled and tool.requires_write_approval and scope != "write":
+        raise ConnectorRuntimeError("write_approval_required", "This tool requires write approval.", 422)
     assignment = db.exec(
         select(ConnectorAssignment).where(
             ConnectorAssignment.case_id == case_id,
@@ -1410,6 +1431,22 @@ def _new_approval(db: Session, case_id: str, bot_slug: str, server_id: str, tool
     }
 
 
+def _stdio_case_export(db: Session, case_id: str) -> bytes:
+    from app.models import Case
+    from app.services.litigation import case_deadlines, stage_for_case
+
+    case = db.get(Case, case_id)
+    if case is None or case.status == "deleting":
+        raise ConnectorRuntimeError("case_view_denied", "Case export unavailable.", 404)
+    return json.dumps({
+        "case_id": case.id, "case_type": case.case_type, "procedural_stage": stage_for_case(case),
+        "deadlines": [
+            {"id": row.id, "kind": row.kind, "due_date": row.due_date, "verification": "needs_verification"}
+            for row in case_deadlines(db, case_id)[:60]
+        ],
+    }, ensure_ascii=False).encode("utf-8")
+
+
 def _invoke_remote(db: Session, case_id: str, bot_slug: str, server: ConnectorServer, tool: ConnectorTool, args: dict) -> dict:
     started = time.monotonic()
     try:
@@ -1421,6 +1458,7 @@ def _invoke_remote(db: Session, case_id: str, bot_slug: str, server: ConnectorSe
                 bot_slug,
                 "tools/call",
                 {"name": tool.name, "arguments": args},
+                **({"case_view": _stdio_case_export(db, case_id)} if server.stdio_case_view else {}),
             )
         else:
             for attempt in range(2):
@@ -1513,7 +1551,7 @@ def call_approved_tool(
     del timeout  # The persisted, bounded server timeout is authoritative.
     server, tool, assignment = _resolve_function(db, case_id, bot_slug, tool_name)
     _validate_arguments(tool.input_schema or {"type": "object"}, args)
-    if assignment.scope == "write":
+    if assignment.scope == "write" or tool.requires_write_approval:
         return _new_approval(db, case_id, bot_slug, server.id, tool.name, args)
     return _invoke_remote(db, case_id, bot_slug, server, tool, args)
 
@@ -1534,7 +1572,7 @@ def call_tool(
         raise ConnectorRuntimeError("tool_not_found", "Connector tool not found.", 404)
     assignment = _assignment_for_tool(db, case_id, bot_slug, server_id, tool_name)
     _validate_arguments(tool.input_schema or {"type": "object"}, args)
-    if assignment.scope == "write":
+    if assignment.scope == "write" or tool.requires_write_approval:
         return _new_approval(db, case_id, bot_slug, server_id, tool_name, args)
     return _invoke_remote(db, case_id, bot_slug, server, tool, args)
 
@@ -2009,6 +2047,7 @@ def connector_state(db: Session, server: ConnectorServer) -> dict:
         "transport": server.transport,
         "endpoint": server.endpoint if server.transport == "streamable_http" else None,
         "stdio_command": server.stdio_command,
+        "stdio_case_view": server.stdio_case_view,
         "stdio_args": _stdio_server_args(server) if server.transport == "stdio" else [],
         "stdio_env_names": list(server.stdio_env_names or []),
         "active": server.active,

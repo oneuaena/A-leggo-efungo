@@ -21,6 +21,7 @@ type Draft = {
   transport: "streamable_http" | "stdio";
   endpoint: string;
   stdio_command: string;
+  stdio_case_view: boolean;
   stdio_args_json: string;
   stdio_env_names: string;
   oauthEnabled: boolean;
@@ -34,7 +35,7 @@ type Draft = {
   client_auth_method: string;
 };
 const EMPTY_DRAFT: Draft = {
-  name: "", transport: "streamable_http", endpoint: "", stdio_command: "", stdio_args_json: "[]", stdio_env_names: "",
+  name: "", transport: "streamable_http", endpoint: "", stdio_command: "", stdio_case_view: false, stdio_args_json: "[]", stdio_env_names: "",
   oauthEnabled: false, authorization_endpoint: "", token_endpoint: "",
   revocation_endpoint: "", client_id: "", client_id_env: "", client_secret_env: "",
   oauth_scopes: "", client_auth_method: "client_secret_post",
@@ -130,6 +131,7 @@ export function ConnectorManager({ caseId, agents = [] }: Props) {
         transport: draft.transport,
         ...(draft.transport === "streamable_http" ? { endpoint: draft.endpoint.trim() } : {
           stdio_command: draft.stdio_command.trim(),
+          stdio_case_view: draft.stdio_case_view,
           stdio_args: stdioArgs,
           stdio_env_names: [...new Set(draft.stdio_env_names.split(/[\s,]+/).map((item) => item.trim()).filter(Boolean))],
         }),
@@ -301,6 +303,10 @@ export function ConnectorManager({ caseId, agents = [] }: Props) {
           <label className="flex items-center gap-2 text-sm font-medium sm:col-span-2"><input type="checkbox" checked={draft.oauthEnabled} onChange={(event) => setDraft({ ...draft, oauthEnabled: event.target.checked })} />此 MCP 服务需要 OAuth 2.0</label>
         </> : <>
           <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-900 sm:col-span-2">stdio 仅在本机 Bubblewrap 沙盒中运行。服务端必须设置 <code>MCP_STDIO_ALLOWED_COMMANDS</code> 精确可执行文件路径 JSON 数组；关闭网络，只开放运行时、此 Bot 工作区和单个临时配置文件。参数加密保存，但会传给子进程；不要将密钥放进参数，请使用服务端允许的环境变量。stdio 不支持 OAuth。</div>
+          <label className="text-sm sm:col-span-2">
+            <input type="checkbox" checked={draft.stdio_case_view} onChange={(event) => setDraft({ ...draft, stdio_case_view: event.target.checked })} />
+            {" "}信任此连接器读取本案只读导出视图（程序阶段和登记期间）
+          </label>
           <label className="text-sm font-medium sm:col-span-2">可执行文件绝对路径<input required value={draft.stdio_command} onChange={(event) => setDraft({ ...draft, stdio_command: event.target.value })} placeholder="/usr/bin/python3.12" className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-xs" /></label>
           <label className="text-sm font-medium sm:col-span-2">进程参数 JSON 数组<textarea value={draft.stdio_args_json} onChange={(event) => setDraft({ ...draft, stdio_args_json: event.target.value })} rows={3} spellCheck={false} placeholder='["-u", "server.py"]' className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-xs" /></label>
           <label className="text-sm font-medium sm:col-span-2">允许读取的环境变量名<input value={draft.stdio_env_names} onChange={(event) => setDraft({ ...draft, stdio_env_names: event.target.value })} placeholder="MCP_SERVER_TOKEN" className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-xs" /><span className="mt-1 block text-xs text-slate-500">每个名称还必须由服务端 <code>MCP_STDIO_ENV_ALLOWLIST</code> JSON 数组显式允许；仅保存名称，值由服务端临时只读配置文件传入。</span></label>
@@ -338,6 +344,7 @@ export function ConnectorManager({ caseId, agents = [] }: Props) {
                 <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs text-slate-700">OAuth: {connector.oauth_status}</span>
               </div>
               <p className="mt-1 break-all text-sm text-slate-600">{connector.transport === "stdio" ? connector.stdio_command : connector.server_url}</p>
+              {connector.stdio_case_view && <p className="text-xs text-amber-900">权限包含本案只读导出视图。</p>}
               {connector.transport === "stdio" && <><p className="mt-1 break-all font-mono text-xs text-slate-500">argv: {JSON.stringify(connector.stdio_args || [])}</p><p className="mt-1 break-all font-mono text-xs text-slate-500">environment names: {(connector.stdio_env_names || []).join(", ") || "none"}</p></>}
               <p className="mt-1 text-xs text-slate-500">{connector.transport} · 更新于 {formatTime(connector.updated_at)}</p>
             </div>
