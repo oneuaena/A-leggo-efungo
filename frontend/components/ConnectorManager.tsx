@@ -18,7 +18,11 @@ import {
 type Props = { caseId: string; agents?: Array<{ slug: string; display_name: string; status?: string }> };
 type Draft = {
   name: string;
+  transport: "streamable_http" | "stdio";
   endpoint: string;
+  stdio_command: string;
+  stdio_args_json: string;
+  stdio_env_names: string;
   oauthEnabled: boolean;
   authorization_endpoint: string;
   token_endpoint: string;
@@ -30,7 +34,8 @@ type Draft = {
   client_auth_method: string;
 };
 const EMPTY_DRAFT: Draft = {
-  name: "", endpoint: "", oauthEnabled: false, authorization_endpoint: "", token_endpoint: "",
+  name: "", transport: "streamable_http", endpoint: "", stdio_command: "", stdio_args_json: "[]", stdio_env_names: "",
+  oauthEnabled: false, authorization_endpoint: "", token_endpoint: "",
   revocation_endpoint: "", client_id: "", client_id_env: "", client_secret_env: "",
   oauth_scopes: "", client_auth_method: "client_secret_post",
 };
@@ -105,15 +110,30 @@ export function ConnectorManager({ caseId, agents = [] }: Props) {
   async function submitRegistration(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const oauthScopes = [...new Set(draft.oauth_scopes.split(/[\s,]+/).map((scope) => scope.trim()).filter(Boolean))];
+    let stdioArgs: string[] = [];
+    if (draft.transport === "stdio") {
+      try {
+        const parsed: unknown = JSON.parse(draft.stdio_args_json || "[]");
+        if (!Array.isArray(parsed) || parsed.some((item) => typeof item !== "string")) throw new Error("stdio 参数必须是字符串数组 JSON。");
+        stdioArgs = parsed as string[];
+      } catch (reason) {
+        setError(reason instanceof Error ? reason.message : "stdio 参数 JSON 无效");
+        return;
+      }
+    }
     setBusyId("register");
     setError("");
     setNotice("");
     try {
       await registerConnector(caseId, {
         name: draft.name.trim(),
-        endpoint: draft.endpoint.trim(),
-        transport: "streamable_http",
-        oauth: draft.oauthEnabled ? {
+        transport: draft.transport,
+        ...(draft.transport === "streamable_http" ? { endpoint: draft.endpoint.trim() } : {
+          stdio_command: draft.stdio_command.trim(),
+          stdio_args: stdioArgs,
+          stdio_env_names: [...new Set(draft.stdio_env_names.split(/[\s,]+/).map((item) => item.trim()).filter(Boolean))],
+        }),
+        oauth: draft.transport === "streamable_http" && draft.oauthEnabled ? {
           authorization_endpoint: draft.authorization_endpoint.trim(),
           token_endpoint: draft.token_endpoint.trim(),
           revocation_endpoint: draft.revocation_endpoint.trim() || undefined,
@@ -265,7 +285,7 @@ export function ConnectorManager({ caseId, agents = [] }: Props) {
   return (
     <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6" aria-label="MCP 连接器管理">
       <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div><p className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">外部工具</p><h2 className="mt-1 text-xl font-semibold text-slate-900">MCP / OAuth 连接器</h2><p className="mt-1 text-sm text-slate-600">外部 MCP 服务器会收到提交给它的案卷数据和工具参数。登记前请核对服务器 URL 与每个 Bot/工具的授权；write 调用逐项人工批准后才会执行。</p></div>
+        <div><p className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">外部工具</p><h2 className="mt-1 text-xl font-semibold text-slate-900">MCP / OAuth 连接器</h2><p className="mt-1 text-sm text-slate-600">连接器会收到提交给它的案卷数据和工具参数。登记前请核对服务器来源与每个 Bot/工具的授权；write 调用逐项人工批准后才会执行。</p></div>
         <button onClick={() => setFormOpen((open) => !open)} className="w-fit rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white">{formOpen ? "收起登记表" : "登记 MCP 服务器"}</button>
       </header>
 
@@ -275,10 +295,18 @@ export function ConnectorManager({ caseId, agents = [] }: Props) {
 
       {formOpen && <form onSubmit={submitRegistration} className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:grid-cols-2">
         <label className="text-sm font-medium">连接器名称<input required maxLength={100} value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2" /></label>
-        <label className="text-sm font-medium">传输协议<input readOnly value="MCP Streamable HTTP" className="mt-1 w-full rounded-lg border border-slate-300 bg-slate-100 px-3 py-2" /></label>
-        <label className="text-sm font-medium sm:col-span-2">MCP 服务 Endpoint<input required type="url" value={draft.endpoint} onChange={(event) => setDraft({ ...draft, endpoint: event.target.value })} placeholder="https://mcp.example.com/mcp" className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2" /></label>
-        <label className="flex items-center gap-2 text-sm font-medium sm:col-span-2"><input type="checkbox" checked={draft.oauthEnabled} onChange={(event) => setDraft({ ...draft, oauthEnabled: event.target.checked })} />此 MCP 服务需要 OAuth 2.0</label>
-        {draft.oauthEnabled && <>
+        <label className="text-sm font-medium">传输协议<select value={draft.transport} onChange={(event) => setDraft({ ...draft, transport: event.target.value as Draft["transport"], oauthEnabled: false })} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2"><option value="streamable_http">MCP Streamable HTTP</option><option value="stdio">MCP stdio（本机 bwrap 隔离）</option></select></label>
+        {draft.transport === "streamable_http" ? <>
+          <label className="text-sm font-medium sm:col-span-2">MCP 服务 Endpoint<input required type="url" value={draft.endpoint} onChange={(event) => setDraft({ ...draft, endpoint: event.target.value })} placeholder="https://mcp.example.com/mcp" className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2" /></label>
+          <label className="flex items-center gap-2 text-sm font-medium sm:col-span-2"><input type="checkbox" checked={draft.oauthEnabled} onChange={(event) => setDraft({ ...draft, oauthEnabled: event.target.checked })} />此 MCP 服务需要 OAuth 2.0</label>
+        </> : <>
+          <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-900 sm:col-span-2">stdio 仅在本机 Bubblewrap 沙盒中运行。服务端必须设置 <code>MCP_STDIO_ALLOWED_COMMANDS</code> 精确可执行文件路径 JSON 数组；关闭网络，只开放运行时、此 Bot 工作区和单个临时配置文件。参数加密保存，但会传给子进程；不要将密钥放进参数，请使用服务端允许的环境变量。stdio 不支持 OAuth。</div>
+          <label className="text-sm font-medium sm:col-span-2">可执行文件绝对路径<input required value={draft.stdio_command} onChange={(event) => setDraft({ ...draft, stdio_command: event.target.value })} placeholder="/usr/bin/python3.12" className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-xs" /></label>
+          <label className="text-sm font-medium sm:col-span-2">进程参数 JSON 数组<textarea value={draft.stdio_args_json} onChange={(event) => setDraft({ ...draft, stdio_args_json: event.target.value })} rows={3} spellCheck={false} placeholder='["-u", "server.py"]' className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-xs" /></label>
+          <label className="text-sm font-medium sm:col-span-2">允许读取的环境变量名<input value={draft.stdio_env_names} onChange={(event) => setDraft({ ...draft, stdio_env_names: event.target.value })} placeholder="MCP_SERVER_TOKEN" className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-xs" /><span className="mt-1 block text-xs text-slate-500">每个名称还必须由服务端 <code>MCP_STDIO_ENV_ALLOWLIST</code> JSON 数组显式允许；仅保存名称，值由服务端临时只读配置文件传入。</span></label>
+          <p className="text-xs text-slate-600 sm:col-span-2">每次发现/调用都会新建并清理独立工作区；stdio 进程不会跨请求保留状态。远程配对设备不能登记或修改本机命令。</p>
+        </>}
+        {draft.transport === "streamable_http" && draft.oauthEnabled && <>
           <label className="text-sm font-medium">Authorization endpoint<input required type="url" value={draft.authorization_endpoint} onChange={(event) => setDraft({ ...draft, authorization_endpoint: event.target.value })} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2" /></label>
           <label className="text-sm font-medium">Token endpoint<input required type="url" value={draft.token_endpoint} onChange={(event) => setDraft({ ...draft, token_endpoint: event.target.value })} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2" /></label>
           <label className="text-sm font-medium">Revocation endpoint<input type="url" value={draft.revocation_endpoint} onChange={(event) => setDraft({ ...draft, revocation_endpoint: event.target.value })} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2" /></label>
@@ -288,7 +316,7 @@ export function ConnectorManager({ caseId, agents = [] }: Props) {
           <label className="text-sm font-medium">OAuth scopes<input value={draft.oauth_scopes} onChange={(event) => setDraft({ ...draft, oauth_scopes: event.target.value })} placeholder="read:files write:files" className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2" /></label>
           <label className="text-sm font-medium">Client authentication<select value={draft.client_auth_method} onChange={(event) => setDraft({ ...draft, client_auth_method: event.target.value })} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2"><option value="client_secret_post">client_secret_post</option><option value="client_secret_basic">client_secret_basic</option><option value="none">none (public client)</option></select></label>
         </>}
-        <div className="text-xs leading-relaxed text-slate-600 sm:col-span-2">Client Secret 的值只由后端读取环境变量；此表只保存标准变量名，不会把密钥发给浏览器。回调地址使用后端 `MCP_OAUTH_REDIRECT_URI`，未配置时由 API 请求地址推导；回调路径为 `/api/connectors/oauth/callback`。</div>
+        {draft.transport === "streamable_http" && <div className="text-xs leading-relaxed text-slate-600 sm:col-span-2">Client Secret 的值只由后端读取环境变量；此表只保存标准变量名，不会把密钥发给浏览器。回调地址使用后端 `MCP_OAUTH_REDIRECT_URI`，未配置时由 API 请求地址推导；回调路径为 `/api/connectors/oauth/callback`。</div>}
         <div className="flex flex-wrap gap-2 sm:col-span-2"><button disabled={busyId === "register"} className="rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{busyId === "register" ? "登记中…" : "登记服务"}</button><button type="button" onClick={() => setFormOpen(false)} className="rounded-lg border border-slate-300 px-4 py-2 text-sm">取消</button></div>
       </form>}
 
@@ -309,7 +337,8 @@ export function ConnectorManager({ caseId, agents = [] }: Props) {
                 <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${connectorTone(connector.status)}`}>{connector.status}</span>
                 <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs text-slate-700">OAuth: {connector.oauth_status}</span>
               </div>
-              <p className="mt-1 break-all text-sm text-slate-600">{connector.server_url}</p>
+              <p className="mt-1 break-all text-sm text-slate-600">{connector.transport === "stdio" ? connector.stdio_command : connector.server_url}</p>
+              {connector.transport === "stdio" && <><p className="mt-1 break-all font-mono text-xs text-slate-500">argv: {JSON.stringify(connector.stdio_args || [])}</p><p className="mt-1 break-all font-mono text-xs text-slate-500">environment names: {(connector.stdio_env_names || []).join(", ") || "none"}</p></>}
               <p className="mt-1 text-xs text-slate-500">{connector.transport} · 更新于 {formatTime(connector.updated_at)}</p>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -331,7 +360,7 @@ export function ConnectorManager({ caseId, agents = [] }: Props) {
               </button>
             </div>
           </div>
-          <div className="mt-3 grid grid-cols-1 gap-3 border-t border-slate-100 pt-3 sm:grid-cols-2"><div><div className="text-xs font-semibold text-slate-500">权限范围</div><div className="mt-1 flex flex-wrap gap-1">{connector.scopes.length ? connector.scopes.map((scope) => <span key={scope} className="rounded bg-slate-100 px-2 py-1 text-xs">{scope}</span>) : <span className="text-sm text-slate-500">没有声明范围</span>}</div></div><div><div className="text-xs font-semibold text-slate-500">OAuth 环境变量</div><p className="mt-1 break-all font-mono text-xs text-slate-700">{connector.oauth_client_id_env || "Client ID: 不需要或未声明"}</p><p className="break-all font-mono text-xs text-slate-700">{connector.oauth_client_secret_env || "Client Secret: 不需要或未声明"}</p><p className={`mt-1 text-xs ${connector.credentials_configured ? "text-emerald-700" : "text-amber-700"}`}>{connector.credentials_configured ? "后端凭据已配置" : "后端凭据尚未配置"}</p></div></div>
+          <div className="mt-3 grid grid-cols-1 gap-3 border-t border-slate-100 pt-3 sm:grid-cols-2"><div><div className="text-xs font-semibold text-slate-500">权限范围</div><div className="mt-1 flex flex-wrap gap-1">{connector.scopes.length ? connector.scopes.map((scope) => <span key={scope} className="rounded bg-slate-100 px-2 py-1 text-xs">{scope}</span>) : <span className="text-sm text-slate-500">没有声明范围</span>}</div></div><div><div className="text-xs font-semibold text-slate-500">{connector.transport === "stdio" ? "OAuth 状态" : "OAuth 环境变量"}</div>{connector.transport === "stdio" ? <p className="mt-1 text-xs text-slate-600">stdio 不支持 OAuth；请使用服务端显式允许的环境变量名传入凭据。</p> : <><p className="mt-1 break-all font-mono text-xs text-slate-700">{connector.oauth_client_id_env || "Client ID: 不需要或未声明"}</p><p className="break-all font-mono text-xs text-slate-700">{connector.oauth_client_secret_env || "Client Secret: 不需要或未声明"}</p><p className={`mt-1 text-xs ${connector.credentials_configured ? "text-emerald-700" : "text-amber-700"}`}>{connector.credentials_configured ? "后端凭据已配置" : "后端凭据尚未配置"}</p></>}</div></div>
           {connector.last_error && <p role="alert" className="mt-3 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-800">{connector.last_error}</p>}
           <div className="mt-3 border-t border-slate-100 pt-3">
             <div className="mb-2 text-xs font-semibold text-slate-500">已发现工具（{connector.tools.length}）</div>

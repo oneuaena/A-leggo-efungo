@@ -4,10 +4,14 @@ from __future__ import annotations
 
 import base64
 import json
+import multiprocessing
+import os
+import sys
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from urllib.parse import parse_qs, parse_qsl, urlencode, urlsplit
 
 import httpx
@@ -239,10 +243,60 @@ class MockMcpOAuthHandler(BaseHTTPRequestHandler):
         self._send(400, {"jsonrpc": "2.0", "id": request.get("id"), "error": {"code": -32601, "message": "method not found"}})
 
 
+STDIO_MOCK_SERVER = r'''import json, os, subprocess, sys, time
+mode = sys.argv[1] if len(sys.argv) > 1 else "normal"
+for line in sys.stdin:
+    message = json.loads(line)
+    method = message.get("method")
+    if method == "initialize" and mode.startswith("orphan-"):
+        code = "import time; marker=" + repr(mode) + "; time.sleep(30)"
+        subprocess.Popen([sys.executable, "-c", code], stdout=sys.stdout, stderr=sys.stderr)
+        raise SystemExit(0)
+    if method == "initialize" and mode == "timeout":
+        time.sleep(3)
+    if method == "initialize" and mode == "bad":
+        print("{broken json", flush=True)
+        continue
+    if method == "initialize":
+        result = {"protocolVersion": "2025-03-26", "capabilities": {}}
+    elif method == "tools/list":
+        description = "Mock stdio tool"
+        if mode == "limits":
+            import resource
+            description = json.dumps({
+                "cpu": resource.getrlimit(resource.RLIMIT_CPU),
+                "as": resource.getrlimit(resource.RLIMIT_AS),
+                "nofile": resource.getrlimit(resource.RLIMIT_NOFILE),
+                "fsize": resource.getrlimit(resource.RLIMIT_FSIZE),
+                "nproc": resource.getrlimit(resource.RLIMIT_NPROC),
+                "core": resource.getrlimit(resource.RLIMIT_CORE),
+            })
+        if mode == "fd-check":
+            inherited_memfd = False
+            for descriptor in os.listdir("/proc/self/fd"):
+                try:
+                    if "mcp-stdio-config" in os.readlink("/proc/self/fd/" + descriptor):
+                        inherited_memfd = True
+                        break
+                except OSError:
+                    continue
+            description = "memfd-fd-leaked" if inherited_memfd else "memfd-fd-hidden"
+        result = {"tools": [{"name": "echo", "description": description, "inputSchema": {"type": "object"}}]}
+    elif method == "tools/call":
+        env_present = bool(os.environ.get("MCP_STDIO_TEST_SECRET"))
+        result = {"content": [{"type": "text", "text": "env-present" if env_present else "env-missing"}], "structuredContent": message.get("params", {}).get("arguments", {})}
+    else:
+        continue
+    if "id" in message:
+        print(json.dumps({"jsonrpc": "2.0", "id": message["id"], "result": result}), flush=True)
+'''
+
+
 @pytest.fixture
 def test_app(tmp_path, monkeypatch):
     db_path = tmp_path / "connectors-test.db"
     monkeypatch.setenv("DATABASE_URL", f"sqlite:///{db_path}")
+    monkeypatch.setenv("BOT_COMPUTER_WORKSPACE_ROOT", str(tmp_path / "bot-workspaces"))
     monkeypatch.setenv("MCP_CONNECTOR_ENCRYPTION_KEY", Fernet.generate_key().decode("ascii"))
     monkeypatch.setenv("MCP_OAUTH_TEST_CLIENT_SECRET", MockMcpOAuthHandler.client_secret)
     monkeypatch.setenv("MCP_OAUTH_REDIRECT_URI", "http://127.0.0.1:8888/api/connectors/oauth/callback")
@@ -254,6 +308,13 @@ def test_app(tmp_path, monkeypatch):
         db.commit()
     app = FastAPI()
     app.include_router(router)
+
+    @app.middleware("http")
+    async def mark_paired_test_device(request, call_next):
+        if request.headers.get("x-test-paired-device") == "1":
+            request.state.paired_device_token = "test-paired-device"
+        return await call_next(request)
+
     try:
         with TestClient(app) as client:
             yield client
@@ -628,4 +689,301 @@ def test_mcp_timeout_isolated_and_missing_encryption_key_fails_closed(test_app, 
     failed = client.post(f"/api/cases/case-a/connectors/{create_oauth.json()['id']}/oauth/start")
     assert failed.status_code == 503
     assert failed.json()["detail"]["code"] == "encryption_key_missing"
+
+
+def _register_stdio(client, name: str, mode: str = "normal", timeout: int = 5, **extra):
+    return client.post(
+        "/api/cases/case-a/connectors",
+        json={
+            "name": name,
+            "transport": "stdio",
+            "stdio_command": "/usr/bin/python3",
+            "stdio_args": ["-u", "-c", STDIO_MOCK_SERVER, mode],
+            "stdio_env_names": ["MCP_STDIO_TEST_SECRET"],
+            "request_timeout_seconds": timeout,
+            **extra,
+        },
+    )
+
+
+def _assert_stdio_temp_data_clean(tmp_path: Path) -> None:
+    root = tmp_path / "bot-workspaces" / "mcp_stdio"
+    assert root.exists()
+    assert sorted(path.name for path in root.iterdir()) == [".stdio-locks"]
+    assert not (root / ".stdio-configs").exists()
+    assert all(path.name.startswith(("scope-", "slot-")) for path in (root / ".stdio-locks").iterdir())
+
+
+def _attempt_stdio_locks(root: str, scope: tuple[str, str, str], output) -> None:
+    from app.services.bot_computer_runtime import BubblewrapDriver
+    from app.services.connectors_runtime import ConnectorRuntimeError, _stdio_request_locks
+
+    started = time.monotonic()
+    try:
+        with _stdio_request_locks(BubblewrapDriver(Path(root)), *scope):
+            output.put(("acquired", time.monotonic() - started))
+    except ConnectorRuntimeError as exc:
+        output.put((exc.code, time.monotonic() - started))
+
+
+def test_stdio_scope_and_global_slots_are_cross_process_and_bounded(tmp_path, monkeypatch):
+    from app.services.bot_computer_runtime import BubblewrapDriver
+    from app.services.connectors_runtime import _stdio_request_locks
+
+    monkeypatch.setattr(runtime, "MAX_STDIO_CONCURRENT_REQUESTS", 1)
+    monkeypatch.setattr(runtime, "STDIO_LOCK_WAIT_SECONDS", 0.12)
+    driver = BubblewrapDriver(tmp_path / "lock-workspaces")
+    context = multiprocessing.get_context("fork")
+
+    with _stdio_request_locks(driver, "case-lock", "research", "connector-a"):
+        for scope, expected in (
+            (("case-lock", "research", "connector-a"), "stdio_scope_busy"),
+            (("case-lock", "review", "connector-b"), "stdio_capacity_busy"),
+        ):
+            result_queue = context.Queue()
+            child = context.Process(target=_attempt_stdio_locks, args=(str(driver.root), scope, result_queue))
+            child.start()
+            child.join(timeout=2)
+            assert not child.is_alive()
+            code, elapsed = result_queue.get(timeout=1)
+            assert code == expected
+            assert elapsed < 1
+            result_queue.close()
+
+
+def _process_cmdline_contains(marker: bytes) -> bool:
+    for path in Path("/proc").glob("[0-9]*/cmdline"):
+        try:
+            if marker in path.read_bytes():
+                return True
+        except OSError:
+            continue
+    return False
+
+
+def test_stdio_mcp_runs_in_case_bot_connector_scoped_bwrap_and_cleans_secrets(test_app, tmp_path, monkeypatch):
+    command = str(Path("/usr/bin/python3").resolve())
+    secret = "stdio-test-secret-value-never-persist"
+    monkeypatch.setenv("MCP_STDIO_ALLOWED_COMMANDS", json.dumps(["/usr/bin/python3"]))
+    monkeypatch.setenv("MCP_STDIO_ENV_ALLOWLIST", json.dumps(["MCP_STDIO_TEST_SECRET"]))
+    monkeypatch.setenv("MCP_STDIO_TEST_SECRET", secret)
+
+    created = _register_stdio(test_app, "Local isolated MCP")
+    assert created.status_code == 200, created.text
+    connector = created.json()
+    connector_id = connector["id"]
+    assert connector["transport"] == "stdio"
+    assert connector["stdio_command"] == command
+    assert connector["stdio_env_names"] == ["MCP_STDIO_TEST_SECRET"]
+    assert connector["oauth_status"] == "not_required"
+    assert secret not in created.text
+
+    # Workspace identities differ in every dimension used by the isolation key.
+    from app.models_computers import BotComputer
+    from app.services.bot_computer_runtime import BubblewrapDriver
+    from app.services.connectors_runtime import _stdio_scope_slug
+
+    assert _stdio_scope_slug("research", connector_id) != _stdio_scope_slug("review", connector_id)
+    assert _stdio_scope_slug("research", connector_id) != _stdio_scope_slug("research", connector_id + "-other")
+    workspace_driver = BubblewrapDriver(tmp_path / "identity-check")
+    slug = _stdio_scope_slug("research", connector_id)
+    path_a = workspace_driver.workspace_path(BotComputer(id="a", case_id="case-a", bot_slug=slug))
+    path_b = workspace_driver.workspace_path(BotComputer(id="b", case_id="case-b", bot_slug=slug))
+    assert path_a != path_b
+
+    discovered = test_app.post(f"/api/cases/case-a/connectors/{connector_id}/discover")
+    assert discovered.status_code == 200, discovered.text
+    assert {tool["name"] for tool in discovered.json()["tools"]} == {"echo"}
+    _assert_stdio_temp_data_clean(tmp_path)
+
+    permission = test_app.post(
+        f"/api/cases/case-a/connectors/{connector_id}/tools/echo/permissions",
+        json={"bot_slug": "research", "scope": "read", "enabled": True},
+    )
+    assert permission.status_code == 200
+    called = test_app.post(
+        f"/api/cases/case-a/connectors/{connector_id}/tools/echo/call",
+        json={"bot_slug": "research", "arguments": {"question": "isolated"}},
+    )
+    assert called.status_code == 200, called.text
+    assert called.json()["status"] == "succeeded"
+    assert called.json()["result"]["content"][0]["text"] == "env-present"
+    assert called.json()["result"]["structuredContent"] == {"question": "isolated"}
+    assert secret not in called.text
+    _assert_stdio_temp_data_clean(tmp_path)
+
+    write_permission = test_app.post(
+        f"/api/cases/case-a/connectors/{connector_id}/tools/echo/permissions",
+        json={"bot_slug": "research", "scope": "write", "enabled": True},
+    )
+    assert write_permission.status_code == 200
+    pending = test_app.post(
+        f"/api/cases/case-a/connectors/{connector_id}/tools/echo/call",
+        json={"bot_slug": "research", "arguments": {"draft": "review this"}},
+    )
+    assert pending.status_code == 200
+    assert pending.json()["status"] == "pending_approval"
+
+    # Paired devices receive approval-only data, never executable or OAuth configuration.
+    http_config = test_app.post(
+        "/api/cases/case-a/connectors",
+        json={
+            "name": "Private OAuth configuration",
+            "transport": "streamable_http",
+            "endpoint": "https://private-mcp.example.test/mcp",
+            "oauth": {
+                "authorization_endpoint": "https://private-id.example.test/auth",
+                "token_endpoint": "https://private-id.example.test/token",
+                "client_id": "client-id-private",
+                "client_secret_env": "PRIVATE_CLIENT_SECRET",
+            },
+        },
+    )
+    assert http_config.status_code == 200
+    remote = test_app.get("/api/cases/case-a/connectors", headers={"x-test-paired-device": "1"})
+    assert remote.status_code == 200
+    remote_data = remote.json()
+    assert remote_data["connectors"] == []
+    assert len(remote_data["pending_approvals"]) == 1
+    approval = remote_data["pending_approvals"][0]
+    assert {"id", "connector_id", "connector_name", "bot_slug", "tool_name", "status", "expires_at", "arguments_preview"} <= approval.keys()
+    remote_text = remote.text
+    for forbidden in (
+        "stdio_command", "stdio_args", "stdio_env_names", "https://private-mcp.example.test/mcp",
+        "https://private-id.example.test/auth", "client-id-private", "PRIVATE_CLIENT_SECRET",
+    ):
+        assert forbidden not in remote_text
+
+    with open_session() as db:
+        saved = db.get(ConnectorServer, connector_id)
+        assert saved is not None
+        assert saved.stdio_env_names == ["MCP_STDIO_TEST_SECRET"]
+        assert secret not in (saved.stdio_args_ciphertext or "")
+        assert STDIO_MOCK_SERVER.encode() not in (saved.stdio_args_ciphertext or "").encode()
+    database_file = tmp_path / "connectors-test.db"
+    assert secret.encode() not in database_file.read_bytes()
+
+
+def test_stdio_mcp_rejects_unallowlisted_oauth_and_remote_registration(test_app, monkeypatch):
+    command = str(Path("/usr/bin/python3").resolve())
+    monkeypatch.setenv("MCP_STDIO_ALLOWED_COMMANDS", json.dumps([command]))
+    monkeypatch.setenv("MCP_STDIO_ENV_ALLOWLIST", "[]")
+    monkeypatch.delenv("MCP_STDIO_TEST_SECRET", raising=False)
+
+    denied = test_app.post(
+        "/api/cases/case-a/connectors",
+        json={"name": "Not allowed", "transport": "stdio", "stdio_command": "/usr/bin/env", "stdio_args": []},
+    )
+    assert denied.status_code == 403
+    assert denied.json()["detail"]["code"] == "stdio_command_not_allowed"
+
+    oauth = _register_stdio(
+        test_app,
+        "No stdio OAuth",
+        stdio_env_names=[],
+        oauth={"authorization_endpoint": "https://id.example.test/auth", "token_endpoint": "https://id.example.test/token"},
+    )
+    assert oauth.status_code == 422
+    assert oauth.json()["detail"]["code"] == "stdio_oauth_unsupported"
+
+    from app.services.device_pairing import required_device_scope
+
+    assert required_device_scope("POST", "/api/cases/case-a/connectors") is None
+    assert required_device_scope("PATCH", "/api/cases/case-a/connectors") is None
+
+
+def test_stdio_server_receives_hard_limits_inside_bwrap_namespaces(test_app, monkeypatch):
+    command = str(Path("/usr/bin/python3").resolve())
+    monkeypatch.setenv("MCP_STDIO_ALLOWED_COMMANDS", json.dumps([command]))
+    monkeypatch.setenv("MCP_STDIO_ENV_ALLOWLIST", "[]")
+    limits_connector = _register_stdio(test_app, "Resource limits", mode="limits", timeout=5, stdio_env_names=[])
+    assert limits_connector.status_code == 200, limits_connector.text
+    discovered = test_app.post(f"/api/cases/case-a/connectors/{limits_connector.json()['id']}/discover")
+    assert discovered.status_code == 200, discovered.text
+    observed = json.loads(discovered.json()["tools"][0]["description"])
+    assert observed == {
+        "cpu": [5, 6],
+        "as": [768 * 1024 * 1024, 768 * 1024 * 1024],
+        "nofile": [128, 128],
+        "fsize": [64 * 1024 * 1024, 64 * 1024 * 1024],
+        "nproc": [8, 8],
+        "core": [0, 0],
+    }
+
+
+def test_stdio_config_memfd_is_read_by_proxy_and_not_inherited_by_server(test_app, monkeypatch):
+    command = str(Path("/usr/bin/python3").resolve())
+    monkeypatch.setenv("MCP_STDIO_ALLOWED_COMMANDS", json.dumps([command]))
+    monkeypatch.setenv("MCP_STDIO_ENV_ALLOWLIST", "[]")
+    created = _register_stdio(test_app, "Memfd descriptor boundary", mode="fd-check", stdio_env_names=[])
+    assert created.status_code == 200, created.text
+    discovered = test_app.post(f"/api/cases/case-a/connectors/{created.json()['id']}/discover")
+    assert discovered.status_code == 200, discovered.text
+    assert discovered.json()["tools"][0]["description"] == "memfd-fd-hidden"
+
+
+def test_stdio_quota_and_nonzero_supervisor_results_become_connector_failures(test_app, monkeypatch):
+    from app.services.bot_computer_runtime import BubblewrapDriver, ProcessResult
+
+    command = str(Path("/usr/bin/python3").resolve())
+    monkeypatch.setenv("MCP_STDIO_ALLOWED_COMMANDS", json.dumps([command]))
+    monkeypatch.setenv("MCP_STDIO_ENV_ALLOWLIST", "[]")
+
+    def quota_result(_self, _row, argv, **kwargs):
+        del kwargs
+        return ProcessResult(argv=argv, exit_code=122, timed_out=False, stdout="", stderr="", duration_ms=1, quota_exceeded=True)
+
+    monkeypatch.setattr(BubblewrapDriver, "_run", quota_result)
+    quota = _register_stdio(test_app, "Quota result", stdio_env_names=[])
+    assert quota.status_code == 200
+    response = test_app.post(f"/api/cases/case-a/connectors/{quota.json()['id']}/discover")
+    assert response.status_code == 413, response.text
+    assert response.json()["detail"]["code"] == "stdio_workspace_quota_exceeded"
+
+    def failed_result(_self, _row, argv, **kwargs):
+        del kwargs
+        return ProcessResult(argv=argv, exit_code=71, timed_out=False, stdout="", stderr="", duration_ms=1)
+
+    monkeypatch.setattr(BubblewrapDriver, "_run", failed_result)
+    failed = _register_stdio(test_app, "Failed supervisor", stdio_env_names=[])
+    assert failed.status_code == 200
+    response = test_app.post(f"/api/cases/case-a/connectors/{failed.json()['id']}/discover")
+    assert response.status_code == 502, response.text
+    assert response.json()["detail"]["code"] == "stdio_proxy_failed"
+
+
+def test_stdio_mcp_timeout_and_malformed_server_response_are_bounded_and_cleaned(test_app, tmp_path, monkeypatch):
+    command = str(Path("/usr/bin/python3").resolve())
+    monkeypatch.setenv("MCP_STDIO_ALLOWED_COMMANDS", json.dumps([command]))
+    monkeypatch.setenv("MCP_STDIO_ENV_ALLOWLIST", "[]")
+    monkeypatch.delenv("MCP_STDIO_TEST_SECRET", raising=False)
+
+    timed = _register_stdio(test_app, "Timeout stdio", mode="timeout", timeout=1, stdio_env_names=[])
+    assert timed.status_code == 200, timed.text
+    result = test_app.post(f"/api/cases/case-a/connectors/{timed.json()['id']}/discover")
+    assert result.status_code == 504, result.text
+    assert result.json()["detail"]["code"] == "stdio_timeout"
+    _assert_stdio_temp_data_clean(tmp_path)
+
+    malformed = _register_stdio(test_app, "Malformed stdio", mode="bad", stdio_env_names=[])
+    assert malformed.status_code == 200, malformed.text
+    result = test_app.post(f"/api/cases/case-a/connectors/{malformed.json()['id']}/discover")
+    assert result.status_code == 502, result.text
+    assert result.json()["detail"]["code"] == "stdio_bad_response"
+    _assert_stdio_temp_data_clean(tmp_path)
+
+    # A server can exit while a descendant still holds its stdio pipes. The
+    # proxy must kill the whole process group even after reaping that leader.
+    marker = f"orphan-{time.time_ns()}"
+    orphan = _register_stdio(test_app, "Orphan stdio", mode=marker, timeout=1, stdio_env_names=[])
+    assert orphan.status_code == 200, orphan.text
+    result = test_app.post(f"/api/cases/case-a/connectors/{orphan.json()['id']}/discover")
+    assert result.status_code in {502, 504}, result.text
+    _assert_stdio_temp_data_clean(tmp_path)
+    for _ in range(20):
+        if not _process_cmdline_contains(marker.encode()):
+            break
+        time.sleep(0.05)
+    else:
+        pytest.fail("MCP stdio descendant survived its timed-out request")
 

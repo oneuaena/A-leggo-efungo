@@ -1,14 +1,17 @@
-"""Case-scoped MCP Streamable HTTP and OAuth 2.0 connector runtime.
+"""Case-scoped MCP Streamable HTTP/OAuth and isolated stdio runtime.
 
-This module intentionally supports MCP Streamable HTTP only. It does not claim
-stdio transport support. OAuth state, PKCE verifiers, access/refresh tokens, and
-pending write arguments are encrypted with Fernet; the application fails closed
-when ``MCP_CONNECTOR_ENCRYPTION_KEY`` or ``cryptography`` is unavailable.
+stdio calls are one-shot Bubblewrap executions with a temporary workspace. The
+executable and selected environment names require explicit server allowlists;
+stdio OAuth and persistent process sessions are intentionally unsupported.
+OAuth state, PKCE verifiers, access/refresh tokens, and pending write arguments
+are encrypted with Fernet; the application fails closed when
+``MCP_CONNECTOR_ENCRYPTION_KEY`` or ``cryptography`` is unavailable.
 """
 
 from __future__ import annotations
 
 import base64
+from contextlib import contextmanager
 import hashlib
 import json
 import os
@@ -16,8 +19,10 @@ import re
 import secrets
 import threading
 import time
+import sys
+from pathlib import Path
 from datetime import timedelta
-from typing import Any, Callable
+from typing import Any, Callable, Iterator
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from uuid import uuid4
 
@@ -43,6 +48,14 @@ MAX_OAUTH_RESPONSE_BYTES = 256 * 1024
 MAX_MCP_ARGUMENT_BYTES = 128 * 1024
 MAX_MCP_SCHEMA_BYTES = 64 * 1024
 MAX_DISCOVERED_TOOLS = 2000
+MAX_STDIO_RESPONSE_BYTES = 2 * 1024 * 1024
+MAX_STDIO_STDERR_BYTES = 16 * 1024
+MAX_STDIO_TIMEOUT_SECONDS = 60
+MAX_STDIO_ARG_COUNT = 32
+MAX_STDIO_ARG_BYTES = 4096
+MAX_STDIO_ARGV_BYTES = 8192
+MAX_STDIO_CONCURRENT_REQUESTS = 2
+STDIO_LOCK_WAIT_SECONDS = 0.25
 WRITE_APPROVAL_TTL_SECONDS = 5 * 60
 _CLIENT_FACTORY: Callable[..., httpx.Client] = httpx.Client
 _OAUTH_REFRESH_LOCKS: dict[tuple[str, str], threading.RLock] = {}
@@ -53,6 +66,137 @@ def _oauth_lifecycle_lock(case_id: str, server_id: str) -> threading.RLock:
     key = (case_id, server_id)
     with _OAUTH_REFRESH_LOCKS_GUARD:
         return _OAUTH_REFRESH_LOCKS.setdefault(key, threading.RLock())
+
+
+def _stdio_scope_slug(bot_slug: str, connector_id: str) -> str:
+    digest = hashlib.sha256(f"{bot_slug}\x00{connector_id}".encode("utf-8")).hexdigest()[:24]
+    return f"stdio_{digest}"
+
+
+def _sealed_stdio_config_memfd(data: bytes) -> int:
+    """Create a read-only, sealed, anonymous config fd for the bwrap bind."""
+    if not sys.platform.startswith("linux") or not hasattr(os, "memfd_create"):
+        raise ConnectorRuntimeError("stdio_memfd_unavailable", "MCP stdio requires Linux memfd support.", 503)
+    if len(data) > 512 * 1024:
+        raise ConnectorRuntimeError("stdio_config_too_large", "MCP stdio request configuration exceeds 512 KiB.", 413)
+    import fcntl
+
+    # Linux fcntl ABI values are stable, though some supported Python builds do
+    # not publish these names in the fcntl module.
+    f_add_seals = getattr(fcntl, "F_ADD_SEALS", 1033)
+    f_get_seals = getattr(fcntl, "F_GET_SEALS", 1034)
+    seal_seal = getattr(fcntl, "F_SEAL_SEAL", 0x0001)
+    seal_shrink = getattr(fcntl, "F_SEAL_SHRINK", 0x0002)
+    seal_grow = getattr(fcntl, "F_SEAL_GROW", 0x0004)
+    seal_write = getattr(fcntl, "F_SEAL_WRITE", 0x0008)
+    fd: int | None = None
+    try:
+        fd = os.memfd_create("mcp-stdio-config", os.MFD_CLOEXEC | os.MFD_ALLOW_SEALING)
+        remaining = memoryview(data)
+        while remaining:
+            written = os.write(fd, remaining)
+            if written <= 0:
+                raise OSError("memfd short write")
+            remaining = remaining[written:]
+        seals = seal_seal | seal_shrink | seal_grow | seal_write
+        fcntl.fcntl(fd, f_add_seals, seals)
+        if fcntl.fcntl(fd, f_get_seals) & seals != seals:
+            raise OSError("memfd seals were not applied")
+        os.fchmod(fd, 0o400)
+        os.lseek(fd, 0, os.SEEK_SET)
+        return fd
+    except OSError as exc:
+        if fd is not None:
+            os.close(fd)
+        raise ConnectorRuntimeError("stdio_memfd_unavailable", "MCP stdio config memfd could not be created and sealed.", 503) from exc
+
+
+@contextmanager
+def _stdio_request_locks(driver, case_id: str, bot_slug: str, connector_id: str) -> Iterator[None]:
+    """Cross-process per-scope lock plus a bounded number of global slots."""
+    if not sys.platform.startswith("linux"):
+        raise ConnectorRuntimeError("stdio_lock_unavailable", "MCP stdio requires Linux file locks.", 503)
+    import errno
+    import fcntl
+    import stat
+
+    root = driver._prepare_root()
+    lock_root = root / ".stdio-locks"
+    lock_root.mkdir(mode=0o700, exist_ok=True)
+    if lock_root.is_symlink() or lock_root.resolve(strict=True).parent != root:
+        raise ConnectorRuntimeError("stdio_lock_unavailable", "MCP stdio lock directory is unsafe.", 503)
+
+    def open_lock(name: str) -> int:
+        path = lock_root / name
+        flags = os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0)
+        fd = os.open(path, flags, 0o600)
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+            os.close(fd)
+            raise ConnectorRuntimeError("stdio_lock_unavailable", "MCP stdio lock file is not a private regular file.", 503)
+        os.fchmod(fd, 0o600)
+        return fd
+
+    scope_digest = hashlib.sha256(f"{case_id}\x00{bot_slug}\x00{connector_id}".encode("utf-8")).hexdigest()
+    scope_fd: int | None = None
+    slot_fds: list[int] = []
+    held_scope = False
+    held_slot: int | None = None
+    deadline = time.monotonic() + STDIO_LOCK_WAIT_SECONDS
+
+    def acquire(fd: int) -> bool:
+        while True:
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                return True
+            except BlockingIOError:
+                if time.monotonic() >= deadline:
+                    return False
+                time.sleep(0.01)
+            except OSError as exc:
+                if exc.errno == errno.EINTR:
+                    continue
+                raise ConnectorRuntimeError("stdio_lock_unavailable", "MCP stdio file lock failed.", 503) from exc
+
+    try:
+        scope_fd = open_lock(f"scope-{scope_digest}.lock")
+        slot_fds = [open_lock(f"slot-{index}.lock") for index in range(MAX_STDIO_CONCURRENT_REQUESTS)]
+        if not acquire(scope_fd):
+            raise ConnectorRuntimeError("stdio_scope_busy", "An MCP stdio request for this case/Bot/connector is already running.", 429)
+        held_scope = True
+        while time.monotonic() < deadline:
+            for index, fd in enumerate(slot_fds):
+                try:
+                    fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    held_slot = index
+                    break
+                except BlockingIOError:
+                    continue
+                except OSError as exc:
+                    if exc.errno == errno.EINTR:
+                        continue
+                    raise ConnectorRuntimeError("stdio_lock_unavailable", "MCP stdio concurrency slot lock failed.", 503) from exc
+            if held_slot is not None:
+                break
+            time.sleep(0.01)
+        if held_slot is None:
+            raise ConnectorRuntimeError("stdio_capacity_busy", "MCP stdio concurrency limit is busy; retry shortly.", 429)
+        yield
+    finally:
+        if held_slot is not None:
+            try:
+                fcntl.flock(slot_fds[held_slot], fcntl.LOCK_UN)
+            except OSError:
+                pass
+        if held_scope and scope_fd is not None:
+            try:
+                fcntl.flock(scope_fd, fcntl.LOCK_UN)
+            except OSError:
+                pass
+        for fd in slot_fds:
+            os.close(fd)
+        if scope_fd is not None:
+            os.close(scope_fd)
 
 
 class ConnectorRuntimeError(Exception):
@@ -153,6 +297,324 @@ def _validate_env_name(value: str | None, field: str) -> str | None:
     return name
 
 
+def _stdio_json_env_list(variable: str, *, required: bool) -> list[str]:
+    raw = os.environ.get(variable, "").strip()
+    if not raw:
+        if required:
+            raise ConnectorRuntimeError("stdio_not_configured", f"{variable} must be configured for stdio MCP.", 503)
+        return []
+    try:
+        value = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise ConnectorRuntimeError("stdio_invalid_server_config", f"{variable} must be a JSON array.", 503) from exc
+    if not isinstance(value, list) or any(not isinstance(item, str) for item in value):
+        raise ConnectorRuntimeError("stdio_invalid_server_config", f"{variable} must be a JSON array of strings.", 503)
+    return value
+
+
+def _canonical_stdio_command(value: Any) -> str:
+    command = str(value or "").strip()
+    if not command or not Path(command).is_absolute() or "\x00" in command:
+        raise ConnectorRuntimeError("stdio_invalid_command", "stdio_command must be an absolute executable path.")
+    path = Path(command)
+    try:
+        resolved = path.resolve(strict=True)
+    except OSError as exc:
+        raise ConnectorRuntimeError("stdio_invalid_command", "stdio_command must exist on the host.") from exc
+    if not resolved.is_file() or not os.access(resolved, os.X_OK):
+        raise ConnectorRuntimeError("stdio_invalid_command", "stdio_command must resolve to an executable file.")
+    try:
+        resolved.relative_to(Path("/usr"))
+    except ValueError as exc:
+        raise ConnectorRuntimeError("stdio_command_outside_runtime", "stdio_command must be inside /usr, the only host runtime bind.") from exc
+    allowed_values = _stdio_json_env_list("MCP_STDIO_ALLOWED_COMMANDS", required=True)
+    allowed_resolved: set[str] = set()
+    for allowed_value in allowed_values:
+        if not Path(allowed_value).is_absolute() or "\x00" in allowed_value:
+            raise ConnectorRuntimeError("stdio_invalid_server_config", "MCP_STDIO_ALLOWED_COMMANDS must contain absolute paths.", 503)
+        try:
+            allowed_path = Path(allowed_value).resolve(strict=True)
+            allowed_path.relative_to(Path("/usr"))
+        except (OSError, ValueError) as exc:
+            raise ConnectorRuntimeError("stdio_invalid_server_config", "MCP_STDIO_ALLOWED_COMMANDS contains a path outside /usr or a missing executable.", 503) from exc
+        if allowed_path.is_file() and os.access(allowed_path, os.X_OK):
+            allowed_resolved.add(str(allowed_path))
+    if str(resolved) not in allowed_resolved:
+        raise ConnectorRuntimeError("stdio_command_not_allowed", "stdio_command is not in MCP_STDIO_ALLOWED_COMMANDS.", 403)
+    return str(resolved)
+
+
+def _validate_stdio_args(value: Any) -> list[str]:
+    if not isinstance(value, list) or len(value) > MAX_STDIO_ARG_COUNT:
+        raise ConnectorRuntimeError("stdio_invalid_args", "stdio_args must be an array of at most 32 strings.")
+    if any(not isinstance(part, str) or "\x00" in part or len(part.encode("utf-8")) > MAX_STDIO_ARG_BYTES for part in value):
+        raise ConnectorRuntimeError("stdio_invalid_args", "Each stdio argument must be a string of at most 4 KiB without NUL.")
+    if sum(len(part.encode("utf-8")) for part in value) > MAX_STDIO_ARGV_BYTES:
+        raise ConnectorRuntimeError("stdio_invalid_args", "stdio argv exceeds the 8 KiB limit.")
+    return list(value)
+
+
+def _stdio_server_args(server: ConnectorServer) -> list[str]:
+    ciphertext = server.stdio_args_ciphertext
+    if not ciphertext:
+        return []
+    try:
+        value = json.loads(_decrypt_text(ciphertext))
+    except json.JSONDecodeError as exc:
+        raise ConnectorRuntimeError("stdio_invalid_persisted_args", "Encrypted MCP stdio arguments are invalid.", 503) from exc
+    return _validate_stdio_args(value)
+
+
+def _validate_stdio_env_names(value: Any) -> list[str]:
+    if not isinstance(value, list) or len(value) > 32:
+        raise ConnectorRuntimeError("stdio_invalid_env_names", "stdio_env_names must be an array of at most 32 names.")
+    names: list[str] = []
+    reserved = {"PATH", "HOME", "TMPDIR", "LANG", "LD_PRELOAD", "LD_LIBRARY_PATH", "PYTHONPATH", "PYTHONHOME"}
+    allowed = set(_stdio_json_env_list("MCP_STDIO_ENV_ALLOWLIST", required=False))
+    for raw in value:
+        if not isinstance(raw, str):
+            raise ConnectorRuntimeError("stdio_invalid_env_names", "Each stdio environment name must be a string.")
+        name = _validate_env_name(raw, "stdio_env_names")
+        if name is None or name in reserved or name not in allowed:
+            raise ConnectorRuntimeError("stdio_env_not_allowed", "Each stdio environment name must be explicitly listed in MCP_STDIO_ENV_ALLOWLIST.", 403)
+        names.append(name)
+    return list(dict.fromkeys(names))
+
+
+_MCP_STDIO_PROXY = r'''import json, os, selectors, signal, subprocess, sys, time
+MAX_FRAME = 2 * 1024 * 1024
+MAX_STDERR = 16 * 1024
+MAX_AS_BYTES = 768 * 1024 * 1024
+MAX_FSIZE_BYTES = 64 * 1024 * 1024
+MAX_NOFILE = 128
+MAX_NPROC = 8
+
+class Failure(Exception):
+    def __init__(self, code, message):
+        super().__init__(message)
+        self.code = code
+        self.message = message
+
+def emit(value):
+    raw = json.dumps(value, ensure_ascii=False, separators=(",", ":"), allow_nan=False).encode("utf-8")
+    if len(raw) > MAX_FRAME:
+        value = {"ok": False, "code": "stdio_response_too_large", "message": "MCP stdio response exceeded 2 MiB."}
+        raw = json.dumps(value, separators=(",", ":")).encode("utf-8")
+    sys.stdout.buffer.write(raw + b"\n")
+    sys.stdout.buffer.flush()
+
+def kill_server(proc):
+    if proc is None:
+        return
+    # Kill the process group even if the leader exited: grandchildren may keep
+    # the stdio pipes open after their parent has gone away.
+    try:
+        os.killpg(proc.pid, signal.SIGTERM)
+    except ProcessLookupError:
+        pass
+    try:
+        proc.wait(timeout=0.2)
+    except subprocess.TimeoutExpired:
+        pass
+    # Always kill the group after the grace period, including when wait()
+    # already reaped the leader.
+    try:
+        os.killpg(proc.pid, signal.SIGKILL)
+    except ProcessLookupError:
+        pass
+    try:
+        proc.wait(timeout=1)
+    except subprocess.TimeoutExpired:
+        pass
+
+proc = None
+def handle_signal(signum, _frame):
+    kill_server(proc)
+    raise SystemExit(128 + signum)
+for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+    signal.signal(sig, handle_signal)
+
+try:
+    with open(sys.argv[1], "rb") as stream:
+        config = json.load(stream)
+    if not isinstance(config, dict):
+        raise Failure("stdio_bad_config", "MCP stdio request configuration is invalid.")
+    operation = config.get("operation")
+    command = config.get("command")
+    args = config.get("args")
+    env_values = config.get("env")
+    if operation not in {"tools/list", "tools/call"} or not isinstance(command, str) or not isinstance(args, list) or not isinstance(env_values, dict):
+        raise Failure("stdio_bad_config", "MCP stdio request configuration is invalid.")
+    if os.path.isabs(command) is False or not command.startswith("/usr/") or any(not isinstance(item, str) for item in args):
+        raise Failure("stdio_bad_config", "MCP stdio command configuration is invalid.")
+    try:
+        if os.stat("/proc/self/ns/user").st_ino == int(config["host_userns_inode"]):
+            raise Failure("stdio_userns_required", "MCP stdio requires a separate user namespace.")
+        if os.stat("/proc/self/ns/pid").st_ino == int(config["host_pidns_inode"]):
+            raise Failure("stdio_pidns_required", "MCP stdio requires a separate PID namespace.")
+    except Failure:
+        raise
+    except Exception:
+        raise Failure("stdio_namespaces_unavailable", "MCP stdio could not verify isolated user and PID namespaces.")
+    child_env = {"PATH": "/usr/local/bin:/usr/bin:/bin", "HOME": "/workspace", "TMPDIR": "/tmp", "LANG": "C.UTF-8"}
+    for key, value in env_values.items():
+        if not isinstance(key, str) or not isinstance(value, str) or key in child_env:
+            raise Failure("stdio_bad_config", "MCP stdio environment configuration is invalid.")
+        child_env[key] = value
+    timeout = max(1, min(60, int(config.get("timeout_seconds", 15))))
+    deadline = time.monotonic() + timeout
+    try:
+        import resource
+        cpu_soft = min(timeout, 30)
+        limits = [
+            ("RLIMIT_CPU", cpu_soft, cpu_soft + 1),
+            ("RLIMIT_AS", MAX_AS_BYTES, MAX_AS_BYTES),
+            ("RLIMIT_NOFILE", MAX_NOFILE, MAX_NOFILE),
+            ("RLIMIT_FSIZE", MAX_FSIZE_BYTES, MAX_FSIZE_BYTES),
+            ("RLIMIT_NPROC", MAX_NPROC, MAX_NPROC),
+            ("RLIMIT_CORE", 0, 0),
+        ]
+        for name, soft, hard in limits:
+            resource_id = getattr(resource, name)
+            resource.setrlimit(resource_id, (soft, hard))
+            if resource.getrlimit(resource_id) != (soft, hard):
+                raise RuntimeError("resource limit did not apply")
+    except Failure:
+        raise
+    except Exception:
+        raise Failure("stdio_resource_limits_unavailable", "MCP stdio could not apply required per-process resource limits.")
+    try:
+        proc = subprocess.Popen([command] + args, cwd="/workspace", stdin=subprocess.PIPE,
+                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, shell=False,
+                                start_new_session=True, bufsize=0, env=child_env)
+    except Exception:
+        raise Failure("stdio_server_start_failed", "MCP stdio server could not start inside the isolated runtime.")
+    selector = selectors.DefaultSelector()
+    selector.register(proc.stdout, selectors.EVENT_READ, "stdout")
+    selector.register(proc.stderr, selectors.EVENT_READ, "stderr")
+    pending = bytearray()
+    total_stdout = 0
+    total_stderr = 0
+
+    def send(value):
+        raw = json.dumps(value, ensure_ascii=False, separators=(",", ":"), allow_nan=False).encode("utf-8")
+        if len(raw) > 128 * 1024:
+            raise Failure("stdio_request_too_large", "MCP stdio request exceeded 128 KiB.")
+        try:
+            proc.stdin.write(raw + b"\n")
+            proc.stdin.flush()
+        except (BrokenPipeError, OSError):
+            raise Failure("stdio_server_closed", "MCP stdio server closed its input stream.")
+
+    def receive(request_id):
+        global total_stdout, total_stderr
+        while True:
+            while b"\n" in pending:
+                line, _, rest = pending.partition(b"\n")
+                pending[:] = rest
+                if not line.strip():
+                    raise Failure("stdio_bad_response", "MCP stdio server emitted an empty response line.")
+                try:
+                    message = json.loads(line.decode("utf-8"))
+                except (UnicodeDecodeError, json.JSONDecodeError):
+                    raise Failure("stdio_bad_response", "MCP stdio server emitted invalid JSON.")
+                if not isinstance(message, dict) or message.get("jsonrpc") != "2.0":
+                    raise Failure("stdio_bad_response", "MCP stdio server emitted an invalid JSON-RPC message.")
+                if "id" not in message:
+                    continue
+                if message.get("id") != request_id:
+                    raise Failure("stdio_bad_response", "MCP stdio response ID did not match the request.")
+                if "error" in message:
+                    error = message.get("error")
+                    code = error.get("code") if isinstance(error, dict) else "remote_error"
+                    raise Failure("mcp_remote_error", "MCP stdio server rejected the request (" + str(code)[:80] + ").")
+                result = message.get("result")
+                if not isinstance(result, dict):
+                    raise Failure("stdio_bad_response", "MCP stdio response result must be an object.")
+                return result
+            if len(pending) > MAX_FRAME:
+                raise Failure("stdio_response_too_large", "MCP stdio response line exceeded 2 MiB.")
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise Failure("stdio_timeout", "MCP stdio request timed out.")
+            if proc.poll() is not None and not selector.get_map():
+                raise Failure("stdio_server_closed", "MCP stdio server exited before responding.")
+            events = selector.select(min(remaining, 0.25))
+            if not events and proc.poll() is not None:
+                raise Failure("stdio_server_closed", "MCP stdio server exited before responding.")
+            for key, _ in events:
+                try:
+                    data = os.read(key.fileobj.fileno(), 65536)
+                except OSError:
+                    data = b""
+                if not data:
+                    selector.unregister(key.fileobj)
+                    if key.data == "stdout":
+                        raise Failure("stdio_server_closed", "MCP stdio server closed its output stream.")
+                    continue
+                if key.data == "stderr":
+                    total_stderr += len(data)
+                    if total_stderr > MAX_STDERR:
+                        raise Failure("stdio_output_limit", "MCP stdio server exceeded the 16 KiB stderr limit.")
+                else:
+                    total_stdout += len(data)
+                    if total_stdout > MAX_FRAME:
+                        raise Failure("stdio_output_limit", "MCP stdio server exceeded the 2 MiB stdout limit.")
+                    pending.extend(data)
+
+    counter = 0
+    def request(method, params):
+        global counter
+        counter += 1
+        request_id = "efango-" + str(counter)
+        send({"jsonrpc": "2.0", "id": request_id, "method": method, "params": params})
+        return receive(request_id)
+
+    initialized = request("initialize", {
+        "protocolVersion": "2025-03-26",
+        "capabilities": {},
+        "clientInfo": {"name": "A-leggo Efango", "version": "1.0"},
+    })
+    version = initialized.get("protocolVersion")
+    if not isinstance(version, str) or not version:
+        raise Failure("stdio_initialize_failed", "MCP stdio initialize response omitted protocolVersion.")
+    send({"jsonrpc": "2.0", "method": "notifications/initialized"})
+    if operation == "tools/list":
+        tools = []
+        cursor = None
+        for _ in range(100):
+            params = {"cursor": cursor} if cursor else {}
+            result = request("tools/list", params)
+            page = result.get("tools")
+            if not isinstance(page, list):
+                raise Failure("stdio_invalid_tools", "MCP stdio tools/list did not return a tools array.")
+            tools.extend(item for item in page if isinstance(item, dict))
+            if len(tools) > 2000:
+                raise Failure("stdio_tool_limit", "MCP stdio server exceeded the 2,000 tool limit.")
+            cursor = result.get("nextCursor")
+            if not cursor:
+                break
+            if not isinstance(cursor, str) or len(cursor) > 2000:
+                raise Failure("stdio_invalid_tools", "MCP stdio server returned an invalid pagination cursor.")
+        else:
+            raise Failure("stdio_tool_page_limit", "MCP stdio tool discovery exceeded the page limit.")
+        emit({"ok": True, "result": {"tools": tools}})
+    else:
+        params = config.get("params")
+        if not isinstance(params, dict):
+            raise Failure("stdio_bad_config", "MCP stdio tool call configuration is invalid.")
+        result = request("tools/call", params)
+        emit({"ok": True, "result": result})
+except Failure as exc:
+    emit({"ok": False, "code": exc.code, "message": exc.message})
+except Exception:
+    emit({"ok": False, "code": "stdio_internal_error", "message": "MCP stdio request failed safely."})
+finally:
+    if proc is not None:
+        kill_server(proc)
+'''
+
+
 def _server(db: Session, case_id: str, server_id: str, *, active: bool = True) -> ConnectorServer:
     row = db.get(ConnectorServer, server_id)
     if row is None or row.case_id != case_id or (active and not row.active):
@@ -165,9 +627,6 @@ def register_server(db: Session, case_id: str, data: dict[str, Any]) -> Connecto
     if not name or len(name) > 120:
         raise ConnectorRuntimeError("invalid_name", "Connector name must contain 1 to 120 characters.")
     transport = str(data.get("transport") or "streamable_http")
-    if transport != "streamable_http":
-        raise ConnectorRuntimeError("unsupported_transport", "Only MCP Streamable HTTP transport is supported.", 422)
-    endpoint = _safe_endpoint(str(data.get("endpoint") or ""), "endpoint")
     timeout = int(data.get("request_timeout_seconds") or 15)
     if timeout < 1 or timeout > 60:
         raise ConnectorRuntimeError("invalid_timeout", "request_timeout_seconds must be between 1 and 60.")
@@ -175,7 +634,30 @@ def register_server(db: Session, case_id: str, data: dict[str, Any]) -> Connecto
     oauth = data.get("oauth") or {}
     if not isinstance(oauth, dict):
         raise ConnectorRuntimeError("invalid_oauth_config", "oauth must be an object.")
+    stdio_command = None
+    stdio_args_ciphertext: str | None = None
+    stdio_env_names: list[str] = []
+    if transport == "stdio":
+        if data.get("oauth") is not None:
+            raise ConnectorRuntimeError("stdio_oauth_unsupported", "OAuth is disabled for stdio connectors; use an HTTP OAuth connector.", 422)
+        if str(data.get("endpoint") or "").strip():
+            raise ConnectorRuntimeError("stdio_endpoint_not_allowed", "stdio connectors do not accept an HTTP endpoint.", 422)
+        stdio_command = _canonical_stdio_command(data.get("stdio_command"))
+        stdio_args = _validate_stdio_args(data.get("stdio_args", []))
+        # Arguments can contain credentials for poorly behaved MCP servers;
+        # encrypt them at rest just like OAuth tokens and pending tool inputs.
+        stdio_args_ciphertext = _encrypt_text(json.dumps(stdio_args, ensure_ascii=False, separators=(",", ":")))
+        stdio_env_names = _validate_stdio_env_names(data.get("stdio_env_names", []))
+        endpoint = "stdio://isolated"
+    elif transport == "streamable_http":
+        if data.get("stdio_command") or data.get("stdio_args") or data.get("stdio_env_names"):
+            raise ConnectorRuntimeError("stdio_fields_not_allowed", "stdio command configuration is only valid for stdio transport.", 422)
+        endpoint = _safe_endpoint(str(data.get("endpoint") or ""), "endpoint")
+    else:
+        raise ConnectorRuntimeError("unsupported_transport", "Supported MCP transports are Streamable HTTP and isolated stdio.", 422)
     oauth_enabled = bool(oauth)
+    if transport == "stdio" and oauth_enabled:
+        raise ConnectorRuntimeError("stdio_oauth_unsupported", "OAuth is disabled for stdio connectors; use an HTTP OAuth connector.", 422)
     auth_endpoint = token_endpoint = revocation_endpoint = None
     client_id = client_id_env = client_secret_env = None
     auth_method = "client_secret_basic"
@@ -206,6 +688,9 @@ def register_server(db: Session, case_id: str, data: dict[str, Any]) -> Connecto
         name=name,
         transport=transport,
         endpoint=endpoint,
+        stdio_command=stdio_command,
+        stdio_args_ciphertext=stdio_args_ciphertext,
+        stdio_env_names=stdio_env_names,
         request_timeout_seconds=timeout,
         oauth_enabled=oauth_enabled,
         authorization_endpoint=auth_endpoint,
@@ -367,6 +852,132 @@ def _mcp_request(
     return result, headers
 
 
+def _mcp_stdio_request(
+    server: ConnectorServer,
+    case_id: str,
+    bot_slug: str,
+    operation: str,
+    params: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    if server.oauth_enabled:
+        raise ConnectorRuntimeError("stdio_oauth_unsupported", "OAuth is disabled for stdio connectors; use an HTTP OAuth connector.", 422)
+    if operation not in {"tools/list", "tools/call"}:
+        raise ConnectorRuntimeError("stdio_operation_unsupported", "Only MCP tools/list and tools/call are supported over stdio.", 422)
+    command = _canonical_stdio_command(server.stdio_command)
+    args = _stdio_server_args(server)
+    env_names = _validate_stdio_env_names(server.stdio_env_names or [])
+    env_values: dict[str, str] = {}
+    env_bytes = 0
+    for name in env_names:
+        if name in os.environ:
+            value = os.environ[name]
+            encoded = value.encode("utf-8")
+            env_bytes += len(encoded)
+            if len(encoded) > 16 * 1024 or env_bytes > 64 * 1024:
+                raise ConnectorRuntimeError("stdio_env_value_too_large", "Selected stdio environment values exceed the secure 64 KiB transfer limit.", 413)
+            env_values[name] = value
+    if operation == "tools/call":
+        if not isinstance(params, dict) or not isinstance(params.get("name"), str) or not isinstance(params.get("arguments"), dict):
+            raise ConnectorRuntimeError("invalid_arguments", "MCP tools/call requires a tool name and JSON object arguments.", 422)
+    config = {
+        "command": command,
+        "args": args,
+        "env": env_values,
+        "timeout_seconds": min(MAX_STDIO_TIMEOUT_SECONDS, max(1, int(server.request_timeout_seconds or 15))),
+        "operation": operation,
+        "params": params or {},
+    }
+    try:
+        config["host_userns_inode"] = os.stat("/proc/self/ns/user").st_ino
+        config["host_pidns_inode"] = os.stat("/proc/self/ns/pid").st_ino
+    except OSError as exc:
+        raise ConnectorRuntimeError("stdio_namespaces_unavailable", "MCP stdio requires Linux user and PID namespaces.", 503) from exc
+    try:
+        config_bytes = json.dumps(config, ensure_ascii=False, separators=(",", ":"), allow_nan=False).encode("utf-8")
+    except (TypeError, ValueError) as exc:
+        raise ConnectorRuntimeError("invalid_arguments", "MCP stdio request must contain valid JSON values.", 422) from exc
+    if len(config_bytes) > 512 * 1024:
+        raise ConnectorRuntimeError("stdio_config_too_large", "MCP stdio request configuration exceeds 512 KiB.", 413)
+    from app.models_computers import BotComputer
+    from app.services.bot_computer_runtime import BubblewrapDriver, ComputerRuntimeError
+
+    isolated_slug = _stdio_scope_slug(bot_slug, server.id)
+    row = BotComputer(
+        id=uuid4().hex,
+        case_id=case_id,
+        bot_slug=isolated_slug,
+        driver="bwrap",
+        runtime_mode="isolated-per-request",
+        status="running",
+        generation=1,
+    )
+    driver = BubblewrapDriver()
+    driver.root = driver.root / "mcp_stdio"
+    config_fd = _sealed_stdio_config_memfd(config_bytes)
+    workspace_maybe_exists = False
+    try:
+        with _stdio_request_locks(driver, case_id, bot_slug, server.id):
+            workspace_path = driver.workspace_path(row)
+            if workspace_path.exists() or workspace_path.is_symlink():
+                driver.destroy(row)
+            workspace_maybe_exists = True
+            try:
+                workspace = driver._prepare_workspace(row)
+                result = driver._run(
+                    row,
+                    ["python3", "-c", _MCP_STDIO_PROXY, "/mcp-stdio-config.json"],
+                    timeout_seconds=min(MAX_STDIO_TIMEOUT_SECONDS, max(1, int(server.request_timeout_seconds or 15))),
+                    workspace=workspace,
+                    output_limit=MAX_STDIO_RESPONSE_BYTES + 8192,
+                    config_fd=config_fd,
+                )
+                if result.timed_out:
+                    raise ConnectorRuntimeError("stdio_timeout", "MCP stdio request timed out.", 504)
+                if result.quota_exceeded:
+                    raise ConnectorRuntimeError("stdio_workspace_quota_exceeded", "MCP stdio workspace exceeded its 256 MiB or 10,000-entry limit.", 413)
+                if result.exit_code != 0:
+                    raise ConnectorRuntimeError("stdio_proxy_failed", "MCP stdio sandbox exited without a successful proxy response.", 502)
+                if result.output_truncated or len(result.stdout.encode("utf-8")) > MAX_STDIO_RESPONSE_BYTES + 8192:
+                    raise ConnectorRuntimeError("stdio_output_limit", "MCP stdio response exceeded the 2 MiB output limit.", 502)
+                try:
+                    response = json.loads(result.stdout)
+                except json.JSONDecodeError as exc:
+                    raise ConnectorRuntimeError("stdio_bad_response", "MCP stdio proxy did not return a valid JSON response.", 502) from exc
+                if not isinstance(response, dict) or not isinstance(response.get("ok"), bool):
+                    raise ConnectorRuntimeError("stdio_bad_response", "MCP stdio proxy returned an invalid response envelope.", 502)
+                if not response["ok"]:
+                    code = str(response.get("code") or "stdio_request_failed")[:80]
+                    message = str(response.get("message") or "MCP stdio request failed safely.")[:300]
+                    status = 504 if code == "stdio_timeout" else 502
+                    raise ConnectorRuntimeError(code, message, status)
+                value = response.get("result")
+                if not isinstance(value, dict):
+                    raise ConnectorRuntimeError("stdio_bad_response", "MCP stdio proxy result must be a JSON object.", 502)
+                return value
+            finally:
+                # Do not release the scope lock until the temporary workspace is gone.
+                if workspace_maybe_exists:
+                    try:
+                        driver.destroy(row)
+                        workspace_maybe_exists = False
+                    except ComputerRuntimeError as exc:
+                        raise ConnectorRuntimeError("stdio_cleanup_failed", "MCP stdio temporary workspace could not be safely removed.", 503) from exc
+    except ConnectorRuntimeError:
+        raise
+    except ComputerRuntimeError as exc:
+        raise ConnectorRuntimeError("stdio_isolation_unavailable", "MCP stdio requires a working bubblewrap sandbox: " + str(exc)[:250], 503) from exc
+    except OSError as exc:
+        raise ConnectorRuntimeError("stdio_isolation_unavailable", "MCP stdio sandbox or temporary configuration is unavailable.", 503) from exc
+    finally:
+        os.close(config_fd)
+        # BubblewrapDriver only removes its opaque case+Bot+connector temporary workspace.
+        try:
+            if workspace_maybe_exists:
+                driver.destroy(row)
+        except ComputerRuntimeError as exc:
+            raise ConnectorRuntimeError("stdio_cleanup_failed", "MCP stdio temporary workspace could not be safely removed.", 503) from exc
+
+
 def _mcp_initialize(server: ConnectorServer, bearer: str | None = None) -> tuple[str | None, str | None]:
     result, headers = _mcp_request(
         server,
@@ -393,7 +1004,18 @@ def _mcp_initialize(server: ConnectorServer, bearer: str | None = None) -> tuple
     return session_id, version
 
 
-def _mcp_list_tools(server: ConnectorServer, bearer: str | None = None) -> list[dict]:
+def _mcp_list_tools(
+    server: ConnectorServer,
+    bearer: str | None = None,
+    *,
+    case_id: str | None = None,
+) -> list[dict]:
+    if server.transport == "stdio":
+        result = _mcp_stdio_request(server, case_id or server.case_id, "catalog", "tools/list")
+        tools = result.get("tools")
+        if not isinstance(tools, list):
+            raise ConnectorRuntimeError("mcp_invalid_tools", "MCP stdio tools/list did not return a tools array.", 502)
+        return tools
     session_id, version = _mcp_initialize(server, bearer)
     tools: list[dict] = []
     cursor: str | None = None
@@ -469,7 +1091,7 @@ def discover_tools(db: Session, case_id: str, server_id: str) -> list[dict]:
     server = _server(db, case_id, server_id)
     token = _access_token(db, server)
     try:
-        remote_tools = _mcp_list_tools(server, token)
+        remote_tools = _mcp_list_tools(server, token, case_id=case_id)
     except ConnectorRuntimeError as exc:
         if exc.status_code != 401 or not server.oauth_enabled:
             raise
@@ -478,7 +1100,7 @@ def discover_tools(db: Session, case_id: str, server_id: str) -> list[dict]:
         refreshed = _access_token(db, server, force_refresh=True)
         if not refreshed:
             raise ConnectorRuntimeError("oauth_required", "Authorize this connector before discovering its tools.", 401) from exc
-        remote_tools = _mcp_list_tools(server, refreshed)
+        remote_tools = _mcp_list_tools(server, refreshed, case_id=case_id)
     discovered_at = now_iso()
     keep_names: set[str] = set()
     result: list[dict] = []
@@ -792,24 +1414,33 @@ def _invoke_remote(db: Session, case_id: str, bot_slug: str, server: ConnectorSe
     started = time.monotonic()
     try:
         token = _access_token(db, server)
-        for attempt in range(2):
-            try:
-                session_id, version = _mcp_initialize(server, token)
-                result, _headers = _mcp_request(
-                    server,
-                    "tools/call",
-                    {"name": tool.name, "arguments": args},
-                    bearer=token,
-                    session_id=session_id,
-                    protocol_version=version,
-                )
-                break
-            except ConnectorRuntimeError as exc:
-                if attempt == 0 and exc.code == "mcp_unauthorized" and server.oauth_enabled:
-                    token = _access_token(db, server, force_refresh=True)
-                    if token:
-                        continue
-                raise
+        if server.transport == "stdio":
+            result = _mcp_stdio_request(
+                server,
+                case_id,
+                bot_slug,
+                "tools/call",
+                {"name": tool.name, "arguments": args},
+            )
+        else:
+            for attempt in range(2):
+                try:
+                    session_id, version = _mcp_initialize(server, token)
+                    result, _headers = _mcp_request(
+                        server,
+                        "tools/call",
+                        {"name": tool.name, "arguments": args},
+                        bearer=token,
+                        session_id=session_id,
+                        protocol_version=version,
+                    )
+                    break
+                except ConnectorRuntimeError as exc:
+                    if attempt == 0 and exc.code == "mcp_unauthorized" and server.oauth_enabled:
+                        token = _access_token(db, server, force_refresh=True)
+                        if token:
+                            continue
+                    raise
         is_error = bool(result.get("isError"))
         status = "error" if is_error else "succeeded"
         db.add(
@@ -1009,6 +1640,8 @@ def _state_digest(raw_state: str) -> str:
 
 def oauth_start(db: Session, case_id: str, server_id: str, redirect_uri: str) -> dict:
     server = _server(db, case_id, server_id)
+    if server.transport == "stdio":
+        raise ConnectorRuntimeError("stdio_oauth_unsupported", "OAuth is disabled for stdio connectors; use an HTTP OAuth connector.", 409)
     if not server.oauth_enabled or not server.authorization_endpoint or not server.token_endpoint:
         raise ConnectorRuntimeError("oauth_not_configured", "OAuth is not configured for this connector.", 409)
     client_id = _oauth_client_id(server)
@@ -1372,9 +2005,12 @@ def connector_state(db: Session, server: ConnectorServer) -> dict:
         "id": server.id,
         "case_id": server.case_id,
         "name": server.name,
-        "server_url": server.endpoint,
+        "server_url": server.endpoint if server.transport == "streamable_http" else "isolated stdio",
         "transport": server.transport,
-        "endpoint": server.endpoint,
+        "endpoint": server.endpoint if server.transport == "streamable_http" else None,
+        "stdio_command": server.stdio_command,
+        "stdio_args": _stdio_server_args(server) if server.transport == "stdio" else [],
+        "stdio_env_names": list(server.stdio_env_names or []),
         "active": server.active,
         "status": "active" if server.active else "inactive",
         "scopes": list(server.oauth_scopes or []),
@@ -1410,7 +2046,30 @@ def list_connectors(db: Session, case_id: str) -> dict:
     ).all()
     connectors = [connector_state(db, server) for server in servers]
     pending = [approval for connector in connectors for approval in connector["pending_approvals"]]
-    return {"connectors": connectors, "pending_approvals": pending, "transport_support": ["streamable_http"]}
+    return {"connectors": connectors, "pending_approvals": pending, "transport_support": ["streamable_http", "stdio"]}
+
+
+def list_remote_connector_approvals(db: Session, case_id: str) -> dict:
+    """Return only the approval data needed by paired mobile clients."""
+    full = list_connectors(db, case_id)
+    pending = []
+    for approval in full["pending_approvals"]:
+        pending.append(
+            {
+                "id": approval["id"],
+                "connector_id": approval["connector_id"],
+                "connector_name": approval["connector_name"],
+                "bot_slug": approval["bot_slug"],
+                "tool_name": approval["tool_name"],
+                "requested_scopes": list(approval["requested_scopes"]),
+                "reason": approval["reason"],
+                "arguments_preview": approval["arguments_preview"],
+                "status": approval["status"],
+                "created_at": approval["created_at"],
+                "expires_at": approval["expires_at"],
+            }
+        )
+    return {"connectors": [], "pending_approvals": pending, "transport_support": []}
 
 
 def expire_pending_approvals(db: Session, case_id: str) -> None:

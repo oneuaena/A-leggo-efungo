@@ -50,6 +50,25 @@ def init_db() -> None:
     SQLModel.metadata.create_all(get_engine())
     _ensure_sqlite_columns()
     _ensure_model_columns()
+    _ensure_connector_columns()
+
+
+def _ensure_connector_columns() -> None:
+    """Add persisted stdio registration fields to existing connector tables."""
+    engine = get_engine()
+    table = "connector_server"
+    if table not in inspect(engine).get_table_names():
+        return
+    columns = {item["name"] for item in inspect(engine).get_columns(table)}
+    additions = {
+        "stdio_command": "VARCHAR",
+        "stdio_args_ciphertext": "VARCHAR",
+        "stdio_env_names": "JSON",
+    }
+    with engine.begin() as conn:
+        for name, definition in additions.items():
+            if name not in columns:
+                conn.exec_driver_sql(f'ALTER TABLE "{table}" ADD COLUMN "{name}" {definition}')
 
 
 def _ensure_sqlite_columns() -> None:

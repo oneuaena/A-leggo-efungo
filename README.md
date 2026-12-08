@@ -46,7 +46,7 @@ Bot 的电脑工作区在运行应用的主机上，以每个「案卷 + Bot」�
 ### Bot 电脑、MCP 连接器与手机配对
 
 - 每个 Bot 在每个案卷中拥有独立工作区。运行时优先使用可访问的 rootless Docker；没有 rootless Docker 时使用本机 bubblewrap 隔离进程。Docker 模式保留容器与卷，bubblewrap 模式保留工作区文件并逐命令隔离。电脑支持启动、暂停、恢复、销毁、命令输出和文件管理；默认不允许 Bot 自主调用电脑工具，用户可为运行中的 Bot 单独启用。电脑命令和文件 API 都绑定案卷与 Bot；工作区网络不可用，命令和输出受时长、字节数限制。
-- MCP 连接器目前使用标准 Streamable HTTP transport，不支持 stdio。工具发现和调用受案卷、Bot 授权控制；写入工具需用户审批。OAuth 授权凭证在 SQLite 中以 `MCP_CONNECTOR_ENCRYPTION_KEY` 加密，第三方 Client ID/Secret 只从服务器环境变量读取。连接器 endpoint 由本机所有者配置，但请求由后端发出；请只登记信任的服务，私网 HTTPS endpoint 也会被访问。当前部署是单用户信任模型，不适合让不可信用户注册连接器。保存加密密钥时请妥善备份；更换密钥后，已有令牌无法解密。
+- MCP 连接器支持 Streamable HTTP OAuth 与本机隔离 stdio。工具发现和调用受案卷、Bot 授权控制；写入工具需用户审批。OAuth 凭证和 stdio 参数在 SQLite 中以 `MCP_CONNECTOR_ENCRYPTION_KEY` 加密；第三方 Client ID/Secret 只从服务器环境变量读取。stdio 每次请求都在 Bubblewrap 中运行独立进程和临时 workspace，不保留跨请求进程状态；该临时目录按案卷、Bot 和连接器隔离，不挂载 Bot 的持久电脑工作区。不开放网络或任意宿主路径，只只读挂载 `/usr` 和临时 workspace，并通过 sealed memfd 单文件只读 bind 传入请求配置。stdio 必须配置精确可执行文件 allowlist `MCP_STDIO_ALLOWED_COMMANDS`（JSON 数组，最终可执行文件必须在 `/usr`），并且每个选用的环境变量名还须列入 `MCP_STDIO_ENV_ALLOWLIST`；变量值只在内存中暂存并经该只读 bind 传入。proxy 和 MCP 服务进程在独立 user/PID namespace 内使用硬限制：每个进程 `RLIMIT_CPU` soft 最多 30 秒、hard 为 soft + 1 秒；每个进程 AS 768 MiB、NPROC 8（仅限私有 user namespace 内）、NOFILE 128、FSIZE 64 MiB、CORE 0。请求另有最多 60 秒墙钟超时；这些限制不构成聚合 CPU/内存配额，当前没有 cgroup 聚合内存保证。最多 2 个并发 stdio 请求；跨进程 scope 锁和并发槽只对共享同一锁目录及文件系统的服务实例生效，等待 250 ms 后繁忙请求以 429 失败。不得把凭据写进 argv；使用 allowlist 环境变量。stdio 不支持 OAuth，也不保留 MCP 进程会话。若 Bubblewrap、memfd/seal、user/PID namespace 或上述资源限制不可用，stdio 请求会失败关闭。HTTP endpoint 和本机 stdio 命令都应只登记可信来源；当前部署仍是单用户信任模型，不适合让不可信用户注册连接器。保存 OAuth 加密密钥时请妥善备份；更换密钥后，已有令牌和加密参数无法解密。
 - 手机配对由本机所有者发起：选择案卷和权限后生成短时一次性二维码；设备令牌绑定这些案卷与权限，并可在配对管理界面吊销。远程控制要求 HTTPS、受信 Host、CORS 来源和已配对令牌。设备配对不是用户账号系统；电脑关闭或网络不可达时无法访问。
 
 ### HTTPS 反向代理部署
@@ -79,9 +79,12 @@ REMOTE_CONTROL_TRUSTED_PROXY_IPS=127.0.0.1,::1
 DEVICE_PAIRING_SECRET=替换为至少32字节的随机秘密
 MCP_CONNECTOR_ENCRYPTION_KEY=替换为持久保存的Fernet密钥
 MCP_OAUTH_REDIRECT_URI=https://efango.example.com/api/connectors/oauth/callback
+# 可选：仅列出实际需要的、最终解析到 /usr 内的可执行文件
+MCP_STDIO_ALLOWED_COMMANDS=["/usr/bin/python3"]
+MCP_STDIO_ENV_ALLOWLIST=["MCP_EXAMPLE_TOKEN"]
 ```
 
-可用 `backend/.venv/bin/python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())'` 生成 Fernet 密钥；配对秘密请用密码管理器或操作系统安全随机源生成。每个 OAuth 连接器使用的 `*_CLIENT_ID` 和 `*_CLIENT_SECRET` 变量名在连接器配置中填写，并将对应值只放进后端进程环境。
+可用 `backend/.venv/bin/python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())'` 生成 Fernet 密钥；配对秘密请用密码管理器或操作系统安全随机源生成。每个 OAuth 连接器使用的 `*_CLIENT_ID` 和 `*_CLIENT_SECRET` 变量名在连接器配置中填写，并将对应值只放进后端进程环境。stdio 可执行文件必须真实存在且最终解析到只读挂载的 `/usr`；只把需要的程序放进 `MCP_STDIO_ALLOWED_COMMANDS`。如需传凭据，还要将变量名写入 `MCP_STDIO_ENV_ALLOWLIST`，然后在后端进程环境设置值；stdio 不使用 OAuth，也不能访问网络或其他宿主目录。配对设备无法登记或修改本机 stdio 命令。
 
 安装 Python 和 Node 依赖后，在 `frontend/` 中构建本机所有者工作台：
 
@@ -103,7 +106,7 @@ npm run start -- --hostname 127.0.0.1 --port 3000
 
 这里需要 `--no-proxy-headers`：应用自行校验 Caddy 发来的 `X-Forwarded-Host` 和 `X-Forwarded-Proto`，并用 `REMOTE_CONTROL_TRUSTED_PROXY_IPS` 对照直接连接它的代理 IP。若代理运行在另一主机或容器网络，填入实际代理源 IP/CIDR；不要信任整个公网或局域网网段。Caddy 应覆盖并清理客户端自带的 `X-Forwarded-Host`、`X-Forwarded-Proto`，只允许 HTTPS 入口。`REMOTE_CONTROL_PUBLIC_BASE_URL` 是二维码打开的前端地址；`REMOTE_CONTROL_API_BASE_URL` 是手机访问的 API 地址，本例同域，因此相同。跨域拆分前后端时，两者都要使用 HTTPS，并把相应域名加入 `REMOTE_CONTROL_ALLOWED_HOSTS` 与 `REMOTE_CONTROL_ALLOWED_ORIGINS`。
 
-远程部署前还需配置稳定的 SQLite 数据目录、上传和 Bot 工作区备份，以及 rootless Docker 或 bubblewrap。rootless Docker 通常使用用户级 Unix socket；如默认 `/var/run/docker.sock` 不是 rootless daemon，请把 `BOT_COMPUTER_DOCKER_HOST` 设为实际用户 socket 路径。MCP `client_secret_env` 指向的值只从后端进程环境读取；Client ID 可保存为公开标识，也可通过 `client_id_env` 从环境读取。本机启动脚本不会启动 Caddy、不会创建 TLS 证书，也不会绑定公网地址；勿通过把 `HOST` 改成 `0.0.0.0` 来绕过限制。
+远程部署前还需配置稳定的 SQLite 数据目录、上传和 Bot 工作区备份，以及 rootless Docker 或 bubblewrap。rootless Docker 通常使用用户级 Unix socket；如默认 `/var/run/docker.sock` 不是 rootless daemon，请把 `BOT_COMPUTER_DOCKER_HOST` 设为实际用户 socket 路径。启用 OAuth 的 HTTP MCP 连接器需要配置其 `client_secret_env` 对应的后端环境变量；Client ID 可保存为公开标识，也可通过 `client_id_env` 从环境读取。本机启动脚本不会启动 Caddy、不会创建 TLS 证书，也不会绑定公网地址；勿通过把 `HOST` 改成 `0.0.0.0` 来绕过限制。
 
 ## 目录
 

@@ -40,6 +40,7 @@ MAX_ARG_COUNT = 32
 MAX_ARG_BYTES = 4096
 MAX_ARGV_BYTES = 8192
 MAX_OUTPUT_BYTES_PER_STREAM = 32 * 1024
+MAX_PROCESS_OUTPUT_LIMIT = 4 * 1024 * 1024
 MAX_FILE_BYTES = 1024 * 1024
 MAX_WORKSPACE_BYTES = 256 * 1024 * 1024
 MAX_WORKSPACE_ENTRIES = 10_000
@@ -170,6 +171,7 @@ def _bounded_capture(
     env: dict[str, str] | None = None,
     on_output: Callable[[str, bytes], None] | None = None,
     scope_key: tuple[str, str] | None = None,
+    pass_fds: tuple[int, ...] = (),
 ) -> _Capture:
     """Run argv without a shell and drain both pipes while bounding retained output."""
     started = time.monotonic()
@@ -182,6 +184,7 @@ def _bounded_capture(
             env=env,
             shell=False,
             start_new_session=True,
+            **({"pass_fds": pass_fds} if pass_fds else {}),
         )
     except FileNotFoundError as exc:
         return _Capture(127, False, "", str(exc), False, False, int((time.monotonic() - started) * 1000))
@@ -680,7 +683,9 @@ class BubblewrapDriver:
             self.binary,
             "--die-with-parent",
             "--new-session",
+            "--unshare-user",
             "--unshare-all",
+            "--disable-userns",
             "--clearenv",
             "--ro-bind",
             "/usr",
@@ -739,6 +744,34 @@ class BubblewrapDriver:
             ]
         )
         return args
+
+    def _base_with_config_fd(self, workspace: Path, config_fd: int | None) -> list[str]:
+        args = self._base(workspace)
+        if config_fd is None:
+            return args
+        import fcntl
+        import stat
+
+        try:
+            info = os.fstat(config_fd)
+            f_get_seals = getattr(fcntl, "F_GET_SEALS", 1034)
+            seals = fcntl.fcntl(config_fd, f_get_seals)
+        except (AttributeError, OSError) as exc:
+            raise ComputerUnavailable("MCP stdio memfd/seal 功能不可用") from exc
+        required_seals = (
+            getattr(fcntl, "F_SEAL_SEAL", 0x0001)
+            | getattr(fcntl, "F_SEAL_SHRINK", 0x0002)
+            | getattr(fcntl, "F_SEAL_GROW", 0x0004)
+            | getattr(fcntl, "F_SEAL_WRITE", 0x0008)
+        )
+        if not stat.S_ISREG(info.st_mode) or info.st_size > 512 * 1024 or seals & required_seals != required_seals:
+            raise ComputerUnavailable("MCP stdio 配置 fd 必须是已封印且不超过 512 KiB 的 memfd")
+        try:
+            os.lseek(config_fd, 0, os.SEEK_SET)
+        except OSError as exc:
+            raise ComputerUnavailable("MCP stdio memfd 无法定位到开头") from exc
+        # Bubblewrap sees only this one inherited sealed fd, exposed read-only.
+        return [*args[:-1], "--ro-bind-data", str(config_fd), "/mcp-stdio-config.json", args[-1]]
 
     def start(self, row: BotComputer) -> None:
         if not self.binary:
@@ -817,7 +850,11 @@ class BubblewrapDriver:
         timeout_seconds: int,
         workspace: Path | None = None,
         output_callback: Callable[[str, bytes], None] | None = None,
+        output_limit: int = MAX_OUTPUT_BYTES_PER_STREAM,
+        config_fd: int | None = None,
     ) -> ProcessResult:
+        if output_limit < 1 or output_limit > MAX_PROCESS_OUTPUT_LIMIT:
+            raise ComputerRuntimeError("命令输出上限配置无效", 400)
         workspace = workspace or self._prepare_workspace(row)
         host_env = {
             "PATH": "/usr/local/bin:/usr/bin:/bin",
@@ -832,7 +869,7 @@ class BubblewrapDriver:
             {
                 "argv": argv,
                 "timeout_seconds": timeout_seconds,
-                "output_bytes": MAX_OUTPUT_BYTES_PER_STREAM,
+                "output_bytes": output_limit,
                 "workspace_bytes": MAX_WORKSPACE_BYTES,
                 "workspace_entries": MAX_WORKSPACE_ENTRIES,
                 "archive_bytes": MAX_WORKSPACE_BYTES + MAX_WORKSPACE_ENTRIES * 1024,
@@ -863,7 +900,7 @@ class BubblewrapDriver:
                             stream = event["stream"]
                             output = base64.b64decode(event.get("data", ""), validate=True)
                             buffer = output_buffers[stream]
-                            available = MAX_OUTPUT_BYTES_PER_STREAM - len(buffer)
+                            available = output_limit - len(buffer)
                             if available > 0:
                                 buffer.extend(output[:available])
                             if output_callback is not None:
@@ -881,12 +918,13 @@ class BubblewrapDriver:
                         continue
 
         capture = _bounded_capture(
-            [*self._base(workspace), "python3", "-c", _BWRAP_RUNNER, payload],
+            [*self._base_with_config_fd(workspace, config_fd), "python3", "-c", _BWRAP_RUNNER, payload],
             timeout_seconds=timeout_seconds + 15,
             max_output_bytes=16 * 1024,
             env=host_env,
             on_output=consume_protocol,
             scope_key=(row.case_id, row.bot_slug),
+            pass_fds=(config_fd,) if config_fd is not None else (),
         )
         if pending:
             consume_protocol("stdout", b"\n")

@@ -36,7 +36,10 @@ class ConnectorCreate(BaseModel):
     name: str
     endpoint: str | None = None
     server_url: str | None = None
-    transport: Literal["streamable_http"] = "streamable_http"
+    transport: Literal["streamable_http", "stdio"] = "streamable_http"
+    stdio_command: str | None = None
+    stdio_args: list[str] = Field(default_factory=list)
+    stdio_env_names: list[str] = Field(default_factory=list)
     request_timeout_seconds: int = Field(default=15, ge=1, le=60)
     scopes: list[str] = Field(default_factory=list)
     oauth: OAuthConfiguration | None = None
@@ -80,10 +83,12 @@ def _run(callable_, *args, **kwargs):
 
 
 @router.get("/api/cases/{case_id}/connectors")
-def get_connectors(case_id: str) -> dict:
+def get_connectors(case_id: str, request: Request) -> dict:
     with open_session() as db:
         _require_case(db, case_id)
         runtime.expire_pending_approvals(db, case_id)
+        if getattr(request.state, "paired_device_token", None):
+            return _run(runtime.list_remote_connector_approvals, db, case_id)
         return _run(runtime.list_connectors, db, case_id)
 
 

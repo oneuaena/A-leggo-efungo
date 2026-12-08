@@ -70,6 +70,9 @@ export type Connector = {
   name: string;
   server_url: string;
   endpoint?: string;
+  stdio_command?: string | null;
+  stdio_args?: string[];
+  stdio_env_names?: string[];
   transport: "stdio" | "streamable_http" | "sse" | string;
   status: "registered" | "connected" | "disconnected" | "error" | string;
   scopes: string[];
@@ -348,8 +351,11 @@ export async function registerConnector(
   caseId: string,
   input: {
     name: string;
-    endpoint: string;
-    transport: "streamable_http";
+    endpoint?: string;
+    transport: "streamable_http" | "stdio";
+    stdio_command?: string;
+    stdio_args?: string[];
+    stdio_env_names?: string[];
     request_timeout_seconds?: number;
     oauth?: {
       authorization_endpoint: string;

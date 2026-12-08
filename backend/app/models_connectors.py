@@ -24,7 +24,7 @@ def _json_object() -> dict:
 
 
 class ConnectorServer(SQLModel, table=True):
-    """An explicitly registered Streamable HTTP MCP endpoint for one case."""
+    """An explicitly registered MCP server for one case."""
 
     __tablename__ = "connector_server"
     __table_args__ = (UniqueConstraint("case_id", "name", name="uq_connector_server_case_name"),)
@@ -34,6 +34,9 @@ class ConnectorServer(SQLModel, table=True):
     name: str
     transport: str = Field(default="streamable_http", index=True)
     endpoint: str
+    stdio_command: Optional[str] = None
+    stdio_args_ciphertext: Optional[str] = None
+    stdio_env_names: list = Field(default_factory=_json_list, sa_column=Column(JSON, nullable=True))
     active: bool = Field(default=True, index=True)
     request_timeout_seconds: int = 15
     oauth_enabled: bool = Field(default=False)
