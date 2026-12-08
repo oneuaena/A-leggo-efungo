@@ -51,6 +51,8 @@ export function DossierView({
   const [previewDoc, setPreviewDoc] = useState<EvidenceDetail | null>(null);
   const [deferIntake, setDeferIntake] = useState(false);
   const [dragActive, setDragActive] = useState(false);
+  const [evidenceUploadError, setEvidenceUploadError] = useState("");
+  const [supportsDirectoryPicker, setSupportsDirectoryPicker] = useState(false);
 
   // Paste text form state
   const [showTextForm, setShowTextForm] = useState(false);
@@ -71,6 +73,14 @@ export function DossierView({
   const [reviewNotes, setReviewNotes] = useState("");
   const evidenceSectionRef = useRef<HTMLElement | null>(null);
   const deliverablesSectionRef = useRef<HTMLElement | null>(null);
+  const directoryInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    const input = directoryInputRef.current;
+    if (!input) return;
+    input.setAttribute("webkitdirectory", "");
+    setSupportsDirectoryPicker("webkitdirectory" in input);
+  }, []);
 
   // Interactive compensation calculator
   const [showCalc, setShowCalc] = useState(false);
@@ -151,6 +161,21 @@ export function DossierView({
   async function handleFiles(fileList: FileList | File[]) {
     const arr = Array.from(fileList);
     if (!arr.length) return;
+    if (arr.length > 10) {
+      setEvidenceUploadError(`一次最多上传 10 份材料，当前选择了 ${arr.length} 份。请把文件夹拆成较小批次。`);
+      return;
+    }
+    const oversized = arr.find((file) => file.size > 20 * 1024 * 1024);
+    if (oversized) {
+      setEvidenceUploadError(`文件《${oversized.name}》超过单文件 20MiB 限制。`);
+      return;
+    }
+    const totalBytes = arr.reduce((total, file) => total + file.size, 0);
+    if (totalBytes > 40 * 1024 * 1024) {
+      setEvidenceUploadError("每批材料合计不能超过 40MiB。请把文件夹拆成较小批次。");
+      return;
+    }
+    setEvidenceUploadError("");
     await guard(async () => {
       await uploadEvidenceBatch(detail.id, arr, detail.status === "intake" ? deferIntake : false);
       await onRefresh();
@@ -491,7 +516,26 @@ export function DossierView({
                 }}
               />
             </label>
+            {supportsDirectoryPicker && <>
+              {" "}·{" "}
+              <button type="button" className="font-semibold text-[#1f3a5f] underline" onClick={() => directoryInputRef.current?.click()}>
+                从电脑选择文件夹
+              </button>
+            </>}
           </p>
+          <input
+            ref={directoryInputRef}
+            type="file"
+            multiple
+            accept=".pdf,.docx,.xlsx,.csv,.tsv,.txt,.md,.json,.png,.jpg,.jpeg,.tif,.tiff,.webp,.bmp,.heic,.heif"
+            className="hidden"
+            onChange={(event) => {
+              if (event.target.files?.length) void handleFiles(event.target.files);
+              event.currentTarget.value = "";
+            }}
+          />
+          <p className="mt-1 text-[10px] leading-4 text-slate-500">只读取你明确选中的文件；每批最多 10 份、合计 40MiB，不扫描其他目录。</p>
+          {evidenceUploadError && <p className="mt-2 rounded border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-left text-[11px] text-rose-800" role="alert">{evidenceUploadError}</p>}
           {detail.status === "intake" && (
             <label className="mt-2 inline-flex items-center gap-1.5 text-[11px] text-slate-500">
               <input
