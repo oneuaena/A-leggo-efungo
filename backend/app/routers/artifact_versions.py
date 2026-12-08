@@ -79,3 +79,34 @@ def create_artifact_version(case_id: str, document_kind: str, body: ArtifactEdit
             db.rollback()
             _raise_http(exc)
 
+
+
+@router.get("/{case_id}/artifacts/{document_kind}/export")
+def export_artifact(case_id: str, document_kind: str, format: str = Query(default="docx")):
+    from urllib.parse import quote
+
+    from fastapi.responses import Response
+
+    from app.services.docx_export import markdown_to_docx_bytes
+    from app.services.validation import DISCLAIMER
+
+    if format not in {"md", "docx"}:
+        raise HTTPException(400, "仅支持 md 和 docx")
+    with open_session() as db:
+        case = db.get(Case, case_id)
+        try:
+            history = history_payload(db, case, document_kind)
+            commit_snapshot(db)
+        except ArtifactServiceError as exc:
+            db.rollback()
+            _raise_http(exc)
+        title = f"{case.title}-{document_kind}"
+        content = history["current"]["content"]
+    name = quote(title.replace("/", "_").replace("\\", "_") + "." + format)
+    if format == "md":
+        data = content.encode("utf-8")
+        media = "text/markdown; charset=utf-8"
+    else:
+        data = markdown_to_docx_bytes(title, content, disclaimer=DISCLAIMER)
+        media = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    return Response(data, media_type=media, headers={"Content-Disposition": f"attachment; filename*=UTF-8''{name}"})

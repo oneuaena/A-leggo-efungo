@@ -229,6 +229,7 @@ export type CaseSearchResponse = {
 
 export type CaseAnalytics = {
   case_id: string;
+  analysis_inputs: Record<string, string | boolean>;
   case_type: string;
   employer: string | null;
   employee: string | null;

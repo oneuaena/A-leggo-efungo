@@ -221,25 +221,35 @@ async def _reply(ctx: RunContext) -> None:
 
 async def _litigation_gate(ctx: RunContext) -> None:
     from app.practice_areas import documents_for_case
-    from app.services.artifact_versions import ArtifactServiceError, save_manual_version
+    from app.message_bus import notify_user
+    from app.services.artifact_versions import ArtifactServiceError, ensure_current_version, save_manual_version
     from app.services.delivery import build_litigation_draft
 
     review = latest_task(ctx.session, ctx.case.id, ["review"])
     result = json.loads(review.output_ref) if review and review.output_ref else {}
     model_passed = result.get("passed") is True and result.get("model_decided") is True
     created = []
+    existing_draft = False
     if model_passed:
         kind = documents_for_case(ctx.case)[0]
-        content = build_litigation_draft(ctx.session, ctx.case, kind)
         try:
+            ensure_current_version(ctx.session, ctx.case, kind)
+            existing_draft = True
+        except ArtifactServiceError as exc:
+            if exc.status_code != 404:
+                raise
+            content = build_litigation_draft(ctx.session, ctx.case, kind)
             draft = save_manual_version(ctx.session, ctx.case, kind, base_version_id=None,
                                         content=content, source="dossier_draft", commit=False)
             created.append(draft["current"]["id"])
-        except ArtifactServiceError as exc:
-            if exc.status_code != 409:
-                raise
     ctx.case.status = "waiting_user"
     ctx.case.lifecycle_stage = "待人工核验"
     ctx.session.add(ctx.case)
     ctx.set_output({"passed": False, "review_model_passed": model_passed,
-                    "draft_artifact_ids": created, "needs_user": True})
+                    "draft_artifact_ids": created, "existing_draft": existing_draft, "needs_user": True})
+    message = (
+        "本轮分析已完成，请查看已有草稿与本轮材料，按需生成新版本并核验法律依据。"
+        if existing_draft else
+        "本轮分析已完成，请查看待核验事项和可用草稿，补充材料或联系律师复核。"
+    )
+    notify_user(ctx.session, ctx.case.id, message, dedupe_key=f"matter-review:{ctx.task.id}")

@@ -116,6 +116,12 @@ PROCEDURAL_DRAFT_SECTIONS = {
 DRAFT_SECTIONS: dict[str, tuple[str, ...]] = {
     **PROCEDURAL_DRAFT_SECTIONS,
     "civil_complaint": ("原告", "被告", "诉讼请求", "事实与理由", "证据和证据来源", "证人姓名和住所"),
+    "rights_action_plan": ("事项与目标", "事实与现有材料", "办理渠道", "期间与手续", "下一步行动", "风险与待核验事项"),
+    "administrative_reconsideration": ("申请人", "被申请人", "行政行为", "复议请求", "事实与理由", "证据", "送达与期限"),
+    "contract_negotiation": ("合同目标", "关键条款", "风险与分歧", "谈判建议", "待核验事项"),
+    "compliance_review": ("业务事项", "现有材料", "合规风险", "处理建议", "待核验事项"),
+    "corporate_resolution": ("公司信息", "会议及决议事项", "表决情况", "签署与程序", "待核验事项"),
+    "ip_strategy": ("权利基础", "现有材料", "保护目标", "风险与策略", "待核验事项"),
     "administrative_claim": ("申请人或原告", "行政机关", "被诉行政行为", "请求", "事实与理由", "证据"),
     "defense_statement": ("答辩人", "答辩请求", "逐条回应", "事实与理由", "证据"),
     "evidence_cross_exam": ("质证对象", "真实性", "合法性", "关联性", "证明目的回应"),

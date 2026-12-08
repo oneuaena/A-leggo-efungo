@@ -395,6 +395,12 @@ def build_litigation_draft(session: Session, case: Case, kind: str, *, round_sec
         "事实与理由": matrix, "事实核查": matrix, "现有材料": evidence_list,
         "证据": evidence_list, "证据和证据来源": evidence_list,
         "质证对象": evidence_list, "事项": plain(case.title),
+        "行政行为": plain((case.procedure_profile or {}).get("administrative_action", "")),
+        "被诉行政行为": plain((case.procedure_profile or {}).get("administrative_action", "")),
+        "行政机关": plain((case.procedure_profile or {}).get("administrative_agency", "")),
+        "送达与期限": "[待核验]",
+        "业务事项": plain(case.title), "合同目标": plain(case.title),
+        "事项与目标": plain(case.title), "事实与现有材料": evidence_list,
     }
     for heading in ("原告", "被告", "答辩人", "申请人", "申请执行人", "被执行人", "行政机关"):
         names = [plain(party["name"]) for party in parties if heading == party["role_label"]]

@@ -30,6 +30,7 @@ CASE_TYPE_LABELS = {
     "civil_family": "婚姻家事", "civil_property_consumer": "房产 / 消费",
     "administrative_litigation": "行政诉讼", "administrative_reconsideration": "行政复议",
     "enforcement": "强制执行",
+    "general_legal": "其他个人法律事务",
 }
 
 # Knowledge-base coverage states. These are surfaced to the UI verbatim.
@@ -219,6 +220,11 @@ ENFORCEMENT = _unverified_area(
     {"enforcement"}, ("enforcement_application", "evidence_cross_exam"),
 )
 
+GENERAL_LEGAL = _unverified_area(
+    "general_legal", "其他个人法律事务", "社会保障、教育、医疗、住房、隐私及其他个人权益事项。",
+    {"general_legal"}, ("matter_checklist", "compliance_review"),
+)
+
 PRACTICE_AREAS: dict[str, PracticeArea] = {
     area.slug: area
     for area in (
@@ -230,6 +236,7 @@ PRACTICE_AREAS: dict[str, PracticeArea] = {
         CIVIL_LITIGATION,
         ADMINISTRATIVE_LITIGATION,
         ENFORCEMENT,
+        GENERAL_LEGAL,
     )
 }
 
@@ -285,7 +292,7 @@ def area_for_case(case) -> PracticeArea:
 def roles_for_area(slug: str) -> tuple[PartyRole, ...]:
     if slug == "criminal_defense":
         return ("defense_counsel",)
-    if slug in {"contract_review", "corporate"}:
+    if slug in {"contract_review", "corporate", "general_legal"}:
         return ("non_litigation",)
     return ("plaintiff_applicant", "defendant_respondent", "third_party", "non_litigation")
 
@@ -302,13 +309,24 @@ def _primary_documents(case) -> tuple[str, ...]:
         if role == "plaintiff_applicant":
             return ("plan", "application", "evidence_schedule")
         return ("defense_statement", "evidence_cross_exam")
+    if role == "non_litigation":
+        if area.slug == "contract_review":
+            return ("clause_review", "contract_negotiation", "matter_checklist")
+        if area.slug == "corporate":
+            return ("matter_checklist", "compliance_review", "corporate_resolution")
+        if area.slug == "intellectual_property":
+            return ("infringement_checklist", "ip_strategy", "matter_checklist")
+        return ("rights_action_plan", "matter_checklist")
     if area is CRIMINAL_DEFENSE:
         return ("criminal_defense_outline", "evidence_cross_exam")
     if role in {"defendant_respondent", "third_party"}:
         return ("defense_statement", "evidence_cross_exam")
-    if role == "non_litigation" and area.slug in {"civil_litigation", "administrative_litigation", "enforcement"}:
-        return ("matter_checklist", "evidence_cross_exam")
-    return tuple(doc for doc in area.deliverables if doc != "defense_statement")
+    if area.slug == "administrative_litigation" and case.case_type == "administrative_reconsideration":
+        return ("administrative_reconsideration", "rights_action_plan", "evidence_cross_exam")
+    primary = tuple(doc for doc in area.deliverables if doc != "defense_statement")
+    if area.slug == "administrative_litigation":
+        return (*primary, "rights_action_plan")
+    return primary
 
 
 def documents_for_case(case) -> tuple[str, ...]:
