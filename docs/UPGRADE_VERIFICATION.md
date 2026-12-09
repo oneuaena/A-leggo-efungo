@@ -197,4 +197,4 @@
 
 - 九个领域按各自范围检索共 3622 条已核验条文。行政复议原文包含各款、各项，检索区分名称相近的复议法与实施条例。刑法底本合并修正案十二的七处修改。[法规库覆盖](LEGAL_KB_COVERAGE.md)
 - 通知支持测试发送、投递列表、重试去重和凭据脱敏。SMTP STARTTLS 与 HTTPS Webhook 使用本机协议服务验收。OAuth PKCE、OpenAI 兼容 HTTP/SSE 和手机配对 TLS 同样使用本机测试服务。生产环境的第三方账户、模型服务和公网手机还需使用实际配置验证。
-- Cloud 的 rootless Docker 下载了桌面镜像层，VFS 解包时报告空间不足。独立运行器可用 `scripts/verify_bot_desktop_e2e.sh` 验收 CUA 截图、键鼠输入、代理出网和资源清理。
+- Cloud 的 rootless Docker 下载了桌面镜像层，VFS 解包时报告空间不足。GitHub 托管运行器的 rootless Docker 启动时无法初始化 NAT。PR 运行固定桌面镜像构建，完整截图、键鼠、代理与清理验收需在已配置 rootless Docker 的可信 Linux 运行器执行 `scripts/verify_bot_desktop_e2e.sh`。配置 `aleggo-rootless` 标签后也可从默认分支手动运行同一套验收。
