@@ -27,8 +27,14 @@ jobs:
       - name: Install project and rootless Docker dependencies
         run: |
           python -m pip install -r backend/requirements.txt
+          curl --fail --silent --show-error --location https://download.docker.com/linux/ubuntu/gpg -o "$RUNNER_TEMP/docker.asc"
+          fingerprint=$(gpg --batch --show-keys --with-colons "$RUNNER_TEMP/docker.asc" | awk -F: '$1 == "fpr" && !seen++ { print $10 }')
+          test "$fingerprint" = 9DC858229FC7DD38854AE2D88D81803C0EBFCD88
+          sudo install -D -m 0644 "$RUNNER_TEMP/docker.asc" /etc/apt/keyrings/docker-aleggo.asc
+          echo 'deb [arch=amd64 signed-by=/etc/apt/keyrings/docker-aleggo.asc] https://download.docker.com/linux/ubuntu jammy stable' |
+            sudo tee /etc/apt/sources.list.d/docker-aleggo.list >/dev/null
           sudo apt-get update
-          sudo apt-get install -y docker-ce-rootless-extras uidmap slirp4netns
+          sudo apt-get install -y --no-install-recommends docker-ce-rootless-extras uidmap slirp4netns
       - name: Verify the pinned desktop image
         shell: bash
         run: |
