@@ -1,0 +1,5373 @@
+{
+  "name": "知识产权全国法规",
+  "compiled_from": [
+    "中华人民共和国著作权法",
+    "中华人民共和国专利法",
+    "中华人民共和国商标法"
+  ],
+  "note": "条文来自国家法律法规数据库官方 DOCX。收录范围以所列法规为限，未覆盖全部特别法、司法解释、历史版本和地方规则。",
+  "articles": [
+    {
+      "id": "copyright-law-1",
+      "statute": "中华人民共和国著作权法",
+      "article": "第一条",
+      "title": "第一章总则 · 第一条",
+      "text": "为保护文学、艺术和科学作品作者的著作权，以及与著作权有关的权益，鼓励有益于社会主义精神文明、物质文明建设的作品的创作和传播，促进社会主义文化和科学事业的发展与繁荣，根据宪法制定本法。",
+      "topics": [
+        "copyright-law",
+        "第一章总则"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4766bab1557",
+      "version_date": "2020-11-11",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第一章总则",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "copyright-law-2",
+      "statute": "中华人民共和国著作权法",
+      "article": "第二条",
+      "title": "第一章总则 · 第二条",
+      "text": "中国公民、法人或者非法人组织的作品，不论是否发表，依照本法享有著作权。\n外国人、无国籍人的作品根据其作者所属国或者经常居住地国同中国签订的协议或者共同参加的国际条约享有的著作权，受本法保护。\n外国人、无国籍人的作品首先在中国境内出版的，依照本法享有著作权。\n未与中国签订协议或者共同参加国际条约的国家的作者以及无国籍人的作品首次在中国参加的国际条约的成员国出版的，或者在成员国和非成员国同时出版的，受本法保护。",
+      "topics": [
+        "copyright-law",
+        "第一章总则"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4766bab1557",
+      "version_date": "2020-11-11",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第一章总则",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "copyright-law-3",
+      "statute": "中华人民共和国著作权法",
+      "article": "第三条",
+      "title": "第一章总则 · 第三条",
+      "text": "本法所称的作品，是指文学、艺术和科学领域内具有独创性并能以一定形式表现的智力成果，包括：\n（一）文字作品；\n（二）口述作品；\n（三）音乐、戏剧、曲艺、舞蹈、杂技艺术作品；\n（四）美术、建筑作品；\n（五）摄影作品；\n（六）视听作品；\n（七）工程设计图、产品设计图、地图、示意图等图形作品和模型作品；\n（八）计算机软件；\n（九）符合作品特征的其他智力成果。",
+      "topics": [
+        "copyright-law",
+        "第一章总则"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4766bab1557",
+      "version_date": "2020-11-11",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第一章总则",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "copyright-law-4",
+      "statute": "中华人民共和国著作权法",
+      "article": "第四条",
+      "title": "第一章总则 · 第四条",
+      "text": "著作权人和与著作权有关的权利人行使权利，不得违反宪法和法律，不得损害公共利益。国家对作品的出版、传播依法进行监督管理。",
+      "topics": [
+        "copyright-law",
+        "第一章总则"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4766bab1557",
+      "version_date": "2020-11-11",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第一章总则",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "copyright-law-5",
+      "statute": "中华人民共和国著作权法",
+      "article": "第五条",
+      "title": "第一章总则 · 第五条",
+      "text": "本法不适用于：\n（一）法律、法规，国家机关的决议、决定、命令和其他具有立法、行政、司法性质的文件，及其官方正式译文；\n（二）单纯事实消息；\n（三）历法、通用数表、通用表格和公式。",
+      "topics": [
+        "copyright-law",
+        "第一章总则"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4766bab1557",
+      "version_date": "2020-11-11",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第一章总则",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "copyright-law-6",
+      "statute": "中华人民共和国著作权法",
+      "article": "第六条",
+      "title": "第一章总则 · 第六条",
+      "text": "民间文学艺术作品的著作权保护办法由国务院另行规定。",
+      "topics": [
+        "copyright-law",
+        "第一章总则"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4766bab1557",
+      "version_date": "2020-11-11",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第一章总则",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "copyright-law-7",
+      "statute": "中华人民共和国著作权法",
+      "article": "第七条",
+      "title": "第一章总则 · 第七条",
+      "text": "国家著作权主管部门负责全国的著作权管理工作；县级以上地方主管著作权的部门负责本行政区域的著作权管理工作。",
+      "topics": [
+        "copyright-law",
+        "第一章总则"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4766bab1557",
+      "version_date": "2020-11-11",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第一章总则",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "copyright-law-8",
+      "statute": "中华人民共和国著作权法",
+      "article": "第八条",
+      "title": "第一章总则 · 第八条",
+      "text": "著作权人和与著作权有关的权利人可以授权著作权集体管理组织行使著作权或者与著作权有关的权利。依法设立的著作权集体管理组织是非营利法人，被授权后可以以自己的名义为著作权人和与著作权有关的权利人主张权利，并可以作为当事人进行涉及著作权或者与著作权有关的权利的诉讼、仲裁、调解活动。\n著作权集体管理组织根据授权向使用者收取使用费。使用费的收取标准由著作权集体管理组织和使用者代表协商确定，协商不成的，可以向国家著作权主管部门申请裁决，对裁决不服的，可以向人民法院提起诉讼；当事人也可以直接向人民法院提起诉讼。\n著作权集体管理组织应当将使用费的收取和转付、管理费的提取和使用、使用费的未分配部分等总体情况定期向社会公布，并应当建立权利信息查询系统，供权利人和使用者查询。国家著作权主管部门应当依法对著作权集体管理组织进行监督、管理。\n著作权集体管理组织的设立方式、权利义务、使用费的收取和分配，以及对其监督和管理等由国务院另行规定。",
+      "topics": [
+        "copyright-law",
+        "第一章总则"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4766bab1557",
+      "version_date": "2020-11-11",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第一章总则",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "copyright-law-9",
+      "statute": "中华人民共和国著作权法",
+      "article": "第九条",
+      "title": "第一节著作权人及其权利 · 第九条",
+      "text": "著作权人包括：\n（一）作者；\n（二）其他依照本法享有著作权的自然人、法人或者非法人组织。",
+      "topics": [
+        "copyright-law",
+        "第二章著作权",
+        "第一节著作权人及其权利"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4766bab1557",
+      "version_date": "2020-11-11",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第二章著作权",
+      "section": "第一节著作权人及其权利",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "copyright-law-10",
+      "statute": "中华人民共和国著作权法",
+      "article": "第十条",
+      "title": "第一节著作权人及其权利 · 第十条",
+      "text": "著作权包括下列人身权和财产权：\n（一）发表权，即决定作品是否公之于众的权利；\n（二）署名权，即表明作者身份，在作品上署名的权利；\n（三）修改权，即修改或者授权他人修改作品的权利；\n（四）保护作品完整权，即保护作品不受歪曲、篡改的权利；\n（五）复制权，即以印刷、复印、拓印、录音、录像、翻录、翻拍、数字化等方式将作品制作一份或者多份的权利；\n（六）发行权，即以出售或者赠与方式向公众提供作品的原件或者复制件的权利；\n（七）出租权，即有偿许可他人临时使用视听作品、计算机软件的原件或者复制件的权利，计算机软件不是出租的主要标的的除外；\n（八）展览权，即公开陈列美术作品、摄影作品的原件或者复制件的权利；\n（九）表演权，即公开表演作品，以及用各种手段公开播送作品的表演的权利；\n（十）放映权，即通过放映机、幻灯机等技术设备公开再现美术、摄影、视听作品等的权利；\n（十一）广播权，即以有线或者无线方式公开传播或者转播作品，以及通过扩音器或者其他传送符号、声音、图像的类似工具向公众传播广播的作品的权利，但不包括本款第十二项规定的权利；\n（十二）信息网络传播权，即以有线或者无线方式向公众提供，使公众可以在其选定的时间和地点获得作品的权利；\n（十三）摄制权，即以摄制视听作品的方法将作品固定在载体上的权利；\n（十四）改编权，即改变作品，创作出具有独创性的新作品的权利；\n（十五）翻译权，即将作品从一种语言文字转换成另一种语言文字的权利；\n（十六）汇编权，即将作品或者作品的片段通过选择或者编排，汇集成新作品的权利；\n（十七）应当由著作权人享有的其他权利。\n著作权人可以许可他人行使前款第五项至第十七项规定的权利，并依照约定或者本法有关规定获得报酬。\n著作权人可以全部或者部分转让本条第一款第五项至第十七项规定的权利，并依照约定或者本法有关规定获得报酬。",
+      "topics": [
+        "copyright-law",
+        "第二章著作权",
+        "第一节著作权人及其权利"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4766bab1557",
+      "version_date": "2020-11-11",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第二章著作权",
+      "section": "第一节著作权人及其权利",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "copyright-law-11",
+      "statute": "中华人民共和国著作权法",
+      "article": "第十一条",
+      "title": "第二节著作权归属 · 第十一条",
+      "text": "著作权属于作者，本法另有规定的除外。\n创作作品的自然人是作者。\n由法人或者非法人组织主持，代表法人或者非法人组织意志创作，并由法人或者非法人组织承担责任的作品，法人或者非法人组织视为作者。",
+      "topics": [
+        "copyright-law",
+        "第二章著作权",
+        "第二节著作权归属"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4766bab1557",
+      "version_date": "2020-11-11",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第二章著作权",
+      "section": "第二节著作权归属",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "copyright-law-12",
+      "statute": "中华人民共和国著作权法",
+      "article": "第十二条",
+      "title": "第二节著作权归属 · 第十二条",
+      "text": "在作品上署名的自然人、法人或者非法人组织为作者，且该作品上存在相应权利，但有相反证明的除外。\n作者等著作权人可以向国家著作权主管部门认定的登记机构办理作品登记。\n与著作权有关的权利参照适用前两款规定。",
+      "topics": [
+        "copyright-law",
+        "第二章著作权",
+        "第二节著作权归属"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4766bab1557",
+      "version_date": "2020-11-11",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第二章著作权",
+      "section": "第二节著作权归属",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "copyright-law-13",
+      "statute": "中华人民共和国著作权法",
+      "article": "第十三条",
+      "title": "第二节著作权归属 · 第十三条",
+      "text": "改编、翻译、注释、整理已有作品而产生的作品，其著作权由改编、翻译、注释、整理人享有，但行使著作权时不得侵犯原作品的著作权。",
+      "topics": [
+        "copyright-law",
+        "第二章著作权",
+        "第二节著作权归属"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4766bab1557",
+      "version_date": "2020-11-11",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第二章著作权",
+      "section": "第二节著作权归属",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "copyright-law-14",
+      "statute": "中华人民共和国著作权法",
+      "article": "第十四条",
+      "title": "第二节著作权归属 · 第十四条",
+      "text": "两人以上合作创作的作品，著作权由合作作者共同享有。没有参加创作的人，不能成为合作作者。\n合作作品的著作权由合作作者通过协商一致行使；不能协商一致，又无正当理由的，任何一方不得阻止他方行使除转让、许可他人专有使用、出质以外的其他权利，但是所得收益应当合理分配给所有合作作者。\n合作作品可以分割使用的，作者对各自创作的部分可以单独享有著作权，但行使著作权时不得侵犯合作作品整体的著作权。",
+      "topics": [
+        "copyright-law",
+        "第二章著作权",
+        "第二节著作权归属"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4766bab1557",
+      "version_date": "2020-11-11",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第二章著作权",
+      "section": "第二节著作权归属",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "copyright-law-15",
+      "statute": "中华人民共和国著作权法",
+      "article": "第十五条",
+      "title": "第二节著作权归属 · 第十五条",
+      "text": "汇编若干作品、作品的片段或者不构成作品的数据或者其他材料，对其内容的选择或者编排体现独创性的作品，为汇编作品，其著作权由汇编人享有，但行使著作权时，不得侵犯原作品的著作权。",
+      "topics": [
+        "copyright-law",
+        "第二章著作权",
+        "第二节著作权归属"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4766bab1557",
+      "version_date": "2020-11-11",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第二章著作权",
+      "section": "第二节著作权归属",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "copyright-law-16",
+      "statute": "中华人民共和国著作权法",
+      "article": "第十六条",
+      "title": "第二节著作权归属 · 第十六条",
+      "text": "使用改编、翻译、注释、整理、汇编已有作品而产生的作品进行出版、演出和制作录音录像制品，应当取得该作品的著作权人和原作品的著作权人许可，并支付报酬。",
+      "topics": [
+        "copyright-law",
+        "第二章著作权",
+        "第二节著作权归属"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4766bab1557",
+      "version_date": "2020-11-11",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第二章著作权",
+      "section": "第二节著作权归属",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "copyright-law-17",
+      "statute": "中华人民共和国著作权法",
+      "article": "第十七条",
+      "title": "第二节著作权归属 · 第十七条",
+      "text": "视听作品中的电影作品、电视剧作品的著作权由制作者享有，但编剧、导演、摄影、作词、作曲等作者享有署名权，并有权按照与制作者签订的合同获得报酬。\n前款规定以外的视听作品的著作权归属由当事人约定；没有约定或者约定不明确的，由制作者享有，但作者享有署名权和获得报酬的权利。\n视听作品中的剧本、音乐等可以单独使用的作品的作者有权单独行使其著作权。",
+      "topics": [
+        "copyright-law",
+        "第二章著作权",
+        "第二节著作权归属"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4766bab1557",
+      "version_date": "2020-11-11",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第二章著作权",
+      "section": "第二节著作权归属",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "copyright-law-18",
+      "statute": "中华人民共和国著作权法",
+      "article": "第十八条",
+      "title": "第二节著作权归属 · 第十八条",
+      "text": "自然人为完成法人或者非法人组织工作任务所创作的作品是职务作品，除本条第二款的规定以外，著作权由作者享有，但法人或者非法人组织有权在其业务范围内优先使用。作品完成两年内，未经单位同意，作者不得许可第三人以与单位使用的相同方式使用该作品。\n有下列情形之一的职务作品，作者享有署名权，著作权的其他权利由法人或者非法人组织享有，法人或者非法人组织可以给予作者奖励：\n（一）主要是利用法人或者非法人组织的物质技术条件创作，并由法人或者非法人组织承担责任的工程设计图、产品设计图、地图、示意图、计算机软件等职务作品；\n（二）报社、期刊社、通讯社、广播电台、电视台的工作人员创作的职务作品；\n（三）法律、行政法规规定或者合同约定著作权由法人或者非法人组织享有的职务作品。",
+      "topics": [
+        "copyright-law",
+        "第二章著作权",
+        "第二节著作权归属"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4766bab1557",
+      "version_date": "2020-11-11",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第二章著作权",
+      "section": "第二节著作权归属",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "copyright-law-19",
+      "statute": "中华人民共和国著作权法",
+      "article": "第十九条",
+      "title": "第二节著作权归属 · 第十九条",
+      "text": "受委托创作的作品，著作权的归属由委托人和受托人通过合同约定。合同未作明确约定或者没有订立合同的，著作权属于受托人。",
+      "topics": [
+        "copyright-law",
+        "第二章著作权",
+        "第二节著作权归属"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4766bab1557",
+      "version_date": "2020-11-11",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第二章著作权",
+      "section": "第二节著作权归属",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "copyright-law-20",
+      "statute": "中华人民共和国著作权法",
+      "article": "第二十条",
+      "title": "第二节著作权归属 · 第二十条",
+      "text": "作品原件所有权的转移，不改变作品著作权的归属，但美术、摄影作品原件的展览权由原件所有人享有。\n作者将未发表的美术、摄影作品的原件所有权转让给他人，受让人展览该原件不构成对作者发表权的侵犯。",
+      "topics": [
+        "copyright-law",
+        "第二章著作权",
+        "第二节著作权归属"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4766bab1557",
+      "version_date": "2020-11-11",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第二章著作权",
+      "section": "第二节著作权归属",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "copyright-law-21",
+      "statute": "中华人民共和国著作权法",
+      "article": "第二十一条",
+      "title": "第二节著作权归属 · 第二十一条",
+      "text": "著作权属于自然人的，自然人死亡后，其本法第十条第一款第五项至第十七项规定的权利在本法规定的保护期内，依法转移。\n著作权属于法人或者非法人组织的，法人或者非法人组织变更、终止后，其本法第十条第一款第五项至第十七项规定的权利在本法规定的保护期内，由承受其权利义务的法人或者非法人组织享有；没有承受其权利义务的法人或者非法人组织的，由国家享有。",
+      "topics": [
+        "copyright-law",
+        "第二章著作权",
+        "第二节著作权归属"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4766bab1557",
+      "version_date": "2020-11-11",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第二章著作权",
+      "section": "第二节著作权归属",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "copyright-law-22",
+      "statute": "中华人民共和国著作权法",
+      "article": "第二十二条",
+      "title": "第三节权利的保护期 · 第二十二条",
+      "text": "作者的署名权、修改权、保护作品完整权的保护期不受限制。",
+      "topics": [
+        "copyright-law",
+        "第二章著作权",
+        "第三节权利的保护期"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4766bab1557",
+      "version_date": "2020-11-11",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第二章著作权",
+      "section": "第三节权利的保护期",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "copyright-law-23",
+      "statute": "中华人民共和国著作权法",
+      "article": "第二十三条",
+      "title": "第三节权利的保护期 · 第二十三条",
+      "text": "自然人的作品，其发表权、本法第十条第一款第五项至第十七项规定的权利的保护期为作者终生及其死亡后五十年，截止于作者死亡后第五十年的12月31日；如果是合作作品，截止于最后死亡的作者死亡后第五十年的12月31日。\n法人或者非法人组织的作品、著作权（署名权除外）由法人或者非法人组织享有的职务作品，其发表权的保护期为五十年，截止于作品创作完成后第五十年的12月31日；本法第十条第一款第五项至第十七项规定的权利的保护期为五十年，截止于作品首次发表后第五十年的12月31日，但作品自创作完成后五十年内未发表的，本法不再保护。\n视听作品，其发表权的保护期为五十年，截止于作品创作完成后第五十年的12月31日；本法第十条第一款第五项至第十七项规定的权利的保护期为五十年，截止于作品首次发表后第五十年的12月31日，但作品自创作完成后五十年内未发表的，本法不再保护。",
+      "topics": [
+        "copyright-law",
+        "第二章著作权",
+        "第三节权利的保护期"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4766bab1557",
+      "version_date": "2020-11-11",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第二章著作权",
+      "section": "第三节权利的保护期",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "copyright-law-24",
+      "statute": "中华人民共和国著作权法",
+      "article": "第二十四条",
+      "title": "第四节权利的限制 · 第二十四条",
+      "text": "在下列情况下使用作品，可以不经著作权人许可，不向其支付报酬，但应当指明作者姓名或者名称、作品名称，并且不得影响该作品的正常使用，也不得不合理地损害著作权人的合法权益：\n（一）为个人学习、研究或者欣赏，使用他人已经发表的作品；\n（二）为介绍、评论某一作品或者说明某一问题，在作品中适当引用他人已经发表的作品；\n（三）为报道新闻，在报纸、期刊、广播电台、电视台等媒体中不可避免地再现或者引用已经发表的作品；\n（四）报纸、期刊、广播电台、电视台等媒体刊登或者播放其他报纸、期刊、广播电台、电视台等媒体已经发表的关于政治、经济、宗教问题的时事性文章，但著作权人声明不许刊登、播放的除外；\n（五）报纸、期刊、广播电台、电视台等媒体刊登或者播放在公众集会上发表的讲话，但作者声明不许刊登、播放的除外；\n（六）为学校课堂教学或者科学研究，翻译、改编、汇编、播放或者少量复制已经发表的作品，供教学或者科研人员使用，但不得出版发行；\n（七）国家机关为执行公务在合理范围内使用已经发表的作品；\n（八）图书馆、档案馆、纪念馆、博物馆、美术馆、文化馆等为陈列或者保存版本的需要，复制本馆收藏的作品；\n（九）免费表演已经发表的作品，该表演未向公众收取费用，也未向表演者支付报酬，且不以营利为目的；\n（十）对设置或者陈列在公共场所的艺术作品进行临摹、绘画、摄影、录像；\n（十一）将中国公民、法人或者非法人组织已经发表的以国家通用语言文字创作的作品翻译成少数民族语言文字作品在国内出版发行；\n（十二）以阅读障碍者能够感知的无障碍方式向其提供已经发表的作品；\n（十三）法律、行政法规规定的其他情形。\n前款规定适用于对与著作权有关的权利的限制。",
+      "topics": [
+        "copyright-law",
+        "第二章著作权",
+        "第四节权利的限制"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4766bab1557",
+      "version_date": "2020-11-11",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第二章著作权",
+      "section": "第四节权利的限制",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "copyright-law-25",
+      "statute": "中华人民共和国著作权法",
+      "article": "第二十五条",
+      "title": "第四节权利的限制 · 第二十五条",
+      "text": "为实施义务教育和国家教育规划而编写出版教科书，可以不经著作权人许可，在教科书中汇编已经发表的作品片段或者短小的文字作品、音乐作品或者单幅的美术作品、摄影作品、图形作品，但应当按照规定向著作权人支付报酬，指明作者姓名或者名称、作品名称，并且不得侵犯著作权人依照本法享有的其他权利。\n前款规定适用于对与著作权有关的权利的限制。",
+      "topics": [
+        "copyright-law",
+        "第二章著作权",
+        "第四节权利的限制"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4766bab1557",
+      "version_date": "2020-11-11",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第二章著作权",
+      "section": "第四节权利的限制",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "copyright-law-26",
+      "statute": "中华人民共和国著作权法",
+      "article": "第二十六条",
+      "title": "第三章著作权许可使用和转让合同 · 第二十六条",
+      "text": "使用他人作品应当同著作权人订立许可使用合同，本法规定可以不经许可的除外。\n许可使用合同包括下列主要内容：\n（一）许可使用的权利种类；\n（二）许可使用的权利是专有使用权或者非专有使用权；\n（三）许可使用的地域范围、期间；\n（四）付酬标准和办法；\n（五）违约责任；\n（六）双方认为需要约定的其他内容。",
+      "topics": [
+        "copyright-law",
+        "第三章著作权许可使用和转让合同"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4766bab1557",
+      "version_date": "2020-11-11",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第三章著作权许可使用和转让合同",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "copyright-law-27",
+      "statute": "中华人民共和国著作权法",
+      "article": "第二十七条",
+      "title": "第三章著作权许可使用和转让合同 · 第二十七条",
+      "text": "转让本法第十条第一款第五项至第十七项规定的权利，应当订立书面合同。\n权利转让合同包括下列主要内容：\n（一）作品的名称；\n（二）转让的权利种类、地域范围；\n（三）转让价金；\n（四）交付转让价金的日期和方式；\n（五）违约责任；\n（六）双方认为需要约定的其他内容。",
+      "topics": [
+        "copyright-law",
+        "第三章著作权许可使用和转让合同"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4766bab1557",
+      "version_date": "2020-11-11",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第三章著作权许可使用和转让合同",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "copyright-law-28",
+      "statute": "中华人民共和国著作权法",
+      "article": "第二十八条",
+      "title": "第三章著作权许可使用和转让合同 · 第二十八条",
+      "text": "以著作权中的财产权出质的，由出质人和质权人依法办理出质登记。",
+      "topics": [
+        "copyright-law",
+        "第三章著作权许可使用和转让合同"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4766bab1557",
+      "version_date": "2020-11-11",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第三章著作权许可使用和转让合同",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "copyright-law-29",
+      "statute": "中华人民共和国著作权法",
+      "article": "第二十九条",
+      "title": "第三章著作权许可使用和转让合同 · 第二十九条",
+      "text": "许可使用合同和转让合同中著作权人未明确许可、转让的权利，未经著作权人同意，另一方当事人不得行使。",
+      "topics": [
+        "copyright-law",
+        "第三章著作权许可使用和转让合同"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4766bab1557",
+      "version_date": "2020-11-11",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第三章著作权许可使用和转让合同",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "copyright-law-30",
+      "statute": "中华人民共和国著作权法",
+      "article": "第三十条",
+      "title": "第三章著作权许可使用和转让合同 · 第三十条",
+      "text": "使用作品的付酬标准可以由当事人约定，也可以按照国家著作权主管部门会同有关部门制定的付酬标准支付报酬。当事人约定不明确的，按照国家著作权主管部门会同有关部门制定的付酬标准支付报酬。",
+      "topics": [
+        "copyright-law",
+        "第三章著作权许可使用和转让合同"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4766bab1557",
+      "version_date": "2020-11-11",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第三章著作权许可使用和转让合同",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "copyright-law-31",
+      "statute": "中华人民共和国著作权法",
+      "article": "第三十一条",
+      "title": "第三章著作权许可使用和转让合同 · 第三十一条",
+      "text": "出版者、表演者、录音录像制作者、广播电台、电视台等依照本法有关规定使用他人作品的，不得侵犯作者的署名权、修改权、保护作品完整权和获得报酬的权利。",
+      "topics": [
+        "copyright-law",
+        "第三章著作权许可使用和转让合同"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4766bab1557",
+      "version_date": "2020-11-11",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第三章著作权许可使用和转让合同",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "copyright-law-32",
+      "statute": "中华人民共和国著作权法",
+      "article": "第三十二条",
+      "title": "第一节图书、报刊的出版 · 第三十二条",
+      "text": "图书出版者出版图书应当和著作权人订立出版合同，并支付报酬。",
+      "topics": [
+        "copyright-law",
+        "第四章与著作权有关的权利",
+        "第一节图书、报刊的出版"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4766bab1557",
+      "version_date": "2020-11-11",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第四章与著作权有关的权利",
+      "section": "第一节图书、报刊的出版",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "copyright-law-33",
+      "statute": "中华人民共和国著作权法",
+      "article": "第三十三条",
+      "title": "第一节图书、报刊的出版 · 第三十三条",
+      "text": "图书出版者对著作权人交付出版的作品，按照合同约定享有的专有出版权受法律保护，他人不得出版该作品。",
+      "topics": [
+        "copyright-law",
+        "第四章与著作权有关的权利",
+        "第一节图书、报刊的出版"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4766bab1557",
+      "version_date": "2020-11-11",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第四章与著作权有关的权利",
+      "section": "第一节图书、报刊的出版",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "copyright-law-34",
+      "statute": "中华人民共和国著作权法",
+      "article": "第三十四条",
+      "title": "第一节图书、报刊的出版 · 第三十四条",
+      "text": "著作权人应当按照合同约定期限交付作品。图书出版者应当按照合同约定的出版质量、期限出版图书。\n图书出版者不按照合同约定期限出版，应当依照本法第六十一条的规定承担民事责任。\n图书出版者重印、再版作品的，应当通知著作权人，并支付报酬。图书脱销后，图书出版者拒绝重印、再版的，著作权人有权终止合同。",
+      "topics": [
+        "copyright-law",
+        "第四章与著作权有关的权利",
+        "第一节图书、报刊的出版"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4766bab1557",
+      "version_date": "2020-11-11",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第四章与著作权有关的权利",
+      "section": "第一节图书、报刊的出版",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "copyright-law-35",
+      "statute": "中华人民共和国著作权法",
+      "article": "第三十五条",
+      "title": "第一节图书、报刊的出版 · 第三十五条",
+      "text": "著作权人向报社、期刊社投稿的，自稿件发出之日起十五日内未收到报社通知决定刊登的，或者自稿件发出之日起三十日内未收到期刊社通知决定刊登的，可以将同一作品向其他报社、期刊社投稿。双方另有约定的除外。\n作品刊登后，除著作权人声明不得转载、摘编的外，其他报刊可以转载或者作为文摘、资料刊登，但应当按照规定向著作权人支付报酬。",
+      "topics": [
+        "copyright-law",
+        "第四章与著作权有关的权利",
+        "第一节图书、报刊的出版"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4766bab1557",
+      "version_date": "2020-11-11",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第四章与著作权有关的权利",
+      "section": "第一节图书、报刊的出版",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "copyright-law-36",
+      "statute": "中华人民共和国著作权法",
+      "article": "第三十六条",
+      "title": "第一节图书、报刊的出版 · 第三十六条",
+      "text": "图书出版者经作者许可，可以对作品修改、删节。\n报社、期刊社可以对作品作文字性修改、删节。对内容的修改，应当经作者许可。",
+      "topics": [
+        "copyright-law",
+        "第四章与著作权有关的权利",
+        "第一节图书、报刊的出版"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4766bab1557",
+      "version_date": "2020-11-11",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第四章与著作权有关的权利",
+      "section": "第一节图书、报刊的出版",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "copyright-law-37",
+      "statute": "中华人民共和国著作权法",
+      "article": "第三十七条",
+      "title": "第一节图书、报刊的出版 · 第三十七条",
+      "text": "出版者有权许可或者禁止他人使用其出版的图书、期刊的版式设计。\n前款规定的权利的保护期为十年，截止于使用该版式设计的图书、期刊首次出版后第十年的12月31日。",
+      "topics": [
+        "copyright-law",
+        "第四章与著作权有关的权利",
+        "第一节图书、报刊的出版"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4766bab1557",
+      "version_date": "2020-11-11",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第四章与著作权有关的权利",
+      "section": "第一节图书、报刊的出版",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "copyright-law-38",
+      "statute": "中华人民共和国著作权法",
+      "article": "第三十八条",
+      "title": "第二节表演 · 第三十八条",
+      "text": "使用他人作品演出，表演者应当取得著作权人许可，并支付报酬。演出组织者组织演出，由该组织者取得著作权人许可，并支付报酬。",
+      "topics": [
+        "copyright-law",
+        "第四章与著作权有关的权利",
+        "第二节表演"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4766bab1557",
+      "version_date": "2020-11-11",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第四章与著作权有关的权利",
+      "section": "第二节表演",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "copyright-law-39",
+      "statute": "中华人民共和国著作权法",
+      "article": "第三十九条",
+      "title": "第二节表演 · 第三十九条",
+      "text": "表演者对其表演享有下列权利：\n（一）表明表演者身份；\n（二）保护表演形象不受歪曲；\n（三）许可他人从现场直播和公开传送其现场表演，并获得报酬；\n（四）许可他人录音录像，并获得报酬；\n（五）许可他人复制、发行、出租录有其表演的录音录像制品，并获得报酬；\n（六）许可他人通过信息网络向公众传播其表演，并获得报酬。\n被许可人以前款第三项至第六项规定的方式使用作品，还应当取得著作权人许可，并支付报酬。",
+      "topics": [
+        "copyright-law",
+        "第四章与著作权有关的权利",
+        "第二节表演"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4766bab1557",
+      "version_date": "2020-11-11",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第四章与著作权有关的权利",
+      "section": "第二节表演",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "copyright-law-40",
+      "statute": "中华人民共和国著作权法",
+      "article": "第四十条",
+      "title": "第二节表演 · 第四十条",
+      "text": "演员为完成本演出单位的演出任务进行的表演为职务表演，演员享有表明身份和保护表演形象不受歪曲的权利，其他权利归属由当事人约定。当事人没有约定或者约定不明确的，职务表演的权利由演出单位享有。\n职务表演的权利由演员享有的，演出单位可以在其业务范围内免费使用该表演。",
+      "topics": [
+        "copyright-law",
+        "第四章与著作权有关的权利",
+        "第二节表演"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4766bab1557",
+      "version_date": "2020-11-11",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第四章与著作权有关的权利",
+      "section": "第二节表演",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "copyright-law-41",
+      "statute": "中华人民共和国著作权法",
+      "article": "第四十一条",
+      "title": "第二节表演 · 第四十一条",
+      "text": "本法第三十九条第一款第一项、第二项规定的权利的保护期不受限制。\n本法第三十九条第一款第三项至第六项规定的权利的保护期为五十年，截止于该表演发生后第五十年的12月31日。",
+      "topics": [
+        "copyright-law",
+        "第四章与著作权有关的权利",
+        "第二节表演"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4766bab1557",
+      "version_date": "2020-11-11",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第四章与著作权有关的权利",
+      "section": "第二节表演",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "copyright-law-42",
+      "statute": "中华人民共和国著作权法",
+      "article": "第四十二条",
+      "title": "第三节录音录像 · 第四十二条",
+      "text": "录音录像制作者使用他人作品制作录音录像制品，应当取得著作权人许可，并支付报酬。\n录音制作者使用他人已经合法录制为录音制品的音乐作品制作录音制品，可以不经著作权人许可，但应当按照规定支付报酬；著作权人声明不许使用的不得使用。",
+      "topics": [
+        "copyright-law",
+        "第四章与著作权有关的权利",
+        "第三节录音录像"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4766bab1557",
+      "version_date": "2020-11-11",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第四章与著作权有关的权利",
+      "section": "第三节录音录像",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "copyright-law-43",
+      "statute": "中华人民共和国著作权法",
+      "article": "第四十三条",
+      "title": "第三节录音录像 · 第四十三条",
+      "text": "录音录像制作者制作录音录像制品，应当同表演者订立合同，并支付报酬。",
+      "topics": [
+        "copyright-law",
+        "第四章与著作权有关的权利",
+        "第三节录音录像"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4766bab1557",
+      "version_date": "2020-11-11",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第四章与著作权有关的权利",
+      "section": "第三节录音录像",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "copyright-law-44",
+      "statute": "中华人民共和国著作权法",
+      "article": "第四十四条",
+      "title": "第三节录音录像 · 第四十四条",
+      "text": "录音录像制作者对其制作的录音录像制品，享有许可他人复制、发行、出租、通过信息网络向公众传播并获得报酬的权利；权利的保护期为五十年，截止于该制品首次制作完成后第五十年的12月31日。\n被许可人复制、发行、通过信息网络向公众传播录音录像制品，应当同时取得著作权人、表演者许可，并支付报酬；被许可人出租录音录像制品，还应当取得表演者许可，并支付报酬。",
+      "topics": [
+        "copyright-law",
+        "第四章与著作权有关的权利",
+        "第三节录音录像"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4766bab1557",
+      "version_date": "2020-11-11",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第四章与著作权有关的权利",
+      "section": "第三节录音录像",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "copyright-law-45",
+      "statute": "中华人民共和国著作权法",
+      "article": "第四十五条",
+      "title": "第三节录音录像 · 第四十五条",
+      "text": "将录音制品用于有线或者无线公开传播，或者通过传送声音的技术设备向公众公开播送的，应当向录音制作者支付报酬。",
+      "topics": [
+        "copyright-law",
+        "第四章与著作权有关的权利",
+        "第三节录音录像"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4766bab1557",
+      "version_date": "2020-11-11",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第四章与著作权有关的权利",
+      "section": "第三节录音录像",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "copyright-law-46",
+      "statute": "中华人民共和国著作权法",
+      "article": "第四十六条",
+      "title": "第四节广播电台、电视台播放 · 第四十六条",
+      "text": "广播电台、电视台播放他人未发表的作品，应当取得著作权人许可，并支付报酬。\n广播电台、电视台播放他人已发表的作品，可以不经著作权人许可，但应当按照规定支付报酬。",
+      "topics": [
+        "copyright-law",
+        "第四章与著作权有关的权利",
+        "第四节广播电台、电视台播放"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4766bab1557",
+      "version_date": "2020-11-11",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第四章与著作权有关的权利",
+      "section": "第四节广播电台、电视台播放",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "copyright-law-47",
+      "statute": "中华人民共和国著作权法",
+      "article": "第四十七条",
+      "title": "第四节广播电台、电视台播放 · 第四十七条",
+      "text": "广播电台、电视台有权禁止未经其许可的下列行为：\n（一）将其播放的广播、电视以有线或者无线方式转播；\n（二）将其播放的广播、电视录制以及复制；\n（三）将其播放的广播、电视通过信息网络向公众传播。\n广播电台、电视台行使前款规定的权利，不得影响、限制或者侵害他人行使著作权或者与著作权有关的权利。\n本条第一款规定的权利的保护期为五十年，截止于该广播、电视首次播放后第五十年的12月31日。",
+      "topics": [
+        "copyright-law",
+        "第四章与著作权有关的权利",
+        "第四节广播电台、电视台播放"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4766bab1557",
+      "version_date": "2020-11-11",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第四章与著作权有关的权利",
+      "section": "第四节广播电台、电视台播放",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "copyright-law-48",
+      "statute": "中华人民共和国著作权法",
+      "article": "第四十八条",
+      "title": "第四节广播电台、电视台播放 · 第四十八条",
+      "text": "电视台播放他人的视听作品、录像制品，应当取得视听作品著作权人或者录像制作者许可，并支付报酬；播放他人的录像制品，还应当取得著作权人许可，并支付报酬。",
+      "topics": [
+        "copyright-law",
+        "第四章与著作权有关的权利",
+        "第四节广播电台、电视台播放"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4766bab1557",
+      "version_date": "2020-11-11",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第四章与著作权有关的权利",
+      "section": "第四节广播电台、电视台播放",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "copyright-law-49",
+      "statute": "中华人民共和国著作权法",
+      "article": "第四十九条",
+      "title": "第五章著作权和与著作权有关的权利的保护 · 第四十九条",
+      "text": "为保护著作权和与著作权有关的权利，权利人可以采取技术措施。\n未经权利人许可，任何组织或者个人不得故意避开或者破坏技术措施，不得以避开或者破坏技术措施为目的制造、进口或者向公众提供有关装置或者部件，不得故意为他人避开或者破坏技术措施提供技术服务。但是，法律、行政法规规定可以避开的情形除外。\n本法所称的技术措施，是指用于防止、限制未经权利人许可浏览、欣赏作品、表演、录音录像制品或者通过信息网络向公众提供作品、表演、录音录像制品的有效技术、装置或者部件。",
+      "topics": [
+        "copyright-law",
+        "第五章著作权和与著作权有关的权利的保护"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4766bab1557",
+      "version_date": "2020-11-11",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第五章著作权和与著作权有关的权利的保护",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "copyright-law-50",
+      "statute": "中华人民共和国著作权法",
+      "article": "第五十条",
+      "title": "第五章著作权和与著作权有关的权利的保护 · 第五十条",
+      "text": "下列情形可以避开技术措施，但不得向他人提供避开技术措施的技术、装置或者部件，不得侵犯权利人依法享有的其他权利：\n（一）为学校课堂教学或者科学研究，提供少量已经发表的作品，供教学或者科研人员使用，而该作品无法通过正常途径获取；\n（二）不以营利为目的，以阅读障碍者能够感知的无障碍方式向其提供已经发表的作品，而该作品无法通过正常途径获取；\n（三）国家机关依照行政、监察、司法程序执行公务；\n（四）对计算机及其系统或者网络的安全性能进行测试；\n（五）进行加密研究或者计算机软件反向工程研究。\n前款规定适用于对与著作权有关的权利的限制。",
+      "topics": [
+        "copyright-law",
+        "第五章著作权和与著作权有关的权利的保护"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4766bab1557",
+      "version_date": "2020-11-11",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第五章著作权和与著作权有关的权利的保护",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "copyright-law-51",
+      "statute": "中华人民共和国著作权法",
+      "article": "第五十一条",
+      "title": "第五章著作权和与著作权有关的权利的保护 · 第五十一条",
+      "text": "未经权利人许可，不得进行下列行为：\n（一）故意删除或者改变作品、版式设计、表演、录音录像制品或者广播、电视上的权利管理信息，但由于技术上的原因无法避免的除外；\n（二）知道或者应当知道作品、版式设计、表演、录音录像制品或者广播、电视上的权利管理信息未经许可被删除或者改变，仍然向公众提供。",
+      "topics": [
+        "copyright-law",
+        "第五章著作权和与著作权有关的权利的保护"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4766bab1557",
+      "version_date": "2020-11-11",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第五章著作权和与著作权有关的权利的保护",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "copyright-law-52",
+      "statute": "中华人民共和国著作权法",
+      "article": "第五十二条",
+      "title": "第五章著作权和与著作权有关的权利的保护 · 第五十二条",
+      "text": "有下列侵权行为的，应当根据情况，承担停止侵害、消除影响、赔礼道歉、赔偿损失等民事责任：\n（一）未经著作权人许可，发表其作品的；\n（二）未经合作作者许可，将与他人合作创作的作品当作自己单独创作的作品发表的；\n（三）没有参加创作，为谋取个人名利，在他人作品上署名的；\n（四）歪曲、篡改他人作品的；\n（五）剽窃他人作品的；\n（六）未经著作权人许可，以展览、摄制视听作品的方法使用作品，或者以改编、翻译、注释等方式使用作品的，本法另有规定的除外；\n（七）使用他人作品，应当支付报酬而未支付的；\n（八）未经视听作品、计算机软件、录音录像制品的著作权人、表演者或者录音录像制作者许可，出租其作品或者录音录像制品的原件或者复制件的，本法另有规定的除外；\n（九）未经出版者许可，使用其出版的图书、期刊的版式设计的；\n（十）未经表演者许可，从现场直播或者公开传送其现场表演，或者录制其表演的；\n（十一）其他侵犯著作权以及与著作权有关的权利的行为。",
+      "topics": [
+        "copyright-law",
+        "第五章著作权和与著作权有关的权利的保护"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4766bab1557",
+      "version_date": "2020-11-11",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第五章著作权和与著作权有关的权利的保护",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "copyright-law-53",
+      "statute": "中华人民共和国著作权法",
+      "article": "第五十三条",
+      "title": "第五章著作权和与著作权有关的权利的保护 · 第五十三条",
+      "text": "有下列侵权行为的，应当根据情况，承担本法第五十二条规定的民事责任；侵权行为同时损害公共利益的，由主管著作权的部门责令停止侵权行为，予以警告，没收违法所得，没收、无害化销毁处理侵权复制品以及主要用于制作侵权复制品的材料、工具、设备等，违法经营额五万元以上的，可以并处违法经营额一倍以上五倍以下的罚款；没有违法经营额、违法经营额难以计算或者不足五万元的，可以并处二十五万元以下的罚款；构成犯罪的，依法追究刑事责任：\n（一）未经著作权人许可，复制、发行、表演、放映、广播、汇编、通过信息网络向公众传播其作品的，本法另有规定的除外；\n（二）出版他人享有专有出版权的图书的；\n（三）未经表演者许可，复制、发行录有其表演的录音录像制品，或者通过信息网络向公众传播其表演的，本法另有规定的除外；\n（四）未经录音录像制作者许可，复制、发行、通过信息网络向公众传播其制作的录音录像制品的，本法另有规定的除外；\n（五）未经许可，播放、复制或者通过信息网络向公众传播广播、电视的，本法另有规定的除外；\n（六）未经著作权人或者与著作权有关的权利人许可，故意避开或者破坏技术措施的，故意制造、进口或者向他人提供主要用于避开、破坏技术措施的装置或者部件的，或者故意为他人避开或者破坏技术措施提供技术服务的，法律、行政法规另有规定的除外；\n（七）未经著作权人或者与著作权有关的权利人许可，故意删除或者改变作品、版式设计、表演、录音录像制品或者广播、电视上的权利管理信息的，知道或者应当知道作品、版式设计、表演、录音录像制品或者广播、电视上的权利管理信息未经许可被删除或者改变，仍然向公众提供的，法律、行政法规另有规定的除外；\n（八）制作、出售假冒他人署名的作品的。",
+      "topics": [
+        "copyright-law",
+        "第五章著作权和与著作权有关的权利的保护"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4766bab1557",
+      "version_date": "2020-11-11",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第五章著作权和与著作权有关的权利的保护",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "copyright-law-54",
+      "statute": "中华人民共和国著作权法",
+      "article": "第五十四条",
+      "title": "第五章著作权和与著作权有关的权利的保护 · 第五十四条",
+      "text": "侵犯著作权或者与著作权有关的权利的，侵权人应当按照权利人因此受到的实际损失或者侵权人的违法所得给予赔偿；权利人的实际损失或者侵权人的违法所得难以计算的，可以参照该权利使用费给予赔偿。对故意侵犯著作权或者与著作权有关的权利，情节严重的，可以在按照上述方法确定数额的一倍以上五倍以下给予赔偿。\n权利人的实际损失、侵权人的违法所得、权利使用费难以计算的，由人民法院根据侵权行为的情节，判决给予五百元以上五百万元以下的赔偿。\n赔偿数额还应当包括权利人为制止侵权行为所支付的合理开支。\n人民法院为确定赔偿数额，在权利人已经尽了必要举证责任，而与侵权行为相关的账簿、资料等主要由侵权人掌握的，可以责令侵权人提供与侵权行为相关的账簿、资料等；侵权人不提供，或者提供虚假的账簿、资料等的，人民法院可以参考权利人的主张和提供的证据确定赔偿数额。\n人民法院审理著作权纠纷案件，应权利人请求，对侵权复制品，除特殊情况外，责令销毁；对主要用于制造侵权复制品的材料、工具、设备等，责令销毁，且不予补偿；或者在特殊情况下，责令禁止前述材料、工具、设备等进入商业渠道，且不予补偿。",
+      "topics": [
+        "copyright-law",
+        "第五章著作权和与著作权有关的权利的保护"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4766bab1557",
+      "version_date": "2020-11-11",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第五章著作权和与著作权有关的权利的保护",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "copyright-law-55",
+      "statute": "中华人民共和国著作权法",
+      "article": "第五十五条",
+      "title": "第五章著作权和与著作权有关的权利的保护 · 第五十五条",
+      "text": "主管著作权的部门对涉嫌侵犯著作权和与著作权有关的权利的行为进行查处时，可以询问有关当事人，调查与涉嫌违法行为有关的情况；对当事人涉嫌违法行为的场所和物品实施现场检查；查阅、复制与涉嫌违法行为有关的合同、发票、账簿以及其他有关资料；对于涉嫌违法行为的场所和物品，可以查封或者扣押。\n主管著作权的部门依法行使前款规定的职权时，当事人应当予以协助、配合，不得拒绝、阻挠。",
+      "topics": [
+        "copyright-law",
+        "第五章著作权和与著作权有关的权利的保护"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4766bab1557",
+      "version_date": "2020-11-11",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第五章著作权和与著作权有关的权利的保护",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "copyright-law-56",
+      "statute": "中华人民共和国著作权法",
+      "article": "第五十六条",
+      "title": "第五章著作权和与著作权有关的权利的保护 · 第五十六条",
+      "text": "著作权人或者与著作权有关的权利人有证据证明他人正在实施或者即将实施侵犯其权利、妨碍其实现权利的行为，如不及时制止将会使其合法权益受到难以弥补的损害的，可以在起诉前依法向人民法院申请采取财产保全、责令作出一定行为或者禁止作出一定行为等措施。",
+      "topics": [
+        "copyright-law",
+        "第五章著作权和与著作权有关的权利的保护"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4766bab1557",
+      "version_date": "2020-11-11",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第五章著作权和与著作权有关的权利的保护",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "copyright-law-57",
+      "statute": "中华人民共和国著作权法",
+      "article": "第五十七条",
+      "title": "第五章著作权和与著作权有关的权利的保护 · 第五十七条",
+      "text": "为制止侵权行为，在证据可能灭失或者以后难以取得的情况下，著作权人或者与著作权有关的权利人可以在起诉前依法向人民法院申请保全证据。",
+      "topics": [
+        "copyright-law",
+        "第五章著作权和与著作权有关的权利的保护"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4766bab1557",
+      "version_date": "2020-11-11",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第五章著作权和与著作权有关的权利的保护",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "copyright-law-58",
+      "statute": "中华人民共和国著作权法",
+      "article": "第五十八条",
+      "title": "第五章著作权和与著作权有关的权利的保护 · 第五十八条",
+      "text": "人民法院审理案件，对于侵犯著作权或者与著作权有关的权利的，可以没收违法所得、侵权复制品以及进行违法活动的财物。",
+      "topics": [
+        "copyright-law",
+        "第五章著作权和与著作权有关的权利的保护"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4766bab1557",
+      "version_date": "2020-11-11",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第五章著作权和与著作权有关的权利的保护",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "copyright-law-59",
+      "statute": "中华人民共和国著作权法",
+      "article": "第五十九条",
+      "title": "第五章著作权和与著作权有关的权利的保护 · 第五十九条",
+      "text": "复制品的出版者、制作者不能证明其出版、制作有合法授权的，复制品的发行者或者视听作品、计算机软件、录音录像制品的复制品的出租者不能证明其发行、出租的复制品有合法来源的，应当承担法律责任。\n在诉讼程序中，被诉侵权人主张其不承担侵权责任的，应当提供证据证明已经取得权利人的许可，或者具有本法规定的不经权利人许可而可以使用的情形。",
+      "topics": [
+        "copyright-law",
+        "第五章著作权和与著作权有关的权利的保护"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4766bab1557",
+      "version_date": "2020-11-11",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第五章著作权和与著作权有关的权利的保护",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "copyright-law-60",
+      "statute": "中华人民共和国著作权法",
+      "article": "第六十条",
+      "title": "第五章著作权和与著作权有关的权利的保护 · 第六十条",
+      "text": "著作权纠纷可以调解，也可以根据当事人达成的书面仲裁协议或者著作权合同中的仲裁条款，向仲裁机构申请仲裁。\n当事人没有书面仲裁协议，也没有在著作权合同中订立仲裁条款的，可以直接向人民法院起诉。",
+      "topics": [
+        "copyright-law",
+        "第五章著作权和与著作权有关的权利的保护"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4766bab1557",
+      "version_date": "2020-11-11",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第五章著作权和与著作权有关的权利的保护",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "copyright-law-61",
+      "statute": "中华人民共和国著作权法",
+      "article": "第六十一条",
+      "title": "第五章著作权和与著作权有关的权利的保护 · 第六十一条",
+      "text": "当事人因不履行合同义务或者履行合同义务不符合约定而承担民事责任，以及当事人行使诉讼权利、申请保全等，适用有关法律的规定。",
+      "topics": [
+        "copyright-law",
+        "第五章著作权和与著作权有关的权利的保护"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4766bab1557",
+      "version_date": "2020-11-11",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第五章著作权和与著作权有关的权利的保护",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "copyright-law-62",
+      "statute": "中华人民共和国著作权法",
+      "article": "第六十二条",
+      "title": "第六章附则 · 第六十二条",
+      "text": "本法所称的著作权即版权。",
+      "topics": [
+        "copyright-law",
+        "第六章附则"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4766bab1557",
+      "version_date": "2020-11-11",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第六章附则",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "copyright-law-63",
+      "statute": "中华人民共和国著作权法",
+      "article": "第六十三条",
+      "title": "第六章附则 · 第六十三条",
+      "text": "本法第二条所称的出版，指作品的复制、发行。",
+      "topics": [
+        "copyright-law",
+        "第六章附则"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4766bab1557",
+      "version_date": "2020-11-11",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第六章附则",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "copyright-law-64",
+      "statute": "中华人民共和国著作权法",
+      "article": "第六十四条",
+      "title": "第六章附则 · 第六十四条",
+      "text": "计算机软件、信息网络传播权的保护办法由国务院另行规定。",
+      "topics": [
+        "copyright-law",
+        "第六章附则"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4766bab1557",
+      "version_date": "2020-11-11",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第六章附则",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "copyright-law-65",
+      "statute": "中华人民共和国著作权法",
+      "article": "第六十五条",
+      "title": "第六章附则 · 第六十五条",
+      "text": "摄影作品，其发表权、本法第十条第一款第五项至第十七项规定的权利的保护期在2021年6月1日前已经届满，但依据本法第二十三条第一款的规定仍在保护期内的，不再保护。",
+      "topics": [
+        "copyright-law",
+        "第六章附则"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4766bab1557",
+      "version_date": "2020-11-11",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第六章附则",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "copyright-law-66",
+      "statute": "中华人民共和国著作权法",
+      "article": "第六十六条",
+      "title": "第六章附则 · 第六十六条",
+      "text": "本法规定的著作权人和出版者、表演者、录音录像制作者、广播电台、电视台的权利，在本法施行之日尚未超过本法规定的保护期的，依照本法予以保护。\n本法施行前发生的侵权或者违约行为，依照侵权或者违约行为发生时的有关规定处理。",
+      "topics": [
+        "copyright-law",
+        "第六章附则"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4766bab1557",
+      "version_date": "2020-11-11",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第六章附则",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "copyright-law-67",
+      "statute": "中华人民共和国著作权法",
+      "article": "第六十七条",
+      "title": "第六章附则 · 第六十七条",
+      "text": "本法自1991年6月1日起施行。",
+      "topics": [
+        "copyright-law",
+        "第六章附则"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4766bab1557",
+      "version_date": "2020-11-11",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第六章附则",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "patent-law-1",
+      "statute": "中华人民共和国专利法",
+      "article": "第一条",
+      "title": "第一章总则 · 第一条",
+      "text": "为了保护专利权人的合法权益，鼓励发明创造，推动发明创造的应用，提高创新能力，促进科学技术进步和经济社会发展，制定本法。",
+      "topics": [
+        "patent-law",
+        "第一章总则"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4651cbd1547",
+      "version_date": "2020-10-17",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第一章总则",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "patent-law-2",
+      "statute": "中华人民共和国专利法",
+      "article": "第二条",
+      "title": "第一章总则 · 第二条",
+      "text": "本法所称的发明创造是指发明、实用新型和外观设计。\n发明，是指对产品、方法或者其改进所提出的新的技术方案。\n实用新型，是指对产品的形状、构造或者其结合所提出的适于实用的新的技术方案。\n外观设计，是指对产品的整体或者局部的形状、图案或者其结合以及色彩与形状、图案的结合所作出的富有美感并适于工业应用的新设计。",
+      "topics": [
+        "patent-law",
+        "第一章总则"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4651cbd1547",
+      "version_date": "2020-10-17",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第一章总则",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "patent-law-3",
+      "statute": "中华人民共和国专利法",
+      "article": "第三条",
+      "title": "第一章总则 · 第三条",
+      "text": "国务院专利行政部门负责管理全国的专利工作；统一受理和审查专利申请，依法授予专利权。\n省、自治区、直辖市人民政府管理专利工作的部门负责本行政区域内的专利管理工作。",
+      "topics": [
+        "patent-law",
+        "第一章总则"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4651cbd1547",
+      "version_date": "2020-10-17",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第一章总则",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "patent-law-4",
+      "statute": "中华人民共和国专利法",
+      "article": "第四条",
+      "title": "第一章总则 · 第四条",
+      "text": "申请专利的发明创造涉及国家安全或者重大利益需要保密的，按照国家有关规定办理。",
+      "topics": [
+        "patent-law",
+        "第一章总则"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4651cbd1547",
+      "version_date": "2020-10-17",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第一章总则",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "patent-law-5",
+      "statute": "中华人民共和国专利法",
+      "article": "第五条",
+      "title": "第一章总则 · 第五条",
+      "text": "对违反法律、社会公德或者妨害公共利益的发明创造，不授予专利权。\n对违反法律、行政法规的规定获取或者利用遗传资源，并依赖该遗传资源完成的发明创造，不授予专利权。",
+      "topics": [
+        "patent-law",
+        "第一章总则"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4651cbd1547",
+      "version_date": "2020-10-17",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第一章总则",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "patent-law-6",
+      "statute": "中华人民共和国专利法",
+      "article": "第六条",
+      "title": "第一章总则 · 第六条",
+      "text": "执行本单位的任务或者主要是利用本单位的物质技术条件所完成的发明创造为职务发明创造。职务发明创造申请专利的权利属于该单位，申请被批准后，该单位为专利权人。该单位可以依法处置其职务发明创造申请专利的权利和专利权，促进相关发明创造的实施和运用。\n非职务发明创造，申请专利的权利属于发明人或者设计人；申请被批准后，该发明人或者设计人为专利权人。\n利用本单位的物质技术条件所完成的发明创造，单位与发明人或者设计人订有合同，对申请专利的权利和专利权的归属作出约定的，从其约定。",
+      "topics": [
+        "patent-law",
+        "第一章总则"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4651cbd1547",
+      "version_date": "2020-10-17",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第一章总则",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "patent-law-7",
+      "statute": "中华人民共和国专利法",
+      "article": "第七条",
+      "title": "第一章总则 · 第七条",
+      "text": "对发明人或者设计人的非职务发明创造专利申请，任何单位或者个人不得压制。",
+      "topics": [
+        "patent-law",
+        "第一章总则"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4651cbd1547",
+      "version_date": "2020-10-17",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第一章总则",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "patent-law-8",
+      "statute": "中华人民共和国专利法",
+      "article": "第八条",
+      "title": "第一章总则 · 第八条",
+      "text": "两个以上单位或者个人合作完成的发明创造、一个单位或者个人接受其他单位或者个人委托所完成的发明创造，除另有协议的以外，申请专利的权利属于完成或者共同完成的单位或者个人；申请被批准后，申请的单位或者个人为专利权人。",
+      "topics": [
+        "patent-law",
+        "第一章总则"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4651cbd1547",
+      "version_date": "2020-10-17",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第一章总则",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "patent-law-9",
+      "statute": "中华人民共和国专利法",
+      "article": "第九条",
+      "title": "第一章总则 · 第九条",
+      "text": "同样的发明创造只能授予一项专利权。但是，同一申请人同日对同样的发明创造既申请实用新型专利又申请发明专利，先获得的实用新型专利权尚未终止，且申请人声明放弃该实用新型专利权的，可以授予发明专利权。\n两个以上的申请人分别就同样的发明创造申请专利的，专利权授予最先申请的人。",
+      "topics": [
+        "patent-law",
+        "第一章总则"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4651cbd1547",
+      "version_date": "2020-10-17",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第一章总则",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "patent-law-10",
+      "statute": "中华人民共和国专利法",
+      "article": "第十条",
+      "title": "第一章总则 · 第十条",
+      "text": "专利申请权和专利权可以转让。\n中国单位或者个人向外国人、外国企业或者外国其他组织转让专利申请权或者专利权的，应当依照有关法律、行政法规的规定办理手续。\n转让专利申请权或者专利权的，当事人应当订立书面合同，并向国务院专利行政部门登记，由国务院专利行政部门予以公告。专利申请权或者专利权的转让自登记之日起生效。",
+      "topics": [
+        "patent-law",
+        "第一章总则"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4651cbd1547",
+      "version_date": "2020-10-17",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第一章总则",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "patent-law-11",
+      "statute": "中华人民共和国专利法",
+      "article": "第十一条",
+      "title": "第一章总则 · 第十一条",
+      "text": "发明和实用新型专利权被授予后，除本法另有规定的以外，任何单位或者个人未经专利权人许可，都不得实施其专利，即不得为生产经营目的制造、使用、许诺销售、销售、进口其专利产品，或者使用其专利方法以及使用、许诺销售、销售、进口依照该专利方法直接获得的产品。\n外观设计专利权被授予后，任何单位或者个人未经专利权人许可，都不得实施其专利，即不得为生产经营目的制造、许诺销售、销售、进口其外观设计专利产品。",
+      "topics": [
+        "patent-law",
+        "第一章总则"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4651cbd1547",
+      "version_date": "2020-10-17",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第一章总则",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "patent-law-12",
+      "statute": "中华人民共和国专利法",
+      "article": "第十二条",
+      "title": "第一章总则 · 第十二条",
+      "text": "任何单位或者个人实施他人专利的，应当与专利权人订立实施许可合同，向专利权人支付专利使用费。被许可人无权允许合同规定以外的任何单位或者个人实施该专利。",
+      "topics": [
+        "patent-law",
+        "第一章总则"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4651cbd1547",
+      "version_date": "2020-10-17",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第一章总则",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "patent-law-13",
+      "statute": "中华人民共和国专利法",
+      "article": "第十三条",
+      "title": "第一章总则 · 第十三条",
+      "text": "发明专利申请公布后，申请人可以要求实施其发明的单位或者个人支付适当的费用。",
+      "topics": [
+        "patent-law",
+        "第一章总则"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4651cbd1547",
+      "version_date": "2020-10-17",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第一章总则",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "patent-law-14",
+      "statute": "中华人民共和国专利法",
+      "article": "第十四条",
+      "title": "第一章总则 · 第十四条",
+      "text": "专利申请权或者专利权的共有人对权利的行使有约定的，从其约定。没有约定的，共有人可以单独实施或者以普通许可方式许可他人实施该专利；许可他人实施该专利的，收取的使用费应当在共有人之间分配。\n除前款规定的情形外，行使共有的专利申请权或者专利权应当取得全体共有人的同意。",
+      "topics": [
+        "patent-law",
+        "第一章总则"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4651cbd1547",
+      "version_date": "2020-10-17",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第一章总则",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "patent-law-15",
+      "statute": "中华人民共和国专利法",
+      "article": "第十五条",
+      "title": "第一章总则 · 第十五条",
+      "text": "被授予专利权的单位应当对职务发明创造的发明人或者设计人给予奖励；发明创造专利实施后，根据其推广应用的范围和取得的经济效益，对发明人或者设计人给予合理的报酬。\n国家鼓励被授予专利权的单位实行产权激励，采取股权、期权、分红等方式，使发明人或者设计人合理分享创新收益。",
+      "topics": [
+        "patent-law",
+        "第一章总则"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4651cbd1547",
+      "version_date": "2020-10-17",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第一章总则",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "patent-law-16",
+      "statute": "中华人民共和国专利法",
+      "article": "第十六条",
+      "title": "第一章总则 · 第十六条",
+      "text": "发明人或者设计人有权在专利文件中写明自己是发明人或者设计人。\n专利权人有权在其专利产品或者该产品的包装上标明专利标识。",
+      "topics": [
+        "patent-law",
+        "第一章总则"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4651cbd1547",
+      "version_date": "2020-10-17",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第一章总则",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "patent-law-17",
+      "statute": "中华人民共和国专利法",
+      "article": "第十七条",
+      "title": "第一章总则 · 第十七条",
+      "text": "在中国没有经常居所或者营业所的外国人、外国企业或者外国其他组织在中国申请专利的，依照其所属国同中国签订的协议或者共同参加的国际条约，或者依照互惠原则，根据本法办理。",
+      "topics": [
+        "patent-law",
+        "第一章总则"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4651cbd1547",
+      "version_date": "2020-10-17",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第一章总则",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "patent-law-18",
+      "statute": "中华人民共和国专利法",
+      "article": "第十八条",
+      "title": "第一章总则 · 第十八条",
+      "text": "在中国没有经常居所或者营业所的外国人、外国企业或者外国其他组织在中国申请专利和办理其他专利事务的，应当委托依法设立的专利代理机构办理。\n中国单位或者个人在国内申请专利和办理其他专利事务的，可以委托依法设立的专利代理机构办理。\n专利代理机构应当遵守法律、行政法规，按照被代理人的委托办理专利申请或者其他专利事务；对被代理人发明创造的内容，除专利申请已经公布或者公告的以外，负有保密责任。专利代理机构的具体管理办法由国务院规定。",
+      "topics": [
+        "patent-law",
+        "第一章总则"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4651cbd1547",
+      "version_date": "2020-10-17",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第一章总则",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "patent-law-19",
+      "statute": "中华人民共和国专利法",
+      "article": "第十九条",
+      "title": "第一章总则 · 第十九条",
+      "text": "任何单位或者个人将在中国完成的发明或者实用新型向外国申请专利的，应当事先报经国务院专利行政部门进行保密审查。保密审查的程序、期限等按照国务院的规定执行。\n中国单位或者个人可以根据中华人民共和国参加的有关国际条约提出专利国际申请。申请人提出专利国际申请的，应当遵守前款规定。\n国务院专利行政部门依照中华人民共和国参加的有关国际条约、本法和国务院有关规定处理专利国际申请。\n对违反本条第一款规定向外国申请专利的发明或者实用新型，在中国申请专利的，不授予专利权。",
+      "topics": [
+        "patent-law",
+        "第一章总则"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4651cbd1547",
+      "version_date": "2020-10-17",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第一章总则",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "patent-law-20",
+      "statute": "中华人民共和国专利法",
+      "article": "第二十条",
+      "title": "第一章总则 · 第二十条",
+      "text": "申请专利和行使专利权应当遵循诚实信用原则。不得滥用专利权损害公共利益或者他人合法权益。\n滥用专利权，排除或者限制竞争，构成垄断行为的，依照《中华人民共和国反垄断法》处理。",
+      "topics": [
+        "patent-law",
+        "第一章总则"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4651cbd1547",
+      "version_date": "2020-10-17",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第一章总则",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "patent-law-21",
+      "statute": "中华人民共和国专利法",
+      "article": "第二十一条",
+      "title": "第一章总则 · 第二十一条",
+      "text": "国务院专利行政部门应当按照客观、公正、准确、及时的要求，依法处理有关专利的申请和请求。\n国务院专利行政部门应当加强专利信息公共服务体系建设，完整、准确、及时发布专利信息，提供专利基础数据，定期出版专利公报，促进专利信息传播与利用。\n在专利申请公布或者公告前，国务院专利行政部门的工作人员及有关人员对其内容负有保密责任。",
+      "topics": [
+        "patent-law",
+        "第一章总则"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4651cbd1547",
+      "version_date": "2020-10-17",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第一章总则",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "patent-law-22",
+      "statute": "中华人民共和国专利法",
+      "article": "第二十二条",
+      "title": "第二章授予专利权的条件 · 第二十二条",
+      "text": "授予专利权的发明和实用新型，应当具备新颖性、创造性和实用性。\n新颖性，是指该发明或者实用新型不属于现有技术；也没有任何单位或者个人就同样的发明或者实用新型在申请日以前向国务院专利行政部门提出过申请，并记载在申请日以后公布的专利申请文件或者公告的专利文件中。\n创造性，是指与现有技术相比，该发明具有突出的实质性特点和显著的进步，该实用新型具有实质性特点和进步。\n实用性，是指该发明或者实用新型能够制造或者使用，并且能够产生积极效果。\n本法所称现有技术，是指申请日以前在国内外为公众所知的技术。",
+      "topics": [
+        "patent-law",
+        "第二章授予专利权的条件"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4651cbd1547",
+      "version_date": "2020-10-17",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第二章授予专利权的条件",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "patent-law-23",
+      "statute": "中华人民共和国专利法",
+      "article": "第二十三条",
+      "title": "第二章授予专利权的条件 · 第二十三条",
+      "text": "授予专利权的外观设计，应当不属于现有设计；也没有任何单位或者个人就同样的外观设计在申请日以前向国务院专利行政部门提出过申请，并记载在申请日以后公告的专利文件中。\n授予专利权的外观设计与现有设计或者现有设计特征的组合相比，应当具有明显区别。\n授予专利权的外观设计不得与他人在申请日以前已经取得的合法权利相冲突。\n本法所称现有设计，是指申请日以前在国内外为公众所知的设计。",
+      "topics": [
+        "patent-law",
+        "第二章授予专利权的条件"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4651cbd1547",
+      "version_date": "2020-10-17",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第二章授予专利权的条件",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "patent-law-24",
+      "statute": "中华人民共和国专利法",
+      "article": "第二十四条",
+      "title": "第二章授予专利权的条件 · 第二十四条",
+      "text": "申请专利的发明创造在申请日以前六个月内，有下列情形之一的，不丧失新颖性：\n（一）在国家出现紧急状态或者非常情况时，为公共利益目的首次公开的；\n（二）在中国政府主办或者承认的国际展览会上首次展出的；\n（三）在规定的学术会议或者技术会议上首次发表的；\n（四）他人未经申请人同意而泄露其内容的。",
+      "topics": [
+        "patent-law",
+        "第二章授予专利权的条件"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4651cbd1547",
+      "version_date": "2020-10-17",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第二章授予专利权的条件",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "patent-law-25",
+      "statute": "中华人民共和国专利法",
+      "article": "第二十五条",
+      "title": "第二章授予专利权的条件 · 第二十五条",
+      "text": "对下列各项，不授予专利权：\n（一）科学发现；\n（二）智力活动的规则和方法；\n（三）疾病的诊断和治疗方法；\n（四）动物和植物品种；\n（五）原子核变换方法以及用原子核变换方法获得的物质；\n（六）对平面印刷品的图案、色彩或者二者的结合作出的主要起标识作用的设计。\n对前款第（四）项所列产品的生产方法，可以依照本法规定授予专利权。",
+      "topics": [
+        "patent-law",
+        "第二章授予专利权的条件"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4651cbd1547",
+      "version_date": "2020-10-17",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第二章授予专利权的条件",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "patent-law-26",
+      "statute": "中华人民共和国专利法",
+      "article": "第二十六条",
+      "title": "第三章专利的申请 · 第二十六条",
+      "text": "申请发明或者实用新型专利的，应当提交请求书、说明书及其摘要和权利要求书等文件。\n请求书应当写明发明或者实用新型的名称，发明人的姓名，申请人姓名或者名称、地址，以及其他事项。\n说明书应当对发明或者实用新型作出清楚、完整的说明，以所属技术领域的技术人员能够实现为准；必要的时候，应当有附图。摘要应当简要说明发明或者实用新型的技术要点。\n权利要求书应当以说明书为依据，清楚、简要地限定要求专利保护的范围。\n依赖遗传资源完成的发明创造，申请人应当在专利申请文件中说明该遗传资源的直接来源和原始来源；申请人无法说明原始来源的，应当陈述理由。",
+      "topics": [
+        "patent-law",
+        "第三章专利的申请"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4651cbd1547",
+      "version_date": "2020-10-17",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第三章专利的申请",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "patent-law-27",
+      "statute": "中华人民共和国专利法",
+      "article": "第二十七条",
+      "title": "第三章专利的申请 · 第二十七条",
+      "text": "申请外观设计专利的，应当提交请求书、该外观设计的图片或者照片以及对该外观设计的简要说明等文件。\n申请人提交的有关图片或者照片应当清楚地显示要求专利保护的产品的外观设计。",
+      "topics": [
+        "patent-law",
+        "第三章专利的申请"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4651cbd1547",
+      "version_date": "2020-10-17",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第三章专利的申请",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "patent-law-28",
+      "statute": "中华人民共和国专利法",
+      "article": "第二十八条",
+      "title": "第三章专利的申请 · 第二十八条",
+      "text": "国务院专利行政部门收到专利申请文件之日为申请日。如果申请文件是邮寄的，以寄出的邮戳日为申请日。",
+      "topics": [
+        "patent-law",
+        "第三章专利的申请"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4651cbd1547",
+      "version_date": "2020-10-17",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第三章专利的申请",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "patent-law-29",
+      "statute": "中华人民共和国专利法",
+      "article": "第二十九条",
+      "title": "第三章专利的申请 · 第二十九条",
+      "text": "申请人自发明或者实用新型在外国第一次提出专利申请之日起十二个月内，或者自外观设计在外国第一次提出专利申请之日起六个月内，又在中国就相同主题提出专利申请的，依照该外国同中国签订的协议或者共同参加的国际条约，或者依照相互承认优先权的原则，可以享有优先权。\n申请人自发明或者实用新型在中国第一次提出专利申请之日起十二个月内，或者自外观设计在中国第一次提出专利申请之日起六个月内，又向国务院专利行政部门就相同主题提出专利申请的，可以享有优先权。",
+      "topics": [
+        "patent-law",
+        "第三章专利的申请"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4651cbd1547",
+      "version_date": "2020-10-17",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第三章专利的申请",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "patent-law-30",
+      "statute": "中华人民共和国专利法",
+      "article": "第三十条",
+      "title": "第三章专利的申请 · 第三十条",
+      "text": "申请人要求发明、实用新型专利优先权的，应当在申请的时候提出书面声明，并且在第一次提出申请之日起十六个月内，提交第一次提出的专利申请文件的副本。\n申请人要求外观设计专利优先权的，应当在申请的时候提出书面声明，并且在三个月内提交第一次提出的专利申请文件的副本。\n申请人未提出书面声明或者逾期未提交专利申请文件副本的，视为未要求优先权。",
+      "topics": [
+        "patent-law",
+        "第三章专利的申请"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4651cbd1547",
+      "version_date": "2020-10-17",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第三章专利的申请",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "patent-law-31",
+      "statute": "中华人民共和国专利法",
+      "article": "第三十一条",
+      "title": "第三章专利的申请 · 第三十一条",
+      "text": "一件发明或者实用新型专利申请应当限于一项发明或者实用新型。属于一个总的发明构思的两项以上的发明或者实用新型，可以作为一件申请提出。\n一件外观设计专利申请应当限于一项外观设计。同一产品两项以上的相似外观设计，或者用于同一类别并且成套出售或者使用的产品的两项以上外观设计，可以作为一件申请提出。",
+      "topics": [
+        "patent-law",
+        "第三章专利的申请"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4651cbd1547",
+      "version_date": "2020-10-17",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第三章专利的申请",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "patent-law-32",
+      "statute": "中华人民共和国专利法",
+      "article": "第三十二条",
+      "title": "第三章专利的申请 · 第三十二条",
+      "text": "申请人可以在被授予专利权之前随时撤回其专利申请。",
+      "topics": [
+        "patent-law",
+        "第三章专利的申请"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4651cbd1547",
+      "version_date": "2020-10-17",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第三章专利的申请",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "patent-law-33",
+      "statute": "中华人民共和国专利法",
+      "article": "第三十三条",
+      "title": "第三章专利的申请 · 第三十三条",
+      "text": "申请人可以对其专利申请文件进行修改，但是，对发明和实用新型专利申请文件的修改不得超出原说明书和权利要求书记载的范围，对外观设计专利申请文件的修改不得超出原图片或者照片表示的范围。",
+      "topics": [
+        "patent-law",
+        "第三章专利的申请"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4651cbd1547",
+      "version_date": "2020-10-17",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第三章专利的申请",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "patent-law-34",
+      "statute": "中华人民共和国专利法",
+      "article": "第三十四条",
+      "title": "第四章专利申请的审查和批准 · 第三十四条",
+      "text": "国务院专利行政部门收到发明专利申请后，经初步审查认为符合本法要求的，自申请日起满十八个月，即行公布。国务院专利行政部门可以根据申请人的请求早日公布其申请。",
+      "topics": [
+        "patent-law",
+        "第四章专利申请的审查和批准"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4651cbd1547",
+      "version_date": "2020-10-17",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第四章专利申请的审查和批准",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "patent-law-35",
+      "statute": "中华人民共和国专利法",
+      "article": "第三十五条",
+      "title": "第四章专利申请的审查和批准 · 第三十五条",
+      "text": "发明专利申请自申请日起三年内，国务院专利行政部门可以根据申请人随时提出的请求，对其申请进行实质审查；申请人无正当理由逾期不请求实质审查的，该申请即被视为撤回。\n国务院专利行政部门认为必要的时候，可以自行对发明专利申请进行实质审查。",
+      "topics": [
+        "patent-law",
+        "第四章专利申请的审查和批准"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4651cbd1547",
+      "version_date": "2020-10-17",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第四章专利申请的审查和批准",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "patent-law-36",
+      "statute": "中华人民共和国专利法",
+      "article": "第三十六条",
+      "title": "第四章专利申请的审查和批准 · 第三十六条",
+      "text": "发明专利的申请人请求实质审查的时候，应当提交在申请日前与其发明有关的参考资料。\n发明专利已经在外国提出过申请的，国务院专利行政部门可以要求申请人在指定期限内提交该国为审查其申请进行检索的资料或者审查结果的资料；无正当理由逾期不提交的，该申请即被视为撤回。",
+      "topics": [
+        "patent-law",
+        "第四章专利申请的审查和批准"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4651cbd1547",
+      "version_date": "2020-10-17",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第四章专利申请的审查和批准",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "patent-law-37",
+      "statute": "中华人民共和国专利法",
+      "article": "第三十七条",
+      "title": "第四章专利申请的审查和批准 · 第三十七条",
+      "text": "国务院专利行政部门对发明专利申请进行实质审查后，认为不符合本法规定的，应当通知申请人，要求其在指定的期限内陈述意见，或者对其申请进行修改；无正当理由逾期不答复的，该申请即被视为撤回。",
+      "topics": [
+        "patent-law",
+        "第四章专利申请的审查和批准"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4651cbd1547",
+      "version_date": "2020-10-17",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第四章专利申请的审查和批准",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "patent-law-38",
+      "statute": "中华人民共和国专利法",
+      "article": "第三十八条",
+      "title": "第四章专利申请的审查和批准 · 第三十八条",
+      "text": "发明专利申请经申请人陈述意见或者进行修改后，国务院专利行政部门仍然认为不符合本法规定的，应当予以驳回。",
+      "topics": [
+        "patent-law",
+        "第四章专利申请的审查和批准"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4651cbd1547",
+      "version_date": "2020-10-17",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第四章专利申请的审查和批准",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "patent-law-39",
+      "statute": "中华人民共和国专利法",
+      "article": "第三十九条",
+      "title": "第四章专利申请的审查和批准 · 第三十九条",
+      "text": "发明专利申请经实质审查没有发现驳回理由的，由国务院专利行政部门作出授予发明专利权的决定，发给发明专利证书，同时予以登记和公告。发明专利权自公告之日起生效。",
+      "topics": [
+        "patent-law",
+        "第四章专利申请的审查和批准"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4651cbd1547",
+      "version_date": "2020-10-17",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第四章专利申请的审查和批准",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "patent-law-40",
+      "statute": "中华人民共和国专利法",
+      "article": "第四十条",
+      "title": "第四章专利申请的审查和批准 · 第四十条",
+      "text": "实用新型和外观设计专利申请经初步审查没有发现驳回理由的，由国务院专利行政部门作出授予实用新型专利权或者外观设计专利权的决定，发给相应的专利证书，同时予以登记和公告。实用新型专利权和外观设计专利权自公告之日起生效。",
+      "topics": [
+        "patent-law",
+        "第四章专利申请的审查和批准"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4651cbd1547",
+      "version_date": "2020-10-17",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第四章专利申请的审查和批准",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "patent-law-41",
+      "statute": "中华人民共和国专利法",
+      "article": "第四十一条",
+      "title": "第四章专利申请的审查和批准 · 第四十一条",
+      "text": "专利申请人对国务院专利行政部门驳回申请的决定不服的，可以自收到通知之日起三个月内向国务院专利行政部门请求复审。国务院专利行政部门复审后，作出决定，并通知专利申请人。\n专利申请人对国务院专利行政部门的复审决定不服的，可以自收到通知之日起三个月内向人民法院起诉。",
+      "topics": [
+        "patent-law",
+        "第四章专利申请的审查和批准"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4651cbd1547",
+      "version_date": "2020-10-17",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第四章专利申请的审查和批准",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "patent-law-42",
+      "statute": "中华人民共和国专利法",
+      "article": "第四十二条",
+      "title": "第五章专利权的期限、终止和无效 · 第四十二条",
+      "text": "发明专利权的期限为二十年，实用新型专利权的期限为十年，外观设计专利权的期限为十五年，均自申请日起计算。\n自发明专利申请日起满四年，且自实质审查请求之日起满三年后授予发明专利权的，国务院专利行政部门应专利权人的请求，就发明专利在授权过程中的不合理延迟给予专利权期限补偿，但由申请人引起的不合理延迟除外。\n为补偿新药上市审评审批占用的时间，对在中国获得上市许可的新药相关发明专利，国务院专利行政部门应专利权人的请求给予专利权期限补偿。补偿期限不超过五年，新药批准上市后总有效专利权期限不超过十四年。",
+      "topics": [
+        "patent-law",
+        "第五章专利权的期限、终止和无效"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4651cbd1547",
+      "version_date": "2020-10-17",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第五章专利权的期限、终止和无效",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "patent-law-43",
+      "statute": "中华人民共和国专利法",
+      "article": "第四十三条",
+      "title": "第五章专利权的期限、终止和无效 · 第四十三条",
+      "text": "专利权人应当自被授予专利权的当年开始缴纳年费。",
+      "topics": [
+        "patent-law",
+        "第五章专利权的期限、终止和无效"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4651cbd1547",
+      "version_date": "2020-10-17",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第五章专利权的期限、终止和无效",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "patent-law-44",
+      "statute": "中华人民共和国专利法",
+      "article": "第四十四条",
+      "title": "第五章专利权的期限、终止和无效 · 第四十四条",
+      "text": "有下列情形之一的，专利权在期限届满前终止：\n（一）没有按照规定缴纳年费的；\n（二）专利权人以书面声明放弃其专利权的。\n专利权在期限届满前终止的，由国务院专利行政部门登记和公告。",
+      "topics": [
+        "patent-law",
+        "第五章专利权的期限、终止和无效"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4651cbd1547",
+      "version_date": "2020-10-17",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第五章专利权的期限、终止和无效",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "patent-law-45",
+      "statute": "中华人民共和国专利法",
+      "article": "第四十五条",
+      "title": "第五章专利权的期限、终止和无效 · 第四十五条",
+      "text": "自国务院专利行政部门公告授予专利权之日起，任何单位或者个人认为该专利权的授予不符合本法有关规定的，可以请求国务院专利行政部门宣告该专利权无效。",
+      "topics": [
+        "patent-law",
+        "第五章专利权的期限、终止和无效"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4651cbd1547",
+      "version_date": "2020-10-17",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第五章专利权的期限、终止和无效",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "patent-law-46",
+      "statute": "中华人民共和国专利法",
+      "article": "第四十六条",
+      "title": "第五章专利权的期限、终止和无效 · 第四十六条",
+      "text": "国务院专利行政部门对宣告专利权无效的请求应当及时审查和作出决定，并通知请求人和专利权人。宣告专利权无效的决定，由国务院专利行政部门登记和公告。\n对国务院专利行政部门宣告专利权无效或者维持专利权的决定不服的，可以自收到通知之日起三个月内向人民法院起诉。人民法院应当通知无效宣告请求程序的对方当事人作为第三人参加诉讼。",
+      "topics": [
+        "patent-law",
+        "第五章专利权的期限、终止和无效"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4651cbd1547",
+      "version_date": "2020-10-17",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第五章专利权的期限、终止和无效",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "patent-law-47",
+      "statute": "中华人民共和国专利法",
+      "article": "第四十七条",
+      "title": "第五章专利权的期限、终止和无效 · 第四十七条",
+      "text": "宣告无效的专利权视为自始即不存在。\n宣告专利权无效的决定，对在宣告专利权无效前人民法院作出并已执行的专利侵权的判决、调解书，已经履行或者强制执行的专利侵权纠纷处理决定，以及已经履行的专利实施许可合同和专利权转让合同，不具有追溯力。但是因专利权人的恶意给他人造成的损失，应当给予赔偿。\n依照前款规定不返还专利侵权赔偿金、专利使用费、专利权转让费，明显违反公平原则的，应当全部或者部分返还。",
+      "topics": [
+        "patent-law",
+        "第五章专利权的期限、终止和无效"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4651cbd1547",
+      "version_date": "2020-10-17",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第五章专利权的期限、终止和无效",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "patent-law-48",
+      "statute": "中华人民共和国专利法",
+      "article": "第四十八条",
+      "title": "第六章专利实施的特别许可 · 第四十八条",
+      "text": "国务院专利行政部门、地方人民政府管理专利工作的部门应当会同同级相关部门采取措施，加强专利公共服务，促进专利实施和运用。",
+      "topics": [
+        "patent-law",
+        "第六章专利实施的特别许可"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4651cbd1547",
+      "version_date": "2020-10-17",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第六章专利实施的特别许可",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "patent-law-49",
+      "statute": "中华人民共和国专利法",
+      "article": "第四十九条",
+      "title": "第六章专利实施的特别许可 · 第四十九条",
+      "text": "国有企业事业单位的发明专利，对国家利益或者公共利益具有重大意义的，国务院有关主管部门和省、自治区、直辖市人民政府报经国务院批准，可以决定在批准的范围内推广应用，允许指定的单位实施，由实施单位按照国家规定向专利权人支付使用费。",
+      "topics": [
+        "patent-law",
+        "第六章专利实施的特别许可"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4651cbd1547",
+      "version_date": "2020-10-17",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第六章专利实施的特别许可",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "patent-law-50",
+      "statute": "中华人民共和国专利法",
+      "article": "第五十条",
+      "title": "第六章专利实施的特别许可 · 第五十条",
+      "text": "专利权人自愿以书面方式向国务院专利行政部门声明愿意许可任何单位或者个人实施其专利，并明确许可使用费支付方式、标准的，由国务院专利行政部门予以公告，实行开放许可。就实用新型、外观设计专利提出开放许可声明的，应当提供专利权评价报告。\n专利权人撤回开放许可声明的，应当以书面方式提出，并由国务院专利行政部门予以公告。开放许可声明被公告撤回的，不影响在先给予的开放许可的效力。",
+      "topics": [
+        "patent-law",
+        "第六章专利实施的特别许可"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4651cbd1547",
+      "version_date": "2020-10-17",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第六章专利实施的特别许可",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "patent-law-51",
+      "statute": "中华人民共和国专利法",
+      "article": "第五十一条",
+      "title": "第六章专利实施的特别许可 · 第五十一条",
+      "text": "任何单位或者个人有意愿实施开放许可的专利的，以书面方式通知专利权人，并依照公告的许可使用费支付方式、标准支付许可使用费后，即获得专利实施许可。\n开放许可实施期间，对专利权人缴纳专利年费相应给予减免。\n实行开放许可的专利权人可以与被许可人就许可使用费进行协商后给予普通许可，但不得就该专利给予独占或者排他许可。",
+      "topics": [
+        "patent-law",
+        "第六章专利实施的特别许可"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4651cbd1547",
+      "version_date": "2020-10-17",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第六章专利实施的特别许可",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "patent-law-52",
+      "statute": "中华人民共和国专利法",
+      "article": "第五十二条",
+      "title": "第六章专利实施的特别许可 · 第五十二条",
+      "text": "当事人就实施开放许可发生纠纷的，由当事人协商解决；不愿协商或者协商不成的，可以请求国务院专利行政部门进行调解，也可以向人民法院起诉。",
+      "topics": [
+        "patent-law",
+        "第六章专利实施的特别许可"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4651cbd1547",
+      "version_date": "2020-10-17",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第六章专利实施的特别许可",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "patent-law-53",
+      "statute": "中华人民共和国专利法",
+      "article": "第五十三条",
+      "title": "第六章专利实施的特别许可 · 第五十三条",
+      "text": "有下列情形之一的，国务院专利行政部门根据具备实施条件的单位或者个人的申请，可以给予实施发明专利或者实用新型专利的强制许可：\n（一）专利权人自专利权被授予之日起满三年，且自提出专利申请之日起满四年，无正当理由未实施或者未充分实施其专利的；\n（二）专利权人行使专利权的行为被依法认定为垄断行为，为消除或者减少该行为对竞争产生的不利影响的。",
+      "topics": [
+        "patent-law",
+        "第六章专利实施的特别许可"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4651cbd1547",
+      "version_date": "2020-10-17",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第六章专利实施的特别许可",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "patent-law-54",
+      "statute": "中华人民共和国专利法",
+      "article": "第五十四条",
+      "title": "第六章专利实施的特别许可 · 第五十四条",
+      "text": "在国家出现紧急状态或者非常情况时，或者为了公共利益的目的，国务院专利行政部门可以给予实施发明专利或者实用新型专利的强制许可。",
+      "topics": [
+        "patent-law",
+        "第六章专利实施的特别许可"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4651cbd1547",
+      "version_date": "2020-10-17",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第六章专利实施的特别许可",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "patent-law-55",
+      "statute": "中华人民共和国专利法",
+      "article": "第五十五条",
+      "title": "第六章专利实施的特别许可 · 第五十五条",
+      "text": "为了公共健康目的，对取得专利权的药品，国务院专利行政部门可以给予制造并将其出口到符合中华人民共和国参加的有关国际条约规定的国家或者地区的强制许可。",
+      "topics": [
+        "patent-law",
+        "第六章专利实施的特别许可"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4651cbd1547",
+      "version_date": "2020-10-17",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第六章专利实施的特别许可",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "patent-law-56",
+      "statute": "中华人民共和国专利法",
+      "article": "第五十六条",
+      "title": "第六章专利实施的特别许可 · 第五十六条",
+      "text": "一项取得专利权的发明或者实用新型比前已经取得专利权的发明或者实用新型具有显著经济意义的重大技术进步，其实施又有赖于前一发明或者实用新型的实施的，国务院专利行政部门根据后一专利权人的申请，可以给予实施前一发明或者实用新型的强制许可。\n在依照前款规定给予实施强制许可的情形下，国务院专利行政部门根据前一专利权人的申请，也可以给予实施后一发明或者实用新型的强制许可。",
+      "topics": [
+        "patent-law",
+        "第六章专利实施的特别许可"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4651cbd1547",
+      "version_date": "2020-10-17",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第六章专利实施的特别许可",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "patent-law-57",
+      "statute": "中华人民共和国专利法",
+      "article": "第五十七条",
+      "title": "第六章专利实施的特别许可 · 第五十七条",
+      "text": "强制许可涉及的发明创造为半导体技术的，其实施限于公共利益的目的和本法第五十三条第（二）项规定的情形。",
+      "topics": [
+        "patent-law",
+        "第六章专利实施的特别许可"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4651cbd1547",
+      "version_date": "2020-10-17",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第六章专利实施的特别许可",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "patent-law-58",
+      "statute": "中华人民共和国专利法",
+      "article": "第五十八条",
+      "title": "第六章专利实施的特别许可 · 第五十八条",
+      "text": "除依照本法第五十三条第（二）项、第五十五条规定给予的强制许可外，强制许可的实施应当主要为了供应国内市场。",
+      "topics": [
+        "patent-law",
+        "第六章专利实施的特别许可"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4651cbd1547",
+      "version_date": "2020-10-17",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第六章专利实施的特别许可",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "patent-law-59",
+      "statute": "中华人民共和国专利法",
+      "article": "第五十九条",
+      "title": "第六章专利实施的特别许可 · 第五十九条",
+      "text": "依照本法第五十三条第（一）项、第五十六条规定申请强制许可的单位或者个人应当提供证据，证明其以合理的条件请求专利权人许可其实施专利，但未能在合理的时间内获得许可。",
+      "topics": [
+        "patent-law",
+        "第六章专利实施的特别许可"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4651cbd1547",
+      "version_date": "2020-10-17",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第六章专利实施的特别许可",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "patent-law-60",
+      "statute": "中华人民共和国专利法",
+      "article": "第六十条",
+      "title": "第六章专利实施的特别许可 · 第六十条",
+      "text": "国务院专利行政部门作出的给予实施强制许可的决定，应当及时通知专利权人，并予以登记和公告。\n给予实施强制许可的决定，应当根据强制许可的理由规定实施的范围和时间。强制许可的理由消除并不再发生时，国务院专利行政部门应当根据专利权人的请求，经审查后作出终止实施强制许可的决定。",
+      "topics": [
+        "patent-law",
+        "第六章专利实施的特别许可"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4651cbd1547",
+      "version_date": "2020-10-17",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第六章专利实施的特别许可",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "patent-law-61",
+      "statute": "中华人民共和国专利法",
+      "article": "第六十一条",
+      "title": "第六章专利实施的特别许可 · 第六十一条",
+      "text": "取得实施强制许可的单位或者个人不享有独占的实施权，并且无权允许他人实施。",
+      "topics": [
+        "patent-law",
+        "第六章专利实施的特别许可"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4651cbd1547",
+      "version_date": "2020-10-17",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第六章专利实施的特别许可",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "patent-law-62",
+      "statute": "中华人民共和国专利法",
+      "article": "第六十二条",
+      "title": "第六章专利实施的特别许可 · 第六十二条",
+      "text": "取得实施强制许可的单位或者个人应当付给专利权人合理的使用费，或者依照中华人民共和国参加的有关国际条约的规定处理使用费问题。付给使用费的，其数额由双方协商；双方不能达成协议的，由国务院专利行政部门裁决。",
+      "topics": [
+        "patent-law",
+        "第六章专利实施的特别许可"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4651cbd1547",
+      "version_date": "2020-10-17",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第六章专利实施的特别许可",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "patent-law-63",
+      "statute": "中华人民共和国专利法",
+      "article": "第六十三条",
+      "title": "第六章专利实施的特别许可 · 第六十三条",
+      "text": "专利权人对国务院专利行政部门关于实施强制许可的决定不服的，专利权人和取得实施强制许可的单位或者个人对国务院专利行政部门关于实施强制许可的使用费的裁决不服的，可以自收到通知之日起三个月内向人民法院起诉。",
+      "topics": [
+        "patent-law",
+        "第六章专利实施的特别许可"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4651cbd1547",
+      "version_date": "2020-10-17",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第六章专利实施的特别许可",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "patent-law-64",
+      "statute": "中华人民共和国专利法",
+      "article": "第六十四条",
+      "title": "第七章专利权的保护 · 第六十四条",
+      "text": "发明或者实用新型专利权的保护范围以其权利要求的内容为准，说明书及附图可以用于解释权利要求的内容。\n外观设计专利权的保护范围以表示在图片或者照片中的该产品的外观设计为准，简要说明可以用于解释图片或者照片所表示的该产品的外观设计。",
+      "topics": [
+        "patent-law",
+        "第七章专利权的保护"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4651cbd1547",
+      "version_date": "2020-10-17",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第七章专利权的保护",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "patent-law-65",
+      "statute": "中华人民共和国专利法",
+      "article": "第六十五条",
+      "title": "第七章专利权的保护 · 第六十五条",
+      "text": "未经专利权人许可，实施其专利，即侵犯其专利权，引起纠纷的，由当事人协商解决；不愿协商或者协商不成的，专利权人或者利害关系人可以向人民法院起诉，也可以请求管理专利工作的部门处理。管理专利工作的部门处理时，认定侵权行为成立的，可以责令侵权人立即停止侵权行为，当事人不服的，可以自收到处理通知之日起十五日内依照《中华人民共和国行政诉讼法》向人民法院起诉；侵权人期满不起诉又不停止侵权行为的，管理专利工作的部门可以申请人民法院强制执行。进行处理的管理专利工作的部门应当事人的请求，可以就侵犯专利权的赔偿数额进行调解；调解不成的，当事人可以依照《中华人民共和国民事诉讼法》向人民法院起诉。",
+      "topics": [
+        "patent-law",
+        "第七章专利权的保护"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4651cbd1547",
+      "version_date": "2020-10-17",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第七章专利权的保护",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "patent-law-66",
+      "statute": "中华人民共和国专利法",
+      "article": "第六十六条",
+      "title": "第七章专利权的保护 · 第六十六条",
+      "text": "专利侵权纠纷涉及新产品制造方法的发明专利的，制造同样产品的单位或者个人应当提供其产品制造方法不同于专利方法的证明。\n专利侵权纠纷涉及实用新型专利或者外观设计专利的，人民法院或者管理专利工作的部门可以要求专利权人或者利害关系人出具由国务院专利行政部门对相关实用新型或者外观设计进行检索、分析和评价后作出的专利权评价报告，作为审理、处理专利侵权纠纷的证据；专利权人、利害关系人或者被控侵权人也可以主动出具专利权评价报告。",
+      "topics": [
+        "patent-law",
+        "第七章专利权的保护"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4651cbd1547",
+      "version_date": "2020-10-17",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第七章专利权的保护",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "patent-law-67",
+      "statute": "中华人民共和国专利法",
+      "article": "第六十七条",
+      "title": "第七章专利权的保护 · 第六十七条",
+      "text": "在专利侵权纠纷中，被控侵权人有证据证明其实施的技术或者设计属于现有技术或者现有设计的，不构成侵犯专利权。",
+      "topics": [
+        "patent-law",
+        "第七章专利权的保护"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4651cbd1547",
+      "version_date": "2020-10-17",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第七章专利权的保护",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "patent-law-68",
+      "statute": "中华人民共和国专利法",
+      "article": "第六十八条",
+      "title": "第七章专利权的保护 · 第六十八条",
+      "text": "假冒专利的，除依法承担民事责任外，由负责专利执法的部门责令改正并予公告，没收违法所得，可以处违法所得五倍以下的罚款；没有违法所得或者违法所得在五万元以下的，可以处二十五万元以下的罚款；构成犯罪的，依法追究刑事责任。",
+      "topics": [
+        "patent-law",
+        "第七章专利权的保护"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4651cbd1547",
+      "version_date": "2020-10-17",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第七章专利权的保护",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "patent-law-69",
+      "statute": "中华人民共和国专利法",
+      "article": "第六十九条",
+      "title": "第七章专利权的保护 · 第六十九条",
+      "text": "负责专利执法的部门根据已经取得的证据，对涉嫌假冒专利行为进行查处时，有权采取下列措施：\n（一）询问有关当事人，调查与涉嫌违法行为有关的情况；\n（二）对当事人涉嫌违法行为的场所实施现场检查；\n（三）查阅、复制与涉嫌违法行为有关的合同、发票、账簿以及其他有关资料；\n（四）检查与涉嫌违法行为有关的产品；\n（五）对有证据证明是假冒专利的产品，可以查封或者扣押。\n管理专利工作的部门应专利权人或者利害关系人的请求处理专利侵权纠纷时，可以采取前款第（一）项、第（二）项、第（四）项所列措施。\n负责专利执法的部门、管理专利工作的部门依法行使前两款规定的职权时，当事人应当予以协助、配合，不得拒绝、阻挠。",
+      "topics": [
+        "patent-law",
+        "第七章专利权的保护"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4651cbd1547",
+      "version_date": "2020-10-17",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第七章专利权的保护",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "patent-law-70",
+      "statute": "中华人民共和国专利法",
+      "article": "第七十条",
+      "title": "第七章专利权的保护 · 第七十条",
+      "text": "国务院专利行政部门可以应专利权人或者利害关系人的请求处理在全国有重大影响的专利侵权纠纷。\n地方人民政府管理专利工作的部门应专利权人或者利害关系人请求处理专利侵权纠纷，对在本行政区域内侵犯其同一专利权的案件可以合并处理；对跨区域侵犯其同一专利权的案件可以请求上级地方人民政府管理专利工作的部门处理。",
+      "topics": [
+        "patent-law",
+        "第七章专利权的保护"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4651cbd1547",
+      "version_date": "2020-10-17",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第七章专利权的保护",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "patent-law-71",
+      "statute": "中华人民共和国专利法",
+      "article": "第七十一条",
+      "title": "第七章专利权的保护 · 第七十一条",
+      "text": "侵犯专利权的赔偿数额按照权利人因被侵权所受到的实际损失或者侵权人因侵权所获得的利益确定；权利人的损失或者侵权人获得的利益难以确定的，参照该专利许可使用费的倍数合理确定。对故意侵犯专利权，情节严重的，可以在按照上述方法确定数额的一倍以上五倍以下确定赔偿数额。\n权利人的损失、侵权人获得的利益和专利许可使用费均难以确定的，人民法院可以根据专利权的类型、侵权行为的性质和情节等因素，确定给予三万元以上五百万元以下的赔偿。\n赔偿数额还应当包括权利人为制止侵权行为所支付的合理开支。\n人民法院为确定赔偿数额，在权利人已经尽力举证，而与侵权行为相关的账簿、资料主要由侵权人掌握的情况下，可以责令侵权人提供与侵权行为相关的账簿、资料；侵权人不提供或者提供虚假的账簿、资料的，人民法院可以参考权利人的主张和提供的证据判定赔偿数额。",
+      "topics": [
+        "patent-law",
+        "第七章专利权的保护"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4651cbd1547",
+      "version_date": "2020-10-17",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第七章专利权的保护",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "patent-law-72",
+      "statute": "中华人民共和国专利法",
+      "article": "第七十二条",
+      "title": "第七章专利权的保护 · 第七十二条",
+      "text": "专利权人或者利害关系人有证据证明他人正在实施或者即将实施侵犯专利权、妨碍其实现权利的行为，如不及时制止将会使其合法权益受到难以弥补的损害的，可以在起诉前依法向人民法院申请采取财产保全、责令作出一定行为或者禁止作出一定行为的措施。",
+      "topics": [
+        "patent-law",
+        "第七章专利权的保护"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4651cbd1547",
+      "version_date": "2020-10-17",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第七章专利权的保护",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "patent-law-73",
+      "statute": "中华人民共和国专利法",
+      "article": "第七十三条",
+      "title": "第七章专利权的保护 · 第七十三条",
+      "text": "为了制止专利侵权行为，在证据可能灭失或者以后难以取得的情况下，专利权人或者利害关系人可以在起诉前依法向人民法院申请保全证据。",
+      "topics": [
+        "patent-law",
+        "第七章专利权的保护"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4651cbd1547",
+      "version_date": "2020-10-17",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第七章专利权的保护",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "patent-law-74",
+      "statute": "中华人民共和国专利法",
+      "article": "第七十四条",
+      "title": "第七章专利权的保护 · 第七十四条",
+      "text": "侵犯专利权的诉讼时效为三年，自专利权人或者利害关系人知道或者应当知道侵权行为以及侵权人之日起计算。\n发明专利申请公布后至专利权授予前使用该发明未支付适当使用费的，专利权人要求支付使用费的诉讼时效为三年，自专利权人知道或者应当知道他人使用其发明之日起计算，但是，专利权人于专利权授予之日前即已知道或者应当知道的，自专利权授予之日起计算。",
+      "topics": [
+        "patent-law",
+        "第七章专利权的保护"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4651cbd1547",
+      "version_date": "2020-10-17",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第七章专利权的保护",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "patent-law-75",
+      "statute": "中华人民共和国专利法",
+      "article": "第七十五条",
+      "title": "第七章专利权的保护 · 第七十五条",
+      "text": "有下列情形之一的，不视为侵犯专利权：\n（一）专利产品或者依照专利方法直接获得的产品，由专利权人或者经其许可的单位、个人售出后，使用、许诺销售、销售、进口该产品的；\n（二）在专利申请日前已经制造相同产品、使用相同方法或者已经作好制造、使用的必要准备，并且仅在原有范围内继续制造、使用的；\n（三）临时通过中国领陆、领水、领空的外国运输工具，依照其所属国同中国签订的协议或者共同参加的国际条约，或者依照互惠原则，为运输工具自身需要而在其装置和设备中使用有关专利的；\n（四）专为科学研究和实验而使用有关专利的；\n（五）为提供行政审批所需要的信息，制造、使用、进口专利药品或者专利医疗器械的，以及专门为其制造、进口专利药品或者专利医疗器械的。",
+      "topics": [
+        "patent-law",
+        "第七章专利权的保护"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4651cbd1547",
+      "version_date": "2020-10-17",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第七章专利权的保护",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "patent-law-76",
+      "statute": "中华人民共和国专利法",
+      "article": "第七十六条",
+      "title": "第七章专利权的保护 · 第七十六条",
+      "text": "药品上市审评审批过程中，药品上市许可申请人与有关专利权人或者利害关系人，因申请注册的药品相关的专利权产生纠纷的，相关当事人可以向人民法院起诉，请求就申请注册的药品相关技术方案是否落入他人药品专利权保护范围作出判决。国务院药品监督管理部门在规定的期限内，可以根据人民法院生效裁判作出是否暂停批准相关药品上市的决定。\n药品上市许可申请人与有关专利权人或者利害关系人也可以就申请注册的药品相关的专利权纠纷，向国务院专利行政部门请求行政裁决。\n国务院药品监督管理部门会同国务院专利行政部门制定药品上市许可审批与药品上市许可申请阶段专利权纠纷解决的具体衔接办法，报国务院同意后实施。",
+      "topics": [
+        "patent-law",
+        "第七章专利权的保护"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4651cbd1547",
+      "version_date": "2020-10-17",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第七章专利权的保护",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "patent-law-77",
+      "statute": "中华人民共和国专利法",
+      "article": "第七十七条",
+      "title": "第七章专利权的保护 · 第七十七条",
+      "text": "为生产经营目的使用、许诺销售或者销售不知道是未经专利权人许可而制造并售出的专利侵权产品，能证明该产品合法来源的，不承担赔偿责任。",
+      "topics": [
+        "patent-law",
+        "第七章专利权的保护"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4651cbd1547",
+      "version_date": "2020-10-17",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第七章专利权的保护",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "patent-law-78",
+      "statute": "中华人民共和国专利法",
+      "article": "第七十八条",
+      "title": "第七章专利权的保护 · 第七十八条",
+      "text": "违反本法第十九条规定向外国申请专利，泄露国家秘密的，由所在单位或者上级主管机关给予行政处分；构成犯罪的，依法追究刑事责任。",
+      "topics": [
+        "patent-law",
+        "第七章专利权的保护"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4651cbd1547",
+      "version_date": "2020-10-17",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第七章专利权的保护",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "patent-law-79",
+      "statute": "中华人民共和国专利法",
+      "article": "第七十九条",
+      "title": "第七章专利权的保护 · 第七十九条",
+      "text": "管理专利工作的部门不得参与向社会推荐专利产品等经营活动。\n管理专利工作的部门违反前款规定的，由其上级机关或者监察机关责令改正，消除影响，有违法收入的予以没收；情节严重的，对直接负责的主管人员和其他直接责任人员依法给予处分。",
+      "topics": [
+        "patent-law",
+        "第七章专利权的保护"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4651cbd1547",
+      "version_date": "2020-10-17",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第七章专利权的保护",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "patent-law-80",
+      "statute": "中华人民共和国专利法",
+      "article": "第八十条",
+      "title": "第七章专利权的保护 · 第八十条",
+      "text": "从事专利管理工作的国家机关工作人员以及其他有关国家机关工作人员玩忽职守、滥用职权、徇私舞弊，构成犯罪的，依法追究刑事责任；尚不构成犯罪的，依法给予处分。",
+      "topics": [
+        "patent-law",
+        "第七章专利权的保护"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4651cbd1547",
+      "version_date": "2020-10-17",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第七章专利权的保护",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "patent-law-81",
+      "statute": "中华人民共和国专利法",
+      "article": "第八十一条",
+      "title": "第八章附则 · 第八十一条",
+      "text": "向国务院专利行政部门申请专利和办理其他手续，应当按照规定缴纳费用。",
+      "topics": [
+        "patent-law",
+        "第八章附则"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4651cbd1547",
+      "version_date": "2020-10-17",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第八章附则",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "patent-law-82",
+      "statute": "中华人民共和国专利法",
+      "article": "第八十二条",
+      "title": "第八章附则 · 第八十二条",
+      "text": "本法自1985年4月1日起施行。",
+      "topics": [
+        "patent-law",
+        "第八章附则"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff808081752b7d430175e4651cbd1547",
+      "version_date": "2020-10-17",
+      "effective_date": "2021-06-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第八章附则",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "trademark-law-1",
+      "statute": "中华人民共和国商标法",
+      "article": "第一条",
+      "title": "第一章总则 · 第一条",
+      "text": "为了加强商标管理，保护商标专用权，促使生产、经营者保证商品和服务质量，维护商标信誉，以保障消费者和生产、经营者的利益，促进社会主义市场经济的发展，特制定本法。",
+      "topics": [
+        "trademark-law",
+        "第一章总则"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff8080816f135f46016f217645451b35",
+      "version_date": "2019-04-23",
+      "effective_date": "2019-11-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第一章总则",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "trademark-law-2",
+      "statute": "中华人民共和国商标法",
+      "article": "第二条",
+      "title": "第一章总则 · 第二条",
+      "text": "国务院工商行政管理部门商标局主管全国商标注册和管理的工作。\n国务院工商行政管理部门设立商标评审委员会，负责处理商标争议事宜。",
+      "topics": [
+        "trademark-law",
+        "第一章总则"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff8080816f135f46016f217645451b35",
+      "version_date": "2019-04-23",
+      "effective_date": "2019-11-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第一章总则",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "trademark-law-3",
+      "statute": "中华人民共和国商标法",
+      "article": "第三条",
+      "title": "第一章总则 · 第三条",
+      "text": "经商标局核准注册的商标为注册商标，包括商品商标、服务商标和集体商标、证明商标；商标注册人享有商标专用权，受法律保护。\n本法所称集体商标，是指以团体、协会或者其他组织名义注册，供该组织成员在商事活动中使用，以表明使用者在该组织中的成员资格的标志。\n本法所称证明商标，是指由对某种商品或者服务具有监督能力的组织所控制，而由该组织以外的单位或者个人使用于其商品或者服务，用以证明该商品或者服务的原产地、原料、制造方法、质量或者其他特定品质的标志。\n集体商标、证明商标注册和管理的特殊事项，由国务院工商行政管理部门规定。",
+      "topics": [
+        "trademark-law",
+        "第一章总则"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff8080816f135f46016f217645451b35",
+      "version_date": "2019-04-23",
+      "effective_date": "2019-11-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第一章总则",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "trademark-law-4",
+      "statute": "中华人民共和国商标法",
+      "article": "第四条",
+      "title": "第一章总则 · 第四条",
+      "text": "自然人、法人或者其他组织在生产经营活动中，对其商品或者服务需要取得商标专用权的，应当向商标局申请商标注册。不以使用为目的的恶意商标注册申请，应当予以驳回。\n本法有关商品商标的规定，适用于服务商标。",
+      "topics": [
+        "trademark-law",
+        "第一章总则"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff8080816f135f46016f217645451b35",
+      "version_date": "2019-04-23",
+      "effective_date": "2019-11-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第一章总则",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "trademark-law-5",
+      "statute": "中华人民共和国商标法",
+      "article": "第五条",
+      "title": "第一章总则 · 第五条",
+      "text": "两个以上的自然人、法人或者其他组织可以共同向商标局申请注册同一商标，共同享有和行使该商标专用权。",
+      "topics": [
+        "trademark-law",
+        "第一章总则"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff8080816f135f46016f217645451b35",
+      "version_date": "2019-04-23",
+      "effective_date": "2019-11-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第一章总则",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "trademark-law-6",
+      "statute": "中华人民共和国商标法",
+      "article": "第六条",
+      "title": "第一章总则 · 第六条",
+      "text": "法律、行政法规规定必须使用注册商标的商品，必须申请商标注册，未经核准注册的，不得在市场销售。",
+      "topics": [
+        "trademark-law",
+        "第一章总则"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff8080816f135f46016f217645451b35",
+      "version_date": "2019-04-23",
+      "effective_date": "2019-11-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第一章总则",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "trademark-law-7",
+      "statute": "中华人民共和国商标法",
+      "article": "第七条",
+      "title": "第一章总则 · 第七条",
+      "text": "申请注册和使用商标，应当遵循诚实信用原则。\n商标使用人应当对其使用商标的商品质量负责。各级工商行政管理部门应当通过商标管理，制止欺骗消费者的行为。",
+      "topics": [
+        "trademark-law",
+        "第一章总则"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff8080816f135f46016f217645451b35",
+      "version_date": "2019-04-23",
+      "effective_date": "2019-11-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第一章总则",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "trademark-law-8",
+      "statute": "中华人民共和国商标法",
+      "article": "第八条",
+      "title": "第一章总则 · 第八条",
+      "text": "任何能够将自然人、法人或者其他组织的商品与他人的商品区别开的标志，包括文字、图形、字母、数字、三维标志、颜色组合和声音等，以及上述要素的组合，均可以作为商标申请注册。",
+      "topics": [
+        "trademark-law",
+        "第一章总则"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff8080816f135f46016f217645451b35",
+      "version_date": "2019-04-23",
+      "effective_date": "2019-11-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第一章总则",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "trademark-law-9",
+      "statute": "中华人民共和国商标法",
+      "article": "第九条",
+      "title": "第一章总则 · 第九条",
+      "text": "申请注册的商标，应当有显著特征，便于识别，并不得与他人在先取得的合法权利相冲突。\n商标注册人有权标明“注册商标”或者注册标记。",
+      "topics": [
+        "trademark-law",
+        "第一章总则"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff8080816f135f46016f217645451b35",
+      "version_date": "2019-04-23",
+      "effective_date": "2019-11-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第一章总则",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "trademark-law-10",
+      "statute": "中华人民共和国商标法",
+      "article": "第十条",
+      "title": "第一章总则 · 第十条",
+      "text": "下列标志不得作为商标使用：\n（一）同中华人民共和国的国家名称、国旗、国徽、国歌、军旗、军徽、军歌、勋章等相同或者近似的，以及同中央国家机关的名称、标志、所在地特定地点的名称或者标志性建筑物的名称、图形相同的；\n（二）同外国的国家名称、国旗、国徽、军旗等相同或者近似的，但经该国政府同意的除外；\n（三）同政府间国际组织的名称、旗帜、徽记等相同或者近似的，但经该组织同意或者不易误导公众的除外；\n（四）与表明实施控制、予以保证的官方标志、检验印记相同或者近似的，但经授权的除外；\n（五）同“红十字”、“红新月”的名称、标志相同或者近似的；\n（六）带有民族歧视性的；\n（七）带有欺骗性，容易使公众对商品的质量等特点或者产地产生误认的；\n（八）有害于社会主义道德风尚或者有其他不良影响的。\n县级以上行政区划的地名或者公众知晓的外国地名，不得作为商标。但是，地名具有其他含义或者作为集体商标、证明商标组成部分的除外；已经注册的使用地名的商标继续有效。",
+      "topics": [
+        "trademark-law",
+        "第一章总则"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff8080816f135f46016f217645451b35",
+      "version_date": "2019-04-23",
+      "effective_date": "2019-11-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第一章总则",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "trademark-law-11",
+      "statute": "中华人民共和国商标法",
+      "article": "第十一条",
+      "title": "第一章总则 · 第十一条",
+      "text": "下列标志不得作为商标注册：\n（一）仅有本商品的通用名称、图形、型号的；\n（二）仅直接表示商品的质量、主要原料、功能、用途、重量、数量及其他特点的；\n（三）其他缺乏显著特征的。\n前款所列标志经过使用取得显著特征，并便于识别的，可以作为商标注册。",
+      "topics": [
+        "trademark-law",
+        "第一章总则"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff8080816f135f46016f217645451b35",
+      "version_date": "2019-04-23",
+      "effective_date": "2019-11-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第一章总则",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "trademark-law-12",
+      "statute": "中华人民共和国商标法",
+      "article": "第十二条",
+      "title": "第一章总则 · 第十二条",
+      "text": "以三维标志申请注册商标的，仅由商品自身的性质产生的形状、为获得技术效果而需有的商品形状或者使商品具有实质性价值的形状，不得注册。",
+      "topics": [
+        "trademark-law",
+        "第一章总则"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff8080816f135f46016f217645451b35",
+      "version_date": "2019-04-23",
+      "effective_date": "2019-11-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第一章总则",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "trademark-law-13",
+      "statute": "中华人民共和国商标法",
+      "article": "第十三条",
+      "title": "第一章总则 · 第十三条",
+      "text": "为相关公众所熟知的商标，持有人认为其权利受到侵害时，可以依照本法规定请求驰名商标保护。\n就相同或者类似商品申请注册的商标是复制、摹仿或者翻译他人未在中国注册的驰名商标，容易导致混淆的，不予注册并禁止使用。\n就不相同或者不相类似商品申请注册的商标是复制、摹仿或者翻译他人已经在中国注册的驰名商标，误导公众，致使该驰名商标注册人的利益可能受到损害的，不予注册并禁止使用。",
+      "topics": [
+        "trademark-law",
+        "第一章总则"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff8080816f135f46016f217645451b35",
+      "version_date": "2019-04-23",
+      "effective_date": "2019-11-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第一章总则",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "trademark-law-14",
+      "statute": "中华人民共和国商标法",
+      "article": "第十四条",
+      "title": "第一章总则 · 第十四条",
+      "text": "驰名商标应当根据当事人的请求，作为处理涉及商标案件需要认定的事实进行认定。认定驰名商标应当考虑下列因素：\n（一）相关公众对该商标的知晓程度；\n（二）该商标使用的持续时间；\n（三）该商标的任何宣传工作的持续时间、程度和地理范围；\n（四）该商标作为驰名商标受保护的记录；\n（五）该商标驰名的其他因素。\n在商标注册审查、工商行政管理部门查处商标违法案件过程中，当事人依照本法第十三条规定主张权利的，商标局根据审查、处理案件的需要，可以对商标驰名情况作出认定。\n在商标争议处理过程中，当事人依照本法第十三条规定主张权利的，商标评审委员会根据处理案件的需要，可以对商标驰名情况作出认定。\n在商标民事、行政案件审理过程中，当事人依照本法第十三条规定主张权利的，最高人民法院指定的人民法院根据审理案件的需要，可以对商标驰名情况作出认定。\n生产、经营者不得将“驰名商标”字样用于商品、商品包装或者容器上，或者用于广告宣传、展览以及其他商业活动中。",
+      "topics": [
+        "trademark-law",
+        "第一章总则"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff8080816f135f46016f217645451b35",
+      "version_date": "2019-04-23",
+      "effective_date": "2019-11-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第一章总则",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "trademark-law-15",
+      "statute": "中华人民共和国商标法",
+      "article": "第十五条",
+      "title": "第一章总则 · 第十五条",
+      "text": "未经授权，代理人或者代表人以自己的名义将被代理人或者被代表人的商标进行注册，被代理人或者被代表人提出异议的，不予注册并禁止使用。\n就同一种商品或者类似商品申请注册的商标与他人在先使用的未注册商标相同或者近似，申请人与该他人具有前款规定以外的合同、业务往来关系或者其他关系而明知该他人商标存在，该他人提出异议的，不予注册。",
+      "topics": [
+        "trademark-law",
+        "第一章总则"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff8080816f135f46016f217645451b35",
+      "version_date": "2019-04-23",
+      "effective_date": "2019-11-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第一章总则",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "trademark-law-16",
+      "statute": "中华人民共和国商标法",
+      "article": "第十六条",
+      "title": "第一章总则 · 第十六条",
+      "text": "商标中有商品的地理标志，而该商品并非来源于该标志所标示的地区，误导公众的，不予注册并禁止使用；但是，已经善意取得注册的继续有效。\n前款所称地理标志，是指标示某商品来源于某地区，该商品的特定质量、信誉或者其他特征，主要由该地区的自然因素或者人文因素所决定的标志。",
+      "topics": [
+        "trademark-law",
+        "第一章总则"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff8080816f135f46016f217645451b35",
+      "version_date": "2019-04-23",
+      "effective_date": "2019-11-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第一章总则",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "trademark-law-17",
+      "statute": "中华人民共和国商标法",
+      "article": "第十七条",
+      "title": "第一章总则 · 第十七条",
+      "text": "外国人或者外国企业在中国申请商标注册的，应当按其所属国和中华人民共和国签订的协议或者共同参加的国际条约办理，或者按对等原则办理。",
+      "topics": [
+        "trademark-law",
+        "第一章总则"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff8080816f135f46016f217645451b35",
+      "version_date": "2019-04-23",
+      "effective_date": "2019-11-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第一章总则",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "trademark-law-18",
+      "statute": "中华人民共和国商标法",
+      "article": "第十八条",
+      "title": "第一章总则 · 第十八条",
+      "text": "申请商标注册或者办理其他商标事宜，可以自行办理，也可以委托依法设立的商标代理机构办理。\n外国人或者外国企业在中国申请商标注册和办理其他商标事宜的，应当委托依法设立的商标代理机构办理。",
+      "topics": [
+        "trademark-law",
+        "第一章总则"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff8080816f135f46016f217645451b35",
+      "version_date": "2019-04-23",
+      "effective_date": "2019-11-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第一章总则",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "trademark-law-19",
+      "statute": "中华人民共和国商标法",
+      "article": "第十九条",
+      "title": "第一章总则 · 第十九条",
+      "text": "商标代理机构应当遵循诚实信用原则，遵守法律、行政法规，按照被代理人的委托办理商标注册申请或者其他商标事宜；对在代理过程中知悉的被代理人的商业秘密，负有保密义务。\n委托人申请注册的商标可能存在本法规定不得注册情形的，商标代理机构应当明确告知委托人。\n商标代理机构知道或者应当知道委托人申请注册的商标属于本法第四条、第十五条和第三十二条规定情形的，不得接受其委托。\n商标代理机构除对其代理服务申请商标注册外，不得申请注册其他商标。",
+      "topics": [
+        "trademark-law",
+        "第一章总则"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff8080816f135f46016f217645451b35",
+      "version_date": "2019-04-23",
+      "effective_date": "2019-11-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第一章总则",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "trademark-law-20",
+      "statute": "中华人民共和国商标法",
+      "article": "第二十条",
+      "title": "第一章总则 · 第二十条",
+      "text": "商标代理行业组织应当按照章程规定，严格执行吸纳会员的条件，对违反行业自律规范的会员实行惩戒。商标代理行业组织对其吸纳的会员和对会员的惩戒情况，应当及时向社会公布。",
+      "topics": [
+        "trademark-law",
+        "第一章总则"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff8080816f135f46016f217645451b35",
+      "version_date": "2019-04-23",
+      "effective_date": "2019-11-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第一章总则",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "trademark-law-21",
+      "statute": "中华人民共和国商标法",
+      "article": "第二十一条",
+      "title": "第一章总则 · 第二十一条",
+      "text": "商标国际注册遵循中华人民共和国缔结或者参加的有关国际条约确立的制度，具体办法由国务院规定。",
+      "topics": [
+        "trademark-law",
+        "第一章总则"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff8080816f135f46016f217645451b35",
+      "version_date": "2019-04-23",
+      "effective_date": "2019-11-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第一章总则",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "trademark-law-22",
+      "statute": "中华人民共和国商标法",
+      "article": "第二十二条",
+      "title": "第二章商标注册的申请 · 第二十二条",
+      "text": "商标注册申请人应当按规定的商品分类表填报使用商标的商品类别和商品名称，提出注册申请。\n商标注册申请人可以通过一份申请就多个类别的商品申请注册同一商标。\n商标注册申请等有关文件，可以以书面方式或者数据电文方式提出。",
+      "topics": [
+        "trademark-law",
+        "第二章商标注册的申请"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff8080816f135f46016f217645451b35",
+      "version_date": "2019-04-23",
+      "effective_date": "2019-11-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第二章商标注册的申请",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "trademark-law-23",
+      "statute": "中华人民共和国商标法",
+      "article": "第二十三条",
+      "title": "第二章商标注册的申请 · 第二十三条",
+      "text": "注册商标需要在核定使用范围之外的商品上取得商标专用权的，应当另行提出注册申请。",
+      "topics": [
+        "trademark-law",
+        "第二章商标注册的申请"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff8080816f135f46016f217645451b35",
+      "version_date": "2019-04-23",
+      "effective_date": "2019-11-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第二章商标注册的申请",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "trademark-law-24",
+      "statute": "中华人民共和国商标法",
+      "article": "第二十四条",
+      "title": "第二章商标注册的申请 · 第二十四条",
+      "text": "注册商标需要改变其标志的，应当重新提出注册申请。",
+      "topics": [
+        "trademark-law",
+        "第二章商标注册的申请"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff8080816f135f46016f217645451b35",
+      "version_date": "2019-04-23",
+      "effective_date": "2019-11-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第二章商标注册的申请",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "trademark-law-25",
+      "statute": "中华人民共和国商标法",
+      "article": "第二十五条",
+      "title": "第二章商标注册的申请 · 第二十五条",
+      "text": "商标注册申请人自其商标在外国第一次提出商标注册申请之日起六个月内，又在中国就相同商品以同一商标提出商标注册申请的，依照该外国同中国签订的协议或者共同参加的国际条约，或者按照相互承认优先权的原则，可以享有优先权。\n依照前款要求优先权的，应当在提出商标注册申请的时候提出书面声明，并且在三个月内提交第一次提出的商标注册申请文件的副本；未提出书面声明或者逾期未提交商标注册申请文件副本的，视为未要求优先权。",
+      "topics": [
+        "trademark-law",
+        "第二章商标注册的申请"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff8080816f135f46016f217645451b35",
+      "version_date": "2019-04-23",
+      "effective_date": "2019-11-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第二章商标注册的申请",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "trademark-law-26",
+      "statute": "中华人民共和国商标法",
+      "article": "第二十六条",
+      "title": "第二章商标注册的申请 · 第二十六条",
+      "text": "商标在中国政府主办的或者承认的国际展览会展出的商品上首次使用的，自该商品展出之日起六个月内，该商标的注册申请人可以享有优先权。\n依照前款要求优先权的，应当在提出商标注册申请的时候提出书面声明，并且在三个月内提交展出其商品的展览会名称、在展出商品上使用该商标的证据、展出日期等证明文件；未提出书面声明或者逾期未提交证明文件的，视为未要求优先权。",
+      "topics": [
+        "trademark-law",
+        "第二章商标注册的申请"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff8080816f135f46016f217645451b35",
+      "version_date": "2019-04-23",
+      "effective_date": "2019-11-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第二章商标注册的申请",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "trademark-law-27",
+      "statute": "中华人民共和国商标法",
+      "article": "第二十七条",
+      "title": "第二章商标注册的申请 · 第二十七条",
+      "text": "为申请商标注册所申报的事项和所提供的材料应当真实、准确、完整。",
+      "topics": [
+        "trademark-law",
+        "第二章商标注册的申请"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff8080816f135f46016f217645451b35",
+      "version_date": "2019-04-23",
+      "effective_date": "2019-11-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第二章商标注册的申请",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "trademark-law-28",
+      "statute": "中华人民共和国商标法",
+      "article": "第二十八条",
+      "title": "第三章商标注册的审查和核准 · 第二十八条",
+      "text": "对申请注册的商标，商标局应当自收到商标注册申请文件之日起九个月内审查完毕，符合本法有关规定的，予以初步审定公告。",
+      "topics": [
+        "trademark-law",
+        "第三章商标注册的审查和核准"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff8080816f135f46016f217645451b35",
+      "version_date": "2019-04-23",
+      "effective_date": "2019-11-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第三章商标注册的审查和核准",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "trademark-law-29",
+      "statute": "中华人民共和国商标法",
+      "article": "第二十九条",
+      "title": "第三章商标注册的审查和核准 · 第二十九条",
+      "text": "在审查过程中，商标局认为商标注册申请内容需要说明或者修正的，可以要求申请人做出说明或者修正。申请人未做出说明或者修正的，不影响商标局做出审查决定。",
+      "topics": [
+        "trademark-law",
+        "第三章商标注册的审查和核准"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff8080816f135f46016f217645451b35",
+      "version_date": "2019-04-23",
+      "effective_date": "2019-11-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第三章商标注册的审查和核准",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "trademark-law-30",
+      "statute": "中华人民共和国商标法",
+      "article": "第三十条",
+      "title": "第三章商标注册的审查和核准 · 第三十条",
+      "text": "申请注册的商标，凡不符合本法有关规定或者同他人在同一种商品或者类似商品上已经注册的或者初步审定的商标相同或者近似的，由商标局驳回申请，不予公告。",
+      "topics": [
+        "trademark-law",
+        "第三章商标注册的审查和核准"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff8080816f135f46016f217645451b35",
+      "version_date": "2019-04-23",
+      "effective_date": "2019-11-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第三章商标注册的审查和核准",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "trademark-law-31",
+      "statute": "中华人民共和国商标法",
+      "article": "第三十一条",
+      "title": "第三章商标注册的审查和核准 · 第三十一条",
+      "text": "两个或者两个以上的商标注册申请人，在同一种商品或者类似商品上，以相同或者近似的商标申请注册的，初步审定并公告申请在先的商标；同一天申请的，初步审定并公告使用在先的商标，驳回其他人的申请，不予公告。",
+      "topics": [
+        "trademark-law",
+        "第三章商标注册的审查和核准"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff8080816f135f46016f217645451b35",
+      "version_date": "2019-04-23",
+      "effective_date": "2019-11-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第三章商标注册的审查和核准",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "trademark-law-32",
+      "statute": "中华人民共和国商标法",
+      "article": "第三十二条",
+      "title": "第三章商标注册的审查和核准 · 第三十二条",
+      "text": "申请商标注册不得损害他人现有的在先权利，也不得以不正当手段抢先注册他人已经使用并有一定影响的商标。",
+      "topics": [
+        "trademark-law",
+        "第三章商标注册的审查和核准"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff8080816f135f46016f217645451b35",
+      "version_date": "2019-04-23",
+      "effective_date": "2019-11-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第三章商标注册的审查和核准",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "trademark-law-33",
+      "statute": "中华人民共和国商标法",
+      "article": "第三十三条",
+      "title": "第三章商标注册的审查和核准 · 第三十三条",
+      "text": "对初步审定公告的商标，自公告之日起三个月内，在先权利人、利害关系人认为违反本法第十三条第二款和第三款、第十五条、第十六条第一款、第三十条、第三十一条、第三十二条规定的，或者任何人认为违反本法第四条、第十条、第十一条、第十二条、第十九条第四款规定的，可以向商标局提出异议。公告期满无异议的，予以核准注册，发给商标注册证，并予公告。",
+      "topics": [
+        "trademark-law",
+        "第三章商标注册的审查和核准"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff8080816f135f46016f217645451b35",
+      "version_date": "2019-04-23",
+      "effective_date": "2019-11-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第三章商标注册的审查和核准",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "trademark-law-34",
+      "statute": "中华人民共和国商标法",
+      "article": "第三十四条",
+      "title": "第三章商标注册的审查和核准 · 第三十四条",
+      "text": "对驳回申请、不予公告的商标，商标局应当书面通知商标注册申请人。商标注册申请人不服的，可以自收到通知之日起十五日内向商标评审委员会申请复审。商标评审委员会应当自收到申请之日起九个月内做出决定，并书面通知申请人。有特殊情况需要延长的，经国务院工商行政管理部门批准，可以延长三个月。当事人对商标评审委员会的决定不服的，可以自收到通知之日起三十日内向人民法院起诉。",
+      "topics": [
+        "trademark-law",
+        "第三章商标注册的审查和核准"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff8080816f135f46016f217645451b35",
+      "version_date": "2019-04-23",
+      "effective_date": "2019-11-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第三章商标注册的审查和核准",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "trademark-law-35",
+      "statute": "中华人民共和国商标法",
+      "article": "第三十五条",
+      "title": "第三章商标注册的审查和核准 · 第三十五条",
+      "text": "对初步审定公告的商标提出异议的，商标局应当听取异议人和被异议人陈述事实和理由，经调查核实后，自公告期满之日起十二个月内做出是否准予注册的决定，并书面通知异议人和被异议人。有特殊情况需要延长的，经国务院工商行政管理部门批准，可以延长六个月。\n商标局做出准予注册决定的，发给商标注册证，并予公告。异议人不服的，可以依照本法第四十四条、第四十五条的规定向商标评审委员会请求宣告该注册商标无效。\n商标局做出不予注册决定，被异议人不服的，可以自收到通知之日起十五日内向商标评审委员会申请复审。商标评审委员会应当自收到申请之日起十二个月内做出复审决定，并书面通知异议人和被异议人。有特殊情况需要延长的，经国务院工商行政管理部门批准，可以延长六个月。被异议人对商标评审委员会的决定不服的，可以自收到通知之日起三十日内向人民法院起诉。人民法院应当通知异议人作为第三人参加诉讼。\n商标评审委员会在依照前款规定进行复审的过程中，所涉及的在先权利的确定必须以人民法院正在审理或者行政机关正在处理的另一案件的结果为依据的，可以中止审查。中止原因消除后，应当恢复审查程序。",
+      "topics": [
+        "trademark-law",
+        "第三章商标注册的审查和核准"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff8080816f135f46016f217645451b35",
+      "version_date": "2019-04-23",
+      "effective_date": "2019-11-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第三章商标注册的审查和核准",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "trademark-law-36",
+      "statute": "中华人民共和国商标法",
+      "article": "第三十六条",
+      "title": "第三章商标注册的审查和核准 · 第三十六条",
+      "text": "法定期限届满，当事人对商标局做出的驳回申请决定、不予注册决定不申请复审或者对商标评审委员会做出的复审决定不向人民法院起诉的，驳回申请决定、不予注册决定或者复审决定生效。\n经审查异议不成立而准予注册的商标，商标注册申请人取得商标专用权的时间自初步审定公告三个月期满之日起计算。自该商标公告期满之日起至准予注册决定做出前，对他人在同一种或者类似商品上使用与该商标相同或者近似的标志的行为不具有追溯力；但是，因该使用人的恶意给商标注册人造成的损失，应当给予赔偿。",
+      "topics": [
+        "trademark-law",
+        "第三章商标注册的审查和核准"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff8080816f135f46016f217645451b35",
+      "version_date": "2019-04-23",
+      "effective_date": "2019-11-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第三章商标注册的审查和核准",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "trademark-law-37",
+      "statute": "中华人民共和国商标法",
+      "article": "第三十七条",
+      "title": "第三章商标注册的审查和核准 · 第三十七条",
+      "text": "对商标注册申请和商标复审申请应当及时进行审查。",
+      "topics": [
+        "trademark-law",
+        "第三章商标注册的审查和核准"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff8080816f135f46016f217645451b35",
+      "version_date": "2019-04-23",
+      "effective_date": "2019-11-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第三章商标注册的审查和核准",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "trademark-law-38",
+      "statute": "中华人民共和国商标法",
+      "article": "第三十八条",
+      "title": "第三章商标注册的审查和核准 · 第三十八条",
+      "text": "商标注册申请人或者注册人发现商标申请文件或者注册文件有明显错误的，可以申请更正。商标局依法在其职权范围内作出更正，并通知当事人。\n前款所称更正错误不涉及商标申请文件或者注册文件的实质性内容。",
+      "topics": [
+        "trademark-law",
+        "第三章商标注册的审查和核准"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff8080816f135f46016f217645451b35",
+      "version_date": "2019-04-23",
+      "effective_date": "2019-11-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第三章商标注册的审查和核准",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "trademark-law-39",
+      "statute": "中华人民共和国商标法",
+      "article": "第三十九条",
+      "title": "第四章注册商标的续展、变更、转让和使用许可 · 第三十九条",
+      "text": "注册商标的有效期为十年，自核准注册之日起计算。",
+      "topics": [
+        "trademark-law",
+        "第四章注册商标的续展、变更、转让和使用许可"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff8080816f135f46016f217645451b35",
+      "version_date": "2019-04-23",
+      "effective_date": "2019-11-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第四章注册商标的续展、变更、转让和使用许可",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "trademark-law-40",
+      "statute": "中华人民共和国商标法",
+      "article": "第四十条",
+      "title": "第四章注册商标的续展、变更、转让和使用许可 · 第四十条",
+      "text": "注册商标有效期满，需要继续使用的，商标注册人应当在期满前十二个月内按照规定办理续展手续；在此期间未能办理的，可以给予六个月的宽展期。每次续展注册的有效期为十年，自该商标上一届有效期满次日起计算。期满未办理续展手续的，注销其注册商标。\n商标局应当对续展注册的商标予以公告。",
+      "topics": [
+        "trademark-law",
+        "第四章注册商标的续展、变更、转让和使用许可"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff8080816f135f46016f217645451b35",
+      "version_date": "2019-04-23",
+      "effective_date": "2019-11-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第四章注册商标的续展、变更、转让和使用许可",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "trademark-law-41",
+      "statute": "中华人民共和国商标法",
+      "article": "第四十一条",
+      "title": "第四章注册商标的续展、变更、转让和使用许可 · 第四十一条",
+      "text": "注册商标需要变更注册人的名义、地址或者其他注册事项的，应当提出变更申请。",
+      "topics": [
+        "trademark-law",
+        "第四章注册商标的续展、变更、转让和使用许可"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff8080816f135f46016f217645451b35",
+      "version_date": "2019-04-23",
+      "effective_date": "2019-11-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第四章注册商标的续展、变更、转让和使用许可",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "trademark-law-42",
+      "statute": "中华人民共和国商标法",
+      "article": "第四十二条",
+      "title": "第四章注册商标的续展、变更、转让和使用许可 · 第四十二条",
+      "text": "转让注册商标的，转让人和受让人应当签订转让协议，并共同向商标局提出申请。受让人应当保证使用该注册商标的商品质量。\n转让注册商标的，商标注册人对其在同一种商品上注册的近似的商标，或者在类似商品上注册的相同或者近似的商标，应当一并转让。\n对容易导致混淆或者有其他不良影响的转让，商标局不予核准，书面通知申请人并说明理由。\n转让注册商标经核准后，予以公告。受让人自公告之日起享有商标专用权。",
+      "topics": [
+        "trademark-law",
+        "第四章注册商标的续展、变更、转让和使用许可"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff8080816f135f46016f217645451b35",
+      "version_date": "2019-04-23",
+      "effective_date": "2019-11-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第四章注册商标的续展、变更、转让和使用许可",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "trademark-law-43",
+      "statute": "中华人民共和国商标法",
+      "article": "第四十三条",
+      "title": "第四章注册商标的续展、变更、转让和使用许可 · 第四十三条",
+      "text": "商标注册人可以通过签订商标使用许可合同，许可他人使用其注册商标。许可人应当监督被许可人使用其注册商标的商品质量。被许可人应当保证使用该注册商标的商品质量。\n经许可使用他人注册商标的，必须在使用该注册商标的商品上标明被许可人的名称和商品产地。\n许可他人使用其注册商标的，许可人应当将其商标使用许可报商标局备案，由商标局公告。商标使用许可未经备案不得对抗善意第三人。",
+      "topics": [
+        "trademark-law",
+        "第四章注册商标的续展、变更、转让和使用许可"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff8080816f135f46016f217645451b35",
+      "version_date": "2019-04-23",
+      "effective_date": "2019-11-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第四章注册商标的续展、变更、转让和使用许可",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "trademark-law-44",
+      "statute": "中华人民共和国商标法",
+      "article": "第四十四条",
+      "title": "第五章注册商标的无效宣告 · 第四十四条",
+      "text": "已经注册的商标，违反本法第四条、第十条、第十一条、第十二条、第十九条第四款规定的，或者是以欺骗手段或者其他不正当手段取得注册的，由商标局宣告该注册商标无效；其他单位或者个人可以请求商标评审委员会宣告该注册商标无效。\n商标局做出宣告注册商标无效的决定，应当书面通知当事人。当事人对商标局的决定不服的，可以自收到通知之日起十五日内向商标评审委员会申请复审。商标评审委员会应当自收到申请之日起九个月内做出决定，并书面通知当事人。有特殊情况需要延长的，经国务院工商行政管理部门批准，可以延长三个月。当事人对商标评审委员会的决定不服的，可以自收到通知之日起三十日内向人民法院起诉。\n其他单位或者个人请求商标评审委员会宣告注册商标无效的，商标评审委员会收到申请后，应当书面通知有关当事人，并限期提出答辩。商标评审委员会应当自收到申请之日起九个月内做出维持注册商标或者宣告注册商标无效的裁定，并书面通知当事人。有特殊情况需要延长的，经国务院工商行政管理部门批准，可以延长三个月。当事人对商标评审委员会的裁定不服的，可以自收到通知之日起三十日内向人民法院起诉。人民法院应当通知商标裁定程序的对方当事人作为第三人参加诉讼。",
+      "topics": [
+        "trademark-law",
+        "第五章注册商标的无效宣告"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff8080816f135f46016f217645451b35",
+      "version_date": "2019-04-23",
+      "effective_date": "2019-11-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第五章注册商标的无效宣告",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "trademark-law-45",
+      "statute": "中华人民共和国商标法",
+      "article": "第四十五条",
+      "title": "第五章注册商标的无效宣告 · 第四十五条",
+      "text": "已经注册的商标，违反本法第十三条第二款和第三款、第十五条、第十六条第一款、第三十条、第三十一条、第三十二条规定的，自商标注册之日起五年内，在先权利人或者利害关系人可以请求商标评审委员会宣告该注册商标无效。对恶意注册的，驰名商标所有人不受五年的时间限制。\n商标评审委员会收到宣告注册商标无效的申请后，应当书面通知有关当事人，并限期提出答辩。商标评审委员会应当自收到申请之日起十二个月内做出维持注册商标或者宣告注册商标无效的裁定，并书面通知当事人。有特殊情况需要延长的，经国务院工商行政管理部门批准，可以延长六个月。当事人对商标评审委员会的裁定不服的，可以自收到通知之日起三十日内向人民法院起诉。人民法院应当通知商标裁定程序的对方当事人作为第三人参加诉讼。\n商标评审委员会在依照前款规定对无效宣告请求进行审查的过程中，所涉及的在先权利的确定必须以人民法院正在审理或者行政机关正在处理的另一案件的结果为依据的，可以中止审查。中止原因消除后，应当恢复审查程序。",
+      "topics": [
+        "trademark-law",
+        "第五章注册商标的无效宣告"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff8080816f135f46016f217645451b35",
+      "version_date": "2019-04-23",
+      "effective_date": "2019-11-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第五章注册商标的无效宣告",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "trademark-law-46",
+      "statute": "中华人民共和国商标法",
+      "article": "第四十六条",
+      "title": "第五章注册商标的无效宣告 · 第四十六条",
+      "text": "法定期限届满，当事人对商标局宣告注册商标无效的决定不申请复审或者对商标评审委员会的复审决定、维持注册商标或者宣告注册商标无效的裁定不向人民法院起诉的，商标局的决定或者商标评审委员会的复审决定、裁定生效。",
+      "topics": [
+        "trademark-law",
+        "第五章注册商标的无效宣告"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff8080816f135f46016f217645451b35",
+      "version_date": "2019-04-23",
+      "effective_date": "2019-11-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第五章注册商标的无效宣告",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "trademark-law-47",
+      "statute": "中华人民共和国商标法",
+      "article": "第四十七条",
+      "title": "第五章注册商标的无效宣告 · 第四十七条",
+      "text": "依照本法第四十四条、第四十五条的规定宣告无效的注册商标，由商标局予以公告，该注册商标专用权视为自始即不存在。\n宣告注册商标无效的决定或者裁定，对宣告无效前人民法院做出并已执行的商标侵权案件的判决、裁定、调解书和工商行政管理部门做出并已执行的商标侵权案件的处理决定以及已经履行的商标转让或者使用许可合同不具有追溯力。但是，因商标注册人的恶意给他人造成的损失，应当给予赔偿。\n依照前款规定不返还商标侵权赔偿金、商标转让费、商标使用费，明显违反公平原则的，应当全部或者部分返还。",
+      "topics": [
+        "trademark-law",
+        "第五章注册商标的无效宣告"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff8080816f135f46016f217645451b35",
+      "version_date": "2019-04-23",
+      "effective_date": "2019-11-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第五章注册商标的无效宣告",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "trademark-law-48",
+      "statute": "中华人民共和国商标法",
+      "article": "第四十八条",
+      "title": "第六章商标使用的管理 · 第四十八条",
+      "text": "本法所称商标的使用，是指将商标用于商品、商品包装或者容器以及商品交易文书上，或者将商标用于广告宣传、展览以及其他商业活动中，用于识别商品来源的行为。",
+      "topics": [
+        "trademark-law",
+        "第六章商标使用的管理"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff8080816f135f46016f217645451b35",
+      "version_date": "2019-04-23",
+      "effective_date": "2019-11-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第六章商标使用的管理",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "trademark-law-49",
+      "statute": "中华人民共和国商标法",
+      "article": "第四十九条",
+      "title": "第六章商标使用的管理 · 第四十九条",
+      "text": "商标注册人在使用注册商标的过程中，自行改变注册商标、注册人名义、地址或者其他注册事项的，由地方工商行政管理部门责令限期改正；期满不改正的，由商标局撤销其注册商标。\n注册商标成为其核定使用的商品的通用名称或者没有正当理由连续三年不使用的，任何单位或者个人可以向商标局申请撤销该注册商标。商标局应当自收到申请之日起九个月内做出决定。有特殊情况需要延长的，经国务院工商行政管理部门批准，可以延长三个月。",
+      "topics": [
+        "trademark-law",
+        "第六章商标使用的管理"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff8080816f135f46016f217645451b35",
+      "version_date": "2019-04-23",
+      "effective_date": "2019-11-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第六章商标使用的管理",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "trademark-law-50",
+      "statute": "中华人民共和国商标法",
+      "article": "第五十条",
+      "title": "第六章商标使用的管理 · 第五十条",
+      "text": "注册商标被撤销、被宣告无效或者期满不再续展的，自撤销、宣告无效或者注销之日起一年内，商标局对与该商标相同或者近似的商标注册申请，不予核准。",
+      "topics": [
+        "trademark-law",
+        "第六章商标使用的管理"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff8080816f135f46016f217645451b35",
+      "version_date": "2019-04-23",
+      "effective_date": "2019-11-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第六章商标使用的管理",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "trademark-law-51",
+      "statute": "中华人民共和国商标法",
+      "article": "第五十一条",
+      "title": "第六章商标使用的管理 · 第五十一条",
+      "text": "违反本法第六条规定的，由地方工商行政管理部门责令限期申请注册，违法经营额五万元以上的，可以处违法经营额百分之二十以下的罚款，没有违法经营额或者违法经营额不足五万元的，可以处一万元以下的罚款。",
+      "topics": [
+        "trademark-law",
+        "第六章商标使用的管理"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff8080816f135f46016f217645451b35",
+      "version_date": "2019-04-23",
+      "effective_date": "2019-11-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第六章商标使用的管理",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "trademark-law-52",
+      "statute": "中华人民共和国商标法",
+      "article": "第五十二条",
+      "title": "第六章商标使用的管理 · 第五十二条",
+      "text": "将未注册商标冒充注册商标使用的，或者使用未注册商标违反本法第十条规定的，由地方工商行政管理部门予以制止，限期改正，并可以予以通报，违法经营额五万元以上的，可以处违法经营额百分之二十以下的罚款，没有违法经营额或者违法经营额不足五万元的，可以处一万元以下的罚款。",
+      "topics": [
+        "trademark-law",
+        "第六章商标使用的管理"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff8080816f135f46016f217645451b35",
+      "version_date": "2019-04-23",
+      "effective_date": "2019-11-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第六章商标使用的管理",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "trademark-law-53",
+      "statute": "中华人民共和国商标法",
+      "article": "第五十三条",
+      "title": "第六章商标使用的管理 · 第五十三条",
+      "text": "违反本法第十四条第五款规定的，由地方工商行政管理部门责令改正，处十万元罚款。",
+      "topics": [
+        "trademark-law",
+        "第六章商标使用的管理"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff8080816f135f46016f217645451b35",
+      "version_date": "2019-04-23",
+      "effective_date": "2019-11-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第六章商标使用的管理",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "trademark-law-54",
+      "statute": "中华人民共和国商标法",
+      "article": "第五十四条",
+      "title": "第六章商标使用的管理 · 第五十四条",
+      "text": "对商标局撤销或者不予撤销注册商标的决定，当事人不服的，可以自收到通知之日起十五日内向商标评审委员会申请复审。商标评审委员会应当自收到申请之日起九个月内做出决定，并书面通知当事人。有特殊情况需要延长的，经国务院工商行政管理部门批准，可以延长三个月。当事人对商标评审委员会的决定不服的，可以自收到通知之日起三十日内向人民法院起诉。",
+      "topics": [
+        "trademark-law",
+        "第六章商标使用的管理"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff8080816f135f46016f217645451b35",
+      "version_date": "2019-04-23",
+      "effective_date": "2019-11-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第六章商标使用的管理",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "trademark-law-55",
+      "statute": "中华人民共和国商标法",
+      "article": "第五十五条",
+      "title": "第六章商标使用的管理 · 第五十五条",
+      "text": "法定期限届满，当事人对商标局做出的撤销注册商标的决定不申请复审或者对商标评审委员会做出的复审决定不向人民法院起诉的，撤销注册商标的决定、复审决定生效。\n被撤销的注册商标，由商标局予以公告，该注册商标专用权自公告之日起终止。",
+      "topics": [
+        "trademark-law",
+        "第六章商标使用的管理"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff8080816f135f46016f217645451b35",
+      "version_date": "2019-04-23",
+      "effective_date": "2019-11-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第六章商标使用的管理",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "trademark-law-56",
+      "statute": "中华人民共和国商标法",
+      "article": "第五十六条",
+      "title": "第七章注册商标专用权的保护 · 第五十六条",
+      "text": "注册商标的专用权，以核准注册的商标和核定使用的商品为限。",
+      "topics": [
+        "trademark-law",
+        "第七章注册商标专用权的保护"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff8080816f135f46016f217645451b35",
+      "version_date": "2019-04-23",
+      "effective_date": "2019-11-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第七章注册商标专用权的保护",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "trademark-law-57",
+      "statute": "中华人民共和国商标法",
+      "article": "第五十七条",
+      "title": "第七章注册商标专用权的保护 · 第五十七条",
+      "text": "有下列行为之一的，均属侵犯注册商标专用权：\n（一）未经商标注册人的许可，在同一种商品上使用与其注册商标相同的商标的；\n（二）未经商标注册人的许可，在同一种商品上使用与其注册商标近似的商标，或者在类似商品上使用与其注册商标相同或者近似的商标，容易导致混淆的；\n（三）销售侵犯注册商标专用权的商品的；\n（四）伪造、擅自制造他人注册商标标识或者销售伪造、擅自制造的注册商标标识的；\n（五）未经商标注册人同意，更换其注册商标并将该更换商标的商品又投入市场的；\n（六）故意为侵犯他人商标专用权行为提供便利条件，帮助他人实施侵犯商标专用权行为的；\n（七）给他人的注册商标专用权造成其他损害的。",
+      "topics": [
+        "trademark-law",
+        "第七章注册商标专用权的保护"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff8080816f135f46016f217645451b35",
+      "version_date": "2019-04-23",
+      "effective_date": "2019-11-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第七章注册商标专用权的保护",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "trademark-law-58",
+      "statute": "中华人民共和国商标法",
+      "article": "第五十八条",
+      "title": "第七章注册商标专用权的保护 · 第五十八条",
+      "text": "将他人注册商标、未注册的驰名商标作为企业名称中的字号使用，误导公众，构成不正当竞争行为的，依照《中华人民共和国反不正当竞争法》处理。",
+      "topics": [
+        "trademark-law",
+        "第七章注册商标专用权的保护"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff8080816f135f46016f217645451b35",
+      "version_date": "2019-04-23",
+      "effective_date": "2019-11-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第七章注册商标专用权的保护",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "trademark-law-59",
+      "statute": "中华人民共和国商标法",
+      "article": "第五十九条",
+      "title": "第七章注册商标专用权的保护 · 第五十九条",
+      "text": "注册商标中含有的本商品的通用名称、图形、型号，或者直接表示商品的质量、主要原料、功能、用途、重量、数量及其他特点，或者含有的地名，注册商标专用权人无权禁止他人正当使用。\n三维标志注册商标中含有的商品自身的性质产生的形状、为获得技术效果而需有的商品形状或者使商品具有实质性价值的形状，注册商标专用权人无权禁止他人正当使用。\n商标注册人申请商标注册前，他人已经在同一种商品或者类似商品上先于商标注册人使用与注册商标相同或者近似并有一定影响的商标的，注册商标专用权人无权禁止该使用人在原使用范围内继续使用该商标，但可以要求其附加适当区别标识。",
+      "topics": [
+        "trademark-law",
+        "第七章注册商标专用权的保护"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff8080816f135f46016f217645451b35",
+      "version_date": "2019-04-23",
+      "effective_date": "2019-11-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第七章注册商标专用权的保护",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "trademark-law-60",
+      "statute": "中华人民共和国商标法",
+      "article": "第六十条",
+      "title": "第七章注册商标专用权的保护 · 第六十条",
+      "text": "有本法第五十七条所列侵犯注册商标专用权行为之一，引起纠纷的，由当事人协商解决；不愿协商或者协商不成的，商标注册人或者利害关系人可以向人民法院起诉，也可以请求工商行政管理部门处理。\n工商行政管理部门处理时，认定侵权行为成立的，责令立即停止侵权行为，没收、销毁侵权商品和主要用于制造侵权商品、伪造注册商标标识的工具，违法经营额五万元以上的，可以处违法经营额五倍以下的罚款，没有违法经营额或者违法经营额不足五万元的，可以处二十五万元以下的罚款。对五年内实施两次以上商标侵权行为或者有其他严重情节的，应当从重处罚。销售不知道是侵犯注册商标专用权的商品，能证明该商品是自己合法取得并说明提供者的，由工商行政管理部门责令停止销售。\n对侵犯商标专用权的赔偿数额的争议，当事人可以请求进行处理的工商行政管理部门调解，也可以依照《中华人民共和国民事诉讼法》向人民法院起诉。经工商行政管理部门调解，当事人未达成协议或者调解书生效后不履行的，当事人可以依照《中华人民共和国民事诉讼法》向人民法院起诉。",
+      "topics": [
+        "trademark-law",
+        "第七章注册商标专用权的保护"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff8080816f135f46016f217645451b35",
+      "version_date": "2019-04-23",
+      "effective_date": "2019-11-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第七章注册商标专用权的保护",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "trademark-law-61",
+      "statute": "中华人民共和国商标法",
+      "article": "第六十一条",
+      "title": "第七章注册商标专用权的保护 · 第六十一条",
+      "text": "对侵犯注册商标专用权的行为，工商行政管理部门有权依法查处；涉嫌犯罪的，应当及时移送司法机关依法处理。",
+      "topics": [
+        "trademark-law",
+        "第七章注册商标专用权的保护"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff8080816f135f46016f217645451b35",
+      "version_date": "2019-04-23",
+      "effective_date": "2019-11-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第七章注册商标专用权的保护",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "trademark-law-62",
+      "statute": "中华人民共和国商标法",
+      "article": "第六十二条",
+      "title": "第七章注册商标专用权的保护 · 第六十二条",
+      "text": "县级以上工商行政管理部门根据已经取得的违法嫌疑证据或者举报，对涉嫌侵犯他人注册商标专用权的行为进行查处时，可以行使下列职权：\n（一）询问有关当事人，调查与侵犯他人注册商标专用权有关的情况；\n（二）查阅、复制当事人与侵权活动有关的合同、发票、账簿以及其他有关资料；\n（三）对当事人涉嫌从事侵犯他人注册商标专用权活动的场所实施现场检查；\n（四）检查与侵权活动有关的物品；对有证据证明是侵犯他人注册商标专用权的物品，可以查封或者扣押。\n工商行政管理部门依法行使前款规定的职权时，当事人应当予以协助、配合，不得拒绝、阻挠。\n在查处商标侵权案件过程中，对商标权属存在争议或者权利人同时向人民法院提起商标侵权诉讼的，工商行政管理部门可以中止案件的查处。中止原因消除后，应当恢复或者终结案件查处程序。",
+      "topics": [
+        "trademark-law",
+        "第七章注册商标专用权的保护"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff8080816f135f46016f217645451b35",
+      "version_date": "2019-04-23",
+      "effective_date": "2019-11-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第七章注册商标专用权的保护",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "trademark-law-63",
+      "statute": "中华人民共和国商标法",
+      "article": "第六十三条",
+      "title": "第七章注册商标专用权的保护 · 第六十三条",
+      "text": "侵犯商标专用权的赔偿数额，按照权利人因被侵权所受到的实际损失确定；实际损失难以确定的，可以按照侵权人因侵权所获得的利益确定；权利人的损失或者侵权人获得的利益难以确定的，参照该商标许可使用费的倍数合理确定。对恶意侵犯商标专用权，情节严重的，可以在按照上述方法确定数额的一倍以上五倍以下确定赔偿数额。赔偿数额应当包括权利人为制止侵权行为所支付的合理开支。\n人民法院为确定赔偿数额，在权利人已经尽力举证，而与侵权行为相关的账簿、资料主要由侵权人掌握的情况下，可以责令侵权人提供与侵权行为相关的账簿、资料；侵权人不提供或者提供虚假的账簿、资料的，人民法院可以参考权利人的主张和提供的证据判定赔偿数额。\n权利人因被侵权所受到的实际损失、侵权人因侵权所获得的利益、注册商标许可使用费难以确定的，由人民法院根据侵权行为的情节判决给予五百万元以下的赔偿。\n人民法院审理商标纠纷案件，应权利人请求，对属于假冒注册商标的商品，除特殊情况外，责令销毁；对主要用于制造假冒注册商标的商品的材料、工具，责令销毁，且不予补偿；或者在特殊情况下，责令禁止前述材料、工具进入商业渠道，且不予补偿。\n假冒注册商标的商品不得在仅去除假冒注册商标后进入商业渠道。",
+      "topics": [
+        "trademark-law",
+        "第七章注册商标专用权的保护"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff8080816f135f46016f217645451b35",
+      "version_date": "2019-04-23",
+      "effective_date": "2019-11-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第七章注册商标专用权的保护",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "trademark-law-64",
+      "statute": "中华人民共和国商标法",
+      "article": "第六十四条",
+      "title": "第七章注册商标专用权的保护 · 第六十四条",
+      "text": "注册商标专用权人请求赔偿，被控侵权人以注册商标专用权人未使用注册商标提出抗辩的，人民法院可以要求注册商标专用权人提供此前三年内实际使用该注册商标的证据。注册商标专用权人不能证明此前三年内实际使用过该注册商标，也不能证明因侵权行为受到其他损失的，被控侵权人不承担赔偿责任。\n销售不知道是侵犯注册商标专用权的商品，能证明该商品是自己合法取得并说明提供者的，不承担赔偿责任。",
+      "topics": [
+        "trademark-law",
+        "第七章注册商标专用权的保护"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff8080816f135f46016f217645451b35",
+      "version_date": "2019-04-23",
+      "effective_date": "2019-11-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第七章注册商标专用权的保护",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "trademark-law-65",
+      "statute": "中华人民共和国商标法",
+      "article": "第六十五条",
+      "title": "第七章注册商标专用权的保护 · 第六十五条",
+      "text": "商标注册人或者利害关系人有证据证明他人正在实施或者即将实施侵犯其注册商标专用权的行为，如不及时制止将会使其合法权益受到难以弥补的损害的，可以依法在起诉前向人民法院申请采取责令停止有关行为和财产保全的措施。",
+      "topics": [
+        "trademark-law",
+        "第七章注册商标专用权的保护"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff8080816f135f46016f217645451b35",
+      "version_date": "2019-04-23",
+      "effective_date": "2019-11-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第七章注册商标专用权的保护",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "trademark-law-66",
+      "statute": "中华人民共和国商标法",
+      "article": "第六十六条",
+      "title": "第七章注册商标专用权的保护 · 第六十六条",
+      "text": "为制止侵权行为，在证据可能灭失或者以后难以取得的情况下，商标注册人或者利害关系人可以依法在起诉前向人民法院申请保全证据。",
+      "topics": [
+        "trademark-law",
+        "第七章注册商标专用权的保护"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff8080816f135f46016f217645451b35",
+      "version_date": "2019-04-23",
+      "effective_date": "2019-11-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第七章注册商标专用权的保护",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "trademark-law-67",
+      "statute": "中华人民共和国商标法",
+      "article": "第六十七条",
+      "title": "第七章注册商标专用权的保护 · 第六十七条",
+      "text": "未经商标注册人许可，在同一种商品上使用与其注册商标相同的商标，构成犯罪的，除赔偿被侵权人的损失外，依法追究刑事责任。\n伪造、擅自制造他人注册商标标识或者销售伪造、擅自制造的注册商标标识，构成犯罪的，除赔偿被侵权人的损失外，依法追究刑事责任。\n销售明知是假冒注册商标的商品，构成犯罪的，除赔偿被侵权人的损失外，依法追究刑事责任。",
+      "topics": [
+        "trademark-law",
+        "第七章注册商标专用权的保护"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff8080816f135f46016f217645451b35",
+      "version_date": "2019-04-23",
+      "effective_date": "2019-11-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第七章注册商标专用权的保护",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "trademark-law-68",
+      "statute": "中华人民共和国商标法",
+      "article": "第六十八条",
+      "title": "第七章注册商标专用权的保护 · 第六十八条",
+      "text": "商标代理机构有下列行为之一的，由工商行政管理部门责令限期改正，给予警告，处一万元以上十万元以下的罚款；对直接负责的主管人员和其他直接责任人员给予警告，处五千元以上五万元以下的罚款；构成犯罪的，依法追究刑事责任：\n（一）办理商标事宜过程中，伪造、变造或者使用伪造、变造的法律文件、印章、签名的；\n（二）以诋毁其他商标代理机构等手段招徕商标代理业务或者以其他不正当手段扰乱商标代理市场秩序的；\n（三）违反本法第四条、第十九条第三款和第四款规定的。\n商标代理机构有前款规定行为的，由工商行政管理部门记入信用档案；情节严重的，商标局、商标评审委员会并可以决定停止受理其办理商标代理业务，予以公告。\n商标代理机构违反诚实信用原则，侵害委托人合法利益的，应当依法承担民事责任，并由商标代理行业组织按照章程规定予以惩戒。\n对恶意申请商标注册的，根据情节给予警告、罚款等行政处罚；对恶意提起商标诉讼的，由人民法院依法给予处罚。",
+      "topics": [
+        "trademark-law",
+        "第七章注册商标专用权的保护"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff8080816f135f46016f217645451b35",
+      "version_date": "2019-04-23",
+      "effective_date": "2019-11-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第七章注册商标专用权的保护",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "trademark-law-69",
+      "statute": "中华人民共和国商标法",
+      "article": "第六十九条",
+      "title": "第七章注册商标专用权的保护 · 第六十九条",
+      "text": "从事商标注册、管理和复审工作的国家机关工作人员必须秉公执法，廉洁自律，忠于职守，文明服务。\n商标局、商标评审委员会以及从事商标注册、管理和复审工作的国家机关工作人员不得从事商标代理业务和商品生产经营活动。",
+      "topics": [
+        "trademark-law",
+        "第七章注册商标专用权的保护"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff8080816f135f46016f217645451b35",
+      "version_date": "2019-04-23",
+      "effective_date": "2019-11-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第七章注册商标专用权的保护",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "trademark-law-70",
+      "statute": "中华人民共和国商标法",
+      "article": "第七十条",
+      "title": "第七章注册商标专用权的保护 · 第七十条",
+      "text": "工商行政管理部门应当建立健全内部监督制度，对负责商标注册、管理和复审工作的国家机关工作人员执行法律、行政法规和遵守纪律的情况，进行监督检查。",
+      "topics": [
+        "trademark-law",
+        "第七章注册商标专用权的保护"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff8080816f135f46016f217645451b35",
+      "version_date": "2019-04-23",
+      "effective_date": "2019-11-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第七章注册商标专用权的保护",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "trademark-law-71",
+      "statute": "中华人民共和国商标法",
+      "article": "第七十一条",
+      "title": "第七章注册商标专用权的保护 · 第七十一条",
+      "text": "从事商标注册、管理和复审工作的国家机关工作人员玩忽职守、滥用职权、徇私舞弊，违法办理商标注册、管理和复审事项，收受当事人财物，牟取不正当利益，构成犯罪的，依法追究刑事责任；尚不构成犯罪的，依法给予处分。",
+      "topics": [
+        "trademark-law",
+        "第七章注册商标专用权的保护"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff8080816f135f46016f217645451b35",
+      "version_date": "2019-04-23",
+      "effective_date": "2019-11-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第七章注册商标专用权的保护",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "trademark-law-72",
+      "statute": "中华人民共和国商标法",
+      "article": "第七十二条",
+      "title": "第八章附则 · 第七十二条",
+      "text": "申请商标注册和办理其他商标事宜的，应当缴纳费用，具体收费标准另定。",
+      "topics": [
+        "trademark-law",
+        "第八章附则"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff8080816f135f46016f217645451b35",
+      "version_date": "2019-04-23",
+      "effective_date": "2019-11-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第八章附则",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    },
+    {
+      "id": "trademark-law-73",
+      "statute": "中华人民共和国商标法",
+      "article": "第七十三条",
+      "title": "第八章附则 · 第七十三条",
+      "text": "本法自1983年3月1日起施行。1963年4月10日国务院公布的《商标管理条例》同时废止；其他有关商标管理的规定，凡与本法抵触的，同时失效。\n本法施行前已经注册的商标继续有效。",
+      "topics": [
+        "trademark-law",
+        "第八章附则"
+      ],
+      "source_url": "https://flk.npc.gov.cn/detail?id=ff8080816f135f46016f217645451b35",
+      "version_date": "2019-04-23",
+      "effective_date": "2019-11-01",
+      "jurisdiction": "CN",
+      "needs_verification": false,
+      "official_status": "effective",
+      "part": "",
+      "subpart": "",
+      "chapter": "第八章附则",
+      "section": "",
+      "applicability": {
+        "conditions": "全国性法规。个案适用、历史版本、特别规定与地方规则须另行核对。"
+      }
+    }
+  ]
+}

@@ -1,10 +1,11 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { searchCase, searchKb } from "@/lib/api";
 import type { CaseSearchHit, KbArticle } from "@/lib/types";
 
 const QUICK_KB_QUERIES = ["2N 赔偿金", "N+1 代通知金", "周末加班费", "未签书面合同", "第47条", "举证责任"];
+const ADMIN_QUERIES = ["复议前置", "申请期限", "不履行法定职责", "政府信息公开", "国家赔偿"];
 
 const HIT_LABEL: Record<string, string> = {
   evidence: "证据原文",
@@ -28,10 +29,12 @@ export function SearchPanel({
   const [statutes, setStatutes] = useState<string[]>([]);
   const [topics, setTopics] = useState<string[]>([]);
   const [kbTotal, setKbTotal] = useState(0);
+  const [practiceArea, setPracticeArea] = useState("");
   const [kbCoverage, setKbCoverage] = useState({ region_label: "全国法", local_coverage_status: "needs_location", local_coverage_notice: "案件地点未设置：当前仅检索全国法，请补充劳动合同履行地并核验地方规则。" });
   const [articles, setArticles] = useState<KbArticle[]>([]);
   const [kbLoading, setKbLoading] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const kbRequest = useRef(0);
 
   const [caseQuery, setCaseQuery] = useState("");
   const [caseScope, setCaseScope] = useState("all");
@@ -40,6 +43,7 @@ export function SearchPanel({
   const [err, setErr] = useState("");
 
   async function runKb(qVal: string, statVal: string, topicVal: string) {
+    const request = ++kbRequest.current;
     setKbLoading(true);
     setErr("");
     try {
@@ -50,7 +54,9 @@ export function SearchPanel({
         limit: 60,
         caseId,
       });
+      if (request !== kbRequest.current) return;
       setKbTotal(res.total);
+      setPracticeArea(res.practice_area);
       setStatutes(res.statutes);
       setTopics(res.topics);
       setArticles(res.articles);
@@ -60,14 +66,22 @@ export function SearchPanel({
         local_coverage_notice: res.local_coverage_notice,
       });
     } catch (e) {
-      setErr(e instanceof Error ? e.message : "法规检索失败");
+      if (request === kbRequest.current) setErr(e instanceof Error ? e.message : "法规检索失败");
     } finally {
-      setKbLoading(false);
+      if (request === kbRequest.current) setKbLoading(false);
     }
   }
 
   useEffect(() => {
+    setKbQuery("");
+    setKbStatute("");
+    setKbTopic("");
+    setArticles([]);
+    setStatutes([]);
+    setTopics([]);
+    setKbTotal(0);
     void runKb("", "", "");
+    return () => { kbRequest.current += 1; };
   }, [caseId]);
 
   async function runCaseSearch(e?: React.FormEvent) {
@@ -126,7 +140,7 @@ export function SearchPanel({
             <div className="flex flex-wrap gap-2">
               <input
                 className="min-w-[240px] flex-1 rounded border border-line px-3 py-1.5 text-sm"
-                placeholder="输入关键词、俗称或条号：如 2N、N+1、周末加班、未签合同、第47条..."
+                placeholder="输入法规名称、关键词或条号"
                 value={kbQuery}
                 onChange={(e) => setKbQuery(e.target.value)}
               />
@@ -167,7 +181,7 @@ export function SearchPanel({
 
             <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
               <span className="text-[11px] text-slate-500">常用检索：</span>
-              {QUICK_KB_QUERIES.map((chip) => (
+              {(practiceArea === "labor_dispute" ? QUICK_KB_QUERIES : practiceArea === "administrative_litigation" ? ADMIN_QUERIES : ["申请期限", "管辖", "证据"]).map((chip) => (
                 <button
                   type="button"
                   key={chip}
@@ -240,8 +254,9 @@ export function SearchPanel({
                       rel="noreferrer"
                       className="text-[#1f3a5f] underline"
                     >
-                      法定来源链接
+                      官方来源
                     </a>
+                    {art.base_source_url && <> · <a href={art.base_source_url} target="_blank" rel="noreferrer" className="text-[#1f3a5f] underline">修正前底本</a></>}
                   </span>
                 </div>
                 {art.validity_note && <p className="mt-2 text-[11px] font-medium text-amber-800">{art.validity_note}</p>}

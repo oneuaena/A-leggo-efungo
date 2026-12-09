@@ -24,6 +24,13 @@ import {
   type TeamPack,
   type TeamPackPreview,
   type TeamPackApplyReport,
+  type NotificationProvider,
+  type NotificationTarget,
+  type NotificationTargetsResponse,
+  type NotificationTargetWrite,
+  type NotificationTestResult,
+  type NotificationDelivery,
+  type NotificationRetryResult,
 } from "./types";
 
 async function parse<T>(response: Response): Promise<T> {
@@ -733,4 +740,56 @@ export async function exportTeamPack(caseId: string, name: string, slug: string)
     }),
   );
   return data.content;
+}
+
+export async function listNotificationTargets(): Promise<NotificationTargetsResponse> {
+  return parse<NotificationTargetsResponse>(await fetch(`${API_BASE}/api/notifications`));
+}
+
+export async function saveNotificationTarget(
+  provider: NotificationProvider,
+  body: NotificationTargetWrite,
+): Promise<NotificationTarget> {
+  return parse<NotificationTarget>(
+    await fetch(`${API_BASE}/api/notifications/${provider}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }),
+  );
+}
+
+export async function deleteNotificationTarget(
+  provider: NotificationProvider,
+): Promise<NotificationTarget> {
+  return parse<NotificationTarget>(
+    await fetch(`${API_BASE}/api/notifications/${provider}`, { method: "DELETE" }),
+  );
+}
+
+export async function testNotificationTarget(
+  provider: NotificationProvider,
+): Promise<NotificationTestResult> {
+  return parse<NotificationTestResult>(
+    await fetch(`${API_BASE}/api/notifications/${provider}/test`, { method: "POST" }),
+  );
+}
+
+export async function listNotificationDeliveries(
+  limit = 50,
+): Promise<NotificationDelivery[]> {
+  const data = await parse<{ deliveries: NotificationDelivery[] }>(
+    await fetch(`${API_BASE}/api/notifications/deliveries?limit=${limit}`),
+  );
+  return data.deliveries;
+}
+
+export async function retryNotificationDelivery(
+  deliveryId: string,
+): Promise<NotificationRetryResult> {
+  return parse<NotificationRetryResult>(
+    await fetch(`${API_BASE}/api/notifications/deliveries/${deliveryId}/retry`, {
+      method: "POST",
+    }),
+  );
 }

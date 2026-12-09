@@ -94,6 +94,10 @@ def _ensure_litigation_columns() -> None:
         "agentmemory": {"scope": "VARCHAR NOT NULL DEFAULT 'case'"},
         "botcomputer": {"desktop_control": "VARCHAR NOT NULL DEFAULT 'bot'"},
         "connector_tool": {"requires_write_approval": "BOOLEAN NOT NULL DEFAULT FALSE"},
+        "notificationdelivery": {
+            "attempts": "INTEGER NOT NULL DEFAULT 1", "deadline": "BOOLEAN NOT NULL DEFAULT FALSE",
+            "last_error": "VARCHAR", "updated_at": "VARCHAR NOT NULL DEFAULT ''",
+        },
     }
     with engine.begin() as conn:
         if engine.dialect.name == "sqlite":

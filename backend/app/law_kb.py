@@ -37,8 +37,16 @@ def normalize_region_code(region_code: str | None) -> str:
     return candidate if candidate in REGION_CODES else "UNSET"
 
 
-def region_coverage(region_code: str | None) -> dict[str, str]:
+def region_coverage(region_code: str | None, practice_area: str = DEFAULT_PRACTICE_AREA) -> dict[str, str]:
     code = normalize_region_code(region_code)
+    area = get_area(practice_area)
+    if area and area.slug != DEFAULT_PRACTICE_AREA:
+        return {
+            "region_code": code,
+            "region_label": REGION_LABELS[code],
+            "local_coverage_status": "national_only" if area.has_knowledge_base else area.coverage_status,
+            "local_coverage_notice": area.coverage_notice,
+        }
     statuses = {
         "UNSET": (
             "needs_location",
@@ -132,8 +140,16 @@ _LABOR_SYNONYMS: dict[str, list[str]] = {
 
 
 def _int_to_cn(num: int) -> str:
-    if num <= 0 or num >= 1000:
+    if num <= 0 or num >= 10000:
         return str(num)
+    if num >= 1000:
+        thousands, remainder = divmod(num, 1000)
+        if not remainder:
+            return _CN_DIGITS[thousands] + "千"
+        rest = _int_to_cn(remainder)
+        if remainder < 100:
+            rest = "零" + ("一" if 10 <= remainder < 20 else "") + rest
+        return _CN_DIGITS[thousands] + "千" + rest
     hundreds, rem = divmod(num, 100)
     tens, ones = divmod(rem, 10)
     parts: list[str] = []
@@ -156,7 +172,7 @@ def _normalize_article_refs(text: str) -> str:
         val = int(match.group(1))
         return f"第{_int_to_cn(val)}条"
 
-    text = re.sub(r"第?\s*(\d{1,3})\s*条", _repl, text or "")
+    text = re.sub(r"第?\s*(\d{1,4})\s*条", _repl, text or "")
     return text
 
 
@@ -198,6 +214,7 @@ def load_articles(practice_area: str = DEFAULT_PRACTICE_AREA) -> tuple[dict, ...
         entry for entry in payload.get("articles", [])
         if isinstance(entry, dict) and all(entry.get(key) for key in required)
         and type(entry.get("needs_verification")) is bool
+        and (not area.knowledge_base_parts or entry.get("part") in area.knowledge_base_parts)
     )
 
 
@@ -241,6 +258,7 @@ def _bm25_index(practice_area: str) -> dict:
 def clear_cache() -> None:
     load_articles.cache_clear()
     _bm25_index.cache_clear()
+    _verified_citation_pairs.cache_clear()
 
 
 def get_article(article_id: str, *, practice_area: str = DEFAULT_PRACTICE_AREA) -> dict | None:
@@ -260,6 +278,29 @@ def known_article_labels(practice_area: str = DEFAULT_PRACTICE_AREA) -> set[str]
     return labels
 
 
+ARTICLE_REF = r"第[ \t]*[零〇一二三四五六七八九十百千两0-9０-９]+[ \t]*条(?:之[零一二三四五六七八九十0-9０-９]+)?"
+
+
+@lru_cache(maxsize=16)
+def _verified_citation_pairs(practice_area: str) -> set[tuple[str, str]]:
+    return {
+        (name, entry["article"])
+        for entry in load_articles(practice_area) if not entry["needs_verification"]
+        for name in (entry["statute"], entry["statute"].removeprefix("中华人民共和国"))
+    }
+
+
+def has_unverified_article_reference(text: str, practice_area: str) -> bool:
+    """Match each non-labor reference to its named statute, including added articles."""
+    verified = _verified_citation_pairs(practice_area)
+    named = re.compile(rf"《([^》\n]+)》[ \t]*({ARTICLE_REF})")
+    valid_positions = {
+        match.start(2) for match in named.finditer(text)
+        if (match[1], _normalize_article_refs(match[2]).replace(" ", "").replace("\t", "")) in verified
+    }
+    return any(match.start() not in valid_positions for match in re.finditer(ARTICLE_REF, text))
+
+
 def list_kb_meta(*, region_code: str | None = "UNSET", practice_area: str = DEFAULT_PRACTICE_AREA) -> dict:
     articles = [item for item in load_articles(practice_area) if _in_region(item, region_code)]
     statutes = sorted({item.get("statute") or "" for item in articles if item.get("statute")})
@@ -271,6 +312,14 @@ def list_kb_meta(*, region_code: str | None = "UNSET", practice_area: str = DEFA
     }
 
 
+def _match_statutes(articles: tuple[dict, ...], query: str | None) -> set[str] | None:
+    if not query:
+        return None
+    names = {entry["statute"] for entry in articles}
+    exact = {name for name in names if query in {name, name.removeprefix("中华人民共和国")}}
+    return exact or {name for name in names if query in name}
+
+
 def browse_articles(
     *,
     statute: str | None = None,
@@ -280,10 +329,12 @@ def browse_articles(
     practice_area: str = DEFAULT_PRACTICE_AREA,
 ) -> list[dict]:
     out = []
-    for item in load_articles(practice_area):
+    articles = load_articles(practice_area)
+    statutes = _match_statutes(articles, statute)
+    for item in articles:
         if not _in_region(item, region_code):
             continue
-        if statute and statute not in (item.get("statute") or ""):
+        if statutes is not None and item["statute"] not in statutes:
             continue
         if topic and topic not in (item.get("topics") or []):
             continue
@@ -319,6 +370,7 @@ def search(
 
     idx = _bm25_index(practice_area)
     articles = idx["articles"]
+    statutes = _match_statutes(articles, statute)
     n_docs = max(1, idx["n"])
     avgdl = max(1.0, idx["avgdl"])
 
@@ -341,7 +393,7 @@ def search(
         item_art = item.get("article") or ""
         if norm_article and norm_article not in item_art and item_art != norm_article:
             continue
-        if statute and statute not in item_statute:
+        if statutes is not None and item_statute not in statutes:
             continue
 
         item_topics = set(item.get("topics") or [])

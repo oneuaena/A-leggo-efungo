@@ -8,7 +8,7 @@ import re
 from app.audit import write_audit
 from app.clock import now_iso
 from app.config import llm_call_params
-from app.law_kb import known_article_labels
+from app.law_kb import has_unverified_article_reference, known_article_labels
 from app.llm_client import LLMClient, LLMError
 from app.message_bus import emit
 from app.models import AgentDefinition, AgentTask, Case
@@ -40,6 +40,11 @@ def _record_model_stop(session, case: Case, agent: str, task_kind: str, reason: 
 
 
 def sanitize_narrative(text: str, practice_area: str = DEFAULT_PRACTICE_AREA) -> str:
+    if practice_area != DEFAULT_PRACTICE_AREA:
+        return "".join(
+            part for part in re.split(r"(?<=[。！？\n])", text)
+            if not has_unverified_article_reference(part, practice_area)
+        ).strip()
     known = known_article_labels(practice_area)
     kept: list[str] = []
     for part in re.split(r"(?<=[。！？\n])", text):

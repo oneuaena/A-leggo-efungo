@@ -2,15 +2,21 @@
 
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel, Field
-from sqlmodel import select
 
 from app.db import session as open_session
 from app.models_notifications import NotificationTarget
 from app.routers.device_pairing import _require_loopback_owner
 from app.services.connectors_runtime import ConnectorRuntimeError
-from app.services.notifications import save_target
+from app.services.notifications import (
+    MAX_ATTEMPTS,
+    list_deliveries,
+    retry_delivery,
+    save_target,
+    send_test,
+)
+from sqlmodel import select
 
 router = APIRouter(prefix="/api/notifications", tags=["notifications"])
 Provider = Literal["webhook", "bark", "ntfy", "smtp"]
@@ -32,7 +38,8 @@ def get_targets(request: Request) -> dict:
     _require_loopback_owner(request)
     with open_session() as db:
         return {"targets": [{"provider": row.provider, "enabled": row.enabled}
-                            for row in db.exec(select(NotificationTarget))]}
+                            for row in db.exec(select(NotificationTarget))],
+                "max_attempts": MAX_ATTEMPTS}
 
 
 @router.put("/{provider}")
@@ -56,3 +63,34 @@ def disable(provider: Provider, request: Request) -> dict:
             db.delete(row)
             db.commit()
     return {"provider": provider, "enabled": False}
+
+
+@router.post("/{provider}/test")
+def test_target(provider: Provider, request: Request) -> dict:
+    """Send one probe message so the owner can confirm delivery really works."""
+    _require_loopback_owner(request)
+    try:
+        return send_test(provider)
+    except ValueError as exc:
+        raise HTTPException(404, str(exc)) from exc
+
+
+@router.get("/deliveries")
+def deliveries(
+    request: Request,
+    limit: int = Query(default=50, ge=1, le=200),
+    provider: str | None = None,
+    status: str | None = None,
+) -> dict:
+    """Recent delivery attempts with their retry eligibility."""
+    _require_loopback_owner(request)
+    return {"deliveries": list_deliveries(limit, provider=provider, status=status)}
+
+
+@router.post("/deliveries/{delivery_id}/retry")
+def retry(delivery_id: str, request: Request) -> dict:
+    _require_loopback_owner(request)
+    try:
+        return retry_delivery(delivery_id)
+    except ValueError as exc:
+        raise HTTPException(404, str(exc)) from exc

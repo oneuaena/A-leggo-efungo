@@ -90,10 +90,7 @@ def case_summary(session: Session, case: Case) -> dict:
 
     area = area_for_case(case)
     role = role_for_case(case)
-    coverage = region_coverage(getattr(case, "region_code", None))
-    if area.slug != "labor_dispute":
-        coverage["local_coverage_status"] = area.coverage_status
-        coverage["local_coverage_notice"] = area.coverage_notice
+    coverage = region_coverage(getattr(case, "region_code", None), area.slug)
     return {
         "id": case.id,
         "title": case.title,

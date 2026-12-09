@@ -71,8 +71,9 @@ import { BotDesktopView } from "./BotDesktopView";
 import { ConnectorManager } from "./ConnectorManager";
 import { DevicePairingPanel } from "./DevicePairingPanel";
 import { TeamPackManager } from "./TeamPackManager";
+import { NotificationSettingsPanel } from "./NotificationSettingsPanel";
 
-type Tab = "chat" | "war" | "groups" | "memory" | "dossier" | "computer" | "connectors" | "devices" | "search" | "hearing" | "audit" | "team";
+type Tab = "chat" | "war" | "groups" | "memory" | "dossier" | "computer" | "connectors" | "devices" | "search" | "hearing" | "audit" | "team" | "notifications";
 
 const REGION_OPTIONS = [
   ["UNSET", "未设置（仅全国法）"],
@@ -935,6 +936,7 @@ export function Workspace() {
                 ["hearing", "模拟庭审预演"],
                 ["audit", "审计与策略"],
                 ["team", "团队模板"],
+                ["notifications", "外部通知"],
               ] as const
             ).map(([key, label]) => {
               const caseRequired = ["war", "groups", "memory", "dossier", "computer", "connectors", "devices", "hearing", "audit", "team"].includes(key);
@@ -958,6 +960,8 @@ export function Workspace() {
           <div className="min-h-0 flex-1 overflow-auto p-4">
             {tab === "search" ? (
               <SearchPanel caseId={selected} onJumpToHit={handleSearchJump} />
+            ) : tab === "notifications" ? (
+              <NotificationSettingsPanel />
             ) : !detail ? (
               <div className="rounded-lg border border-slate-200 bg-white p-8 text-center shadow-sm">
                 <h2 className="text-base font-semibold text-[#1f3a5f]">欢迎使用 A-leggo Efango 数字律所工作台</h2>

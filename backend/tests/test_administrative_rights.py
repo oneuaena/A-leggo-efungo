@@ -39,7 +39,14 @@ async def test_administrative_reconsideration_material_draft_and_export(tmp_path
         assert response.status_code == 200
         assert any(item["item"] == "被申请人或被告机关" and item["status"] == "provided"
                    for item in response.json()["jurisdiction"])
-        assert (await client.get("/api/kb/search", params={"case_id": case["id"]})).json()["reason"] == "no_knowledge_base"
+        kb = (await client.get("/api/kb/search", params={
+            "case_id": case["id"], "statute": "中华人民共和国行政复议法", "q": "第11条",
+        })).json()
+        assert kb["total"] == 552 and kb["coverage_status"] == "verified"
+        article = kb["articles"][0]
+        assert article["article"] == "第十一条"
+        assert "申请行政机关依法给付抚恤金" in article["text"]
+        assert article["source_url"].startswith("https://flk.npc.gov.cn/detail?id=")
         uploaded = await client.post(base + "/evidence/text", json={"text": quote, "auto_start": False})
         assert uploaded.status_code == 200
         monkeypatch.setattr(LLMClient, "complete_with_tools", model)
