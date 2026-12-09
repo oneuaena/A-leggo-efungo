@@ -35,25 +35,37 @@ jobs:
             sudo tee /etc/apt/sources.list.d/docker-aleggo.list >/dev/null
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends docker-ce-rootless-extras uidmap slirp4netns
+          sudo modprobe iptable_nat
+          sudo modprobe ip6table_nat
+          sudo update-alternatives --set iptables /usr/sbin/iptables-legacy
+          sudo update-alternatives --set ip6tables /usr/sbin/ip6tables-legacy
+          # Docker needs delegated controllers to enforce the test containers' limits.
+          sudo install -d /etc/systemd/system/user@.service.d
+          printf '[Service]\nDelegate=cpu cpuset io memory pids\n' |
+            sudo tee /etc/systemd/system/user@.service.d/aleggo-delegate.conf >/dev/null
+          sudo systemctl daemon-reload
+          sudo loginctl enable-linger "$(id -un)"
+          sudo systemctl restart "user@$(id -u).service"
       - name: Verify the pinned desktop image
         shell: bash
         run: |
-          export XDG_RUNTIME_DIR="$RUNNER_TEMP/docker-runtime"
-          install -d -m 0700 "$XDG_RUNTIME_DIR"
-          export BOT_COMPUTER_DOCKER_HOST="unix://$XDG_RUNTIME_DIR/docker.sock"
-          dockerd-rootless.sh --host "$BOT_COMPUTER_DOCKER_HOST" \
-            --data-root "$RUNNER_TEMP/desktop-docker" >"$RUNNER_TEMP/rootless-docker.log" 2>&1 &
-          daemon_pid=$!
+          export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+          export BOT_COMPUTER_DOCKER_HOST="unix://$XDG_RUNTIME_DIR/aleggo-docker.sock"
+          systemd-run --user --unit=aleggo-docker --property=Delegate=yes \
+            --setenv=XDG_RUNTIME_DIR="$XDG_RUNTIME_DIR" /usr/bin/dockerd-rootless.sh \
+            --host "$BOT_COMPUTER_DOCKER_HOST" --data-root "$RUNNER_TEMP/desktop-docker"
           cleanup() {
             result=$?
-            kill "$daemon_pid" 2>/dev/null || true
-            if [[ "$result" != 0 ]]; then tail -60 "$RUNNER_TEMP/rootless-docker.log"; fi
+            if [[ "$result" != 0 ]]; then journalctl --user -u aleggo-docker -n 80 --no-pager || true; fi
+            systemctl --user stop aleggo-docker || true
           }
           trap cleanup EXIT
           for attempt in {1..30}; do
             if docker --host "$BOT_COMPUTER_DOCKER_HOST" info --format '{{json .SecurityOptions}}'; then break; fi
-            kill -0 "$daemon_pid"
+            systemctl --user is-active --quiet aleggo-docker
             sleep 2
           done
           docker --host "$BOT_COMPUTER_DOCKER_HOST" info
+          image=$(cd backend && python -c 'from app.services.bot_computer_runtime import DEFAULT_IMAGE; print(DEFAULT_IMAGE)')
+          docker --host "$BOT_COMPUTER_DOCKER_HOST" build --pull --progress=plain --tag "$image" backend/docker/bot-computer
           ALEGGO_BACKEND_PYTHON="$(command -v python)" bash scripts/verify_bot_desktop_e2e.sh
