@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { getLawyerReview, submitLawyerReview } from "@/lib/api";
 import type { LawyerReviewRecord, LawyerReviewOutcome } from "@/lib/types";
-import { API_BASE, type CaseDetail } from "@/lib/types";
+import { API_BASE, type CaseDetail, type ChatMessage } from "@/lib/types";
 import { ArtifactRequestError, getArtifactHistory } from "@/lib/artifact-api";
 import { ArtifactWorkspace } from "./ArtifactWorkspace";
 
@@ -19,7 +19,8 @@ const TITLES: Record<string, string> = {
 };
 const DISCLAIMER = "AI 法律辅助参考，正式提交前建议由执业律师复核";
 
-export function CaseDraftPanel({ detail, onRefresh, guard }: {
+export function CaseDraftPanel({ detail, onRefresh, guard, messages, modelReady = true }: {
+  messages?: ChatMessage[]; modelReady?: boolean;
   detail: CaseDetail; onRefresh: () => Promise<void>; guard: (work: () => Promise<void>) => Promise<void>;
 }) {
   const [kind, setKind] = useState(Object.keys(detail.draft_sections)[0] ?? "");
@@ -45,7 +46,7 @@ export function CaseDraftPanel({ detail, onRefresh, guard }: {
           onChange={(event) => setKind(event.target.value)}>
           {Object.keys(detail.draft_sections).map((value) => <option key={value} value={value}>{TITLES[value] ?? value}</option>)}
         </select>
-        <button type="button" className="rounded bg-navy px-2 py-1.5 text-xs text-white" onClick={() => void guard(async () => {
+        {modelReady && <button type="button" className="rounded bg-navy px-2 py-1.5 text-xs text-white" onClick={() => void guard(async () => {
           let baseVersionId: string | null = null;
           try {
             baseVersionId = (await getArtifactHistory(detail.id, kind)).current.id;
@@ -59,9 +60,7 @@ export function CaseDraftPanel({ detail, onRefresh, guard }: {
           if (!response.ok) throw new Error((await response.json()).detail ?? "模型整理失败");
           setRevision((value) => value + 1);
           await onRefresh();
-        })}>依据材料使用模型起草</button>
-        <a className="rounded border border-line px-2 py-1.5 text-xs"
-          href={`${API_BASE}/api/cases/${detail.id}/artifacts/${kind}/export?format=docx`}>下载 Word 草稿</a>
+        })}>依据材料使用模型起草</button>}
         <button type="button" className="rounded border border-line px-2 py-1.5 text-xs" onClick={() => void guard(async () => {
           let baseVersionId: string | null = null;
           try {
@@ -78,7 +77,9 @@ export function CaseDraftPanel({ detail, onRefresh, guard }: {
           await onRefresh();
         })}>由案卷要件生成新版本</button>
       </div>
-      <ArtifactWorkspace key={`${kind}:${revision}`} caseId={detail.id} documentKind={kind} title={TITLES[kind]}
+      {messages && <p className="text-xs text-slate-600">先生成案卷版本，再点“编辑当前版本”，可逐项带入你的陈述。请核对原件、期限与受理机关。</p>}
+      <ArtifactWorkspace statements={messages?.filter(m => m.case_id === detail.id && m.sender === "user")}
+        exportUrl={`${API_BASE}/api/cases/${detail.id}/artifacts/${kind}/export?format=docx`} key={`${kind}:${revision}`} caseId={detail.id} documentKind={kind} title={TITLES[kind]}
         draftTemplate={[DISCLAIMER, ...[...sections, "法律依据"].map((section) => `## ${section}\n\n[待核验]`), DISCLAIMER].join("\n\n")}
         onSaved={() => void onRefresh()} />
       <section className="space-y-2 rounded border border-line p-3">

@@ -55,13 +55,13 @@ BUILTIN_SPECS = [
     {
         "slug": "research",
         "display_name": "研究专员",
-        "role": "只依据本地法规库检索欠薪规范",
+        "role": "按案卷领域检索本地法规库",
         "tools": RESEARCH_TOOLS,
     },
     {
         "slug": "adversarial",
         "display_name": "对抗专员",
-        "role": "从用人单位立场提出书面质疑",
+        "role": "从相对方立场提出书面质疑",
         "tools": ADVERSARIAL_TOOLS,
     },
     {

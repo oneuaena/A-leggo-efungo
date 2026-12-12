@@ -12,7 +12,11 @@ import {
 } from "@/lib/artifact-api";
 import { MarkdownDoc } from "./MarkdownDoc";
 
+import type { ChatMessage } from "@/lib/types";
+
 type Props = {
+  statements?: ChatMessage[];
+  exportUrl?: string;
   caseId: string;
   documentKind: ArtifactDocumentKind;
   title?: string;
@@ -36,6 +40,8 @@ function sourceLabel(source: string): string {
 
 export function ArtifactWorkspace({
   caseId,
+  statements,
+  exportUrl,
   documentKind,
   title = "文书版本工作区",
   ready = true,
@@ -175,6 +181,8 @@ export function ArtifactWorkspace({
             每个保存操作会创建不可变的新版本；旧版本保留。版本作者记为本机操作者，身份未经验证。
           </p>
         </div>
+        {history && exportUrl && !editing && !selectedVersion &&
+          <a className="rounded-lg border px-3 py-2 text-xs" href={exportUrl}>下载 Word 草稿</a>}
         {(history || (draftTemplate && !loading && !error)) && !selectedVersion && canEdit && !editing && (
           <button
             type="button"
@@ -220,6 +228,7 @@ export function ArtifactWorkspace({
           保存后当前文书状态会重置为未复核；旧版本的复核历史仍保留，但不适用于新正文。请保留首尾免责声明及当前文书的必填栏目。
         </p>
       )}
+      {editing && statements && <StatementPicker statements={statements} draft={draft} onChange={setDraft} />}
       {documentKind === "evidence_schedule" && (
         <p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs leading-5 text-slate-600">
           证据目录由当前案卷材料生成，工作区只保存和查看真实快照。要改变内容，请先更新案卷材料或事实，再重新打开版本历史。
@@ -312,4 +321,40 @@ export function ArtifactWorkspace({
       )}
     </section>
   );
+}
+
+function StatementPicker({ statements, draft, onChange }: {
+  statements: ChatMessage[]; draft: string; onChange: (value:string) => void;
+}) {
+  const headings = Array.from(draft.matchAll(/^## (.+)$/gm)).filter(match => match[1] !== "法律依据");
+  const [section, setSection] = useState(headings.find(m => m[1].startsWith("事实"))?.[1] || headings[0]?.[1] || "");
+  const [text, setText] = useState("");
+  const match = headings.find(m => m[1] === section);
+  if (!headings.length) return null;
+  function append() {
+    if (!match || !text.trim()) return;
+    const at = match.index! + match[0].length;
+    const after = draft.slice(at).replace(/^\s*\[待核验\](?=\s*(?:## |$))/, "");
+    const statement = text.trim().replace(/\s+/g, " ");
+    onChange(draft.slice(0, at) + "\n\n" + statement + " [待核验]" + after);
+    setText("");
+  }
+  return <div className="grid gap-2 rounded-lg bg-blue-50 p-3 text-sm">
+    <label>写入栏目
+      <select aria-label="写入栏目" value={section} className="ml-2 rounded p-1" onChange={e => setSection(e.target.value)}>
+        {headings.map(m => <option key={m.index}>{m[1]}</option>)}
+      </select>
+    </label>
+    <select aria-label="选取本案陈述" value="" className="min-w-0 max-w-full rounded p-2"
+      onChange={e => setText(statements.find(m => m.id === e.target.value)?.body ?? "")}>
+      <option value="">从本案聊天中选取你的陈述</option>
+      {statements.map(m => <option key={m.id} value={m.id}>{m.body.slice(0,72)}</option>)}
+    </select>
+    <textarea className="rounded border p-2" value={text} onChange={e => setText(e.currentTarget.value)}
+      aria-label="核对拟写入的内容" placeholder="请核对或补充内容，去掉提问和无关信息。" />
+    <button className="rounded bg-blue-700 p-2 text-white disabled:opacity-50" disabled={!match || !text.trim()} onClick={append}>
+      确认写入{section}
+    </button>
+    <small>写入后请检查下方正文并保存为新版本。陈述仍需证据核实。</small>
+  </div>;
 }

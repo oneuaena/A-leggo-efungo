@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from sqlmodel import Session, select
+from sqlalchemy import func
 
 from app.law_kb import region_coverage
 from app.practice_areas import area_for_case, role_for_case, PARTY_ROLE_LABELS, documents_for_case
@@ -74,10 +75,10 @@ def agent_panel(definitions: list[AgentDefinition], tasks: list[AgentTask]) -> l
 
 
 def unread_count(session: Session, case_id: str) -> int:
-    rows = session.exec(
-        select(Message).where(Message.case_id == case_id, Message.channel == "user")
-    ).all()
-    return sum(1 for row in rows if row.sender != "user" and not row.read_at)
+    return session.exec(select(func.count()).select_from(Message).where(
+        Message.case_id == case_id, Message.channel == "user",
+        Message.sender != "user", Message.read_at.is_(None),
+    )).one()
 
 
 def case_summary(session: Session, case: Case) -> dict:
@@ -88,6 +89,9 @@ def case_summary(session: Session, case: Case) -> dict:
         and not case.region_reanalysis_required
     )
 
+    last = session.exec(select(Message.created_at, func.substr(Message.body, 1, 140)).where(
+        Message.case_id == case.id, Message.channel == "user",
+    ).order_by(Message.created_at.desc(), Message.id.desc()).limit(1)).first()
     area = area_for_case(case)
     role = role_for_case(case)
     coverage = region_coverage(getattr(case, "region_code", None), area.slug)
@@ -111,6 +115,8 @@ def case_summary(session: Session, case: Case) -> dict:
         "origin": case.origin,
         "created_at": case.created_at,
         "updated_at": case.updated_at,
+        "last_message_at": last[0] if last else None,
+        "last_message": last[1] if last else None,
         "unread_count": unread_count(session, case.id),
         "halted": bool(case.halted),
         "region_reanalysis_required": bool(case.region_reanalysis_required),

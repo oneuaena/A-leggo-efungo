@@ -58,7 +58,10 @@ async def test_administrative_reconsideration_material_draft_and_export(tmp_path
         assert word.status_code == 200
         from zipfile import ZipFile
         with ZipFile(BytesIO(word.content)) as docx:
-            assert "申请人称已收到行政决定" in docx.read("word/document.xml").decode()
+            xml = docx.read("word/document.xml").decode()
+            assert "申请人称已收到行政决定" in xml
+            assert "行政复议申请书（草稿）" in xml
+            assert "administrative_reconsideration" not in xml
         assert (await client.delete(base)).status_code == 200
 
 

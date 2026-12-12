@@ -1,0 +1,126 @@
+.ef-messenger {
+  --blue: #3476dc;
+  --muted: #737477;
+  --line: #e6e6e7;
+  display: grid;
+  grid-template-columns: clamp(320px, 37vw, 520px) minmax(0, 1fr);
+  height: 100dvh;
+  background: #fcfcfc;
+  color: #212124;
+  font-size: 16px;
+  line-height: 1.48;
+  overflow: hidden;
+}
+.ef-messenger :focus-visible { outline: 2px solid #4888f4; outline-offset: 2px }
+.ef-messenger button { transition: background-color .14s }
+.ef-messenger button:disabled { cursor: default; opacity: .55 }
+.ef-messenger button:not(:disabled):hover { color: #175dbe }
+.ef-inbox, .ef-thread { min-height: 0; min-width: 0; display: flex; flex-direction: column; position: relative }
+.ef-inbox { background: #f5f5f6; border-right: 1px solid #e7e7e7 }
+.ef-toolbar, .ef-heading, .ef-heading>div, .ef-title, .ef-work, .ef-caption, .ef-row, .ef-item, .ef-dialog>div>header, .ef-messenger form:not(.flex) {
+  display: flex; align-items: center; gap: 12px;
+}
+.ef-toolbar, .ef-heading { flex-shrink: 0; padding: 10px 20px; height: 66px }
+.ef-toolbar, .ef-heading>div:last-child { justify-content: flex-end }
+.ef-messenger .ef-round, .ef-title {
+  border: 1px solid var(--line);
+  background: #fff;
+  border-radius: 100px;
+  min-width: 41px; height: 41px; justify-content: center;
+  display: inline-flex; align-items: center; flex-shrink: 0;
+}
+.ef-messenger .ef-round:hover, .ef-title:hover { background: #f0f1f3 }
+.ef-face { flex-shrink: 0; overflow: visible }
+.ef-scroll, .ef-history { flex: 1; min-height: 0; overflow: auto; scrollbar-width: thin; scrollbar-color: #0002 transparent; overscroll-behavior: contain }
+.ef-scroll { padding: 0 12px 18px }
+.ef-favorites { display: flex; gap: 14px; justify-content: center; margin: 10px 0 24px }
+.ef-favorites button { display: grid; place-items: center; border-radius: 16px; width: 110px; padding: 10px 0 6px; font-size: 14px; gap: 5px; }
+.ef-favorites button[aria-pressed=true] { background: #e5e5e6 }
+.ef-caption { color: var(--muted); font-size: 14px; justify-content: space-between; margin: 22px 12px 9px; overflow-wrap: anywhere }
+.ef-caption + section .ef-caption { margin-top: 12px }
+.ef-caption button { padding: 3px 0 }
+.ef-item { gap: 4px }
+.ef-item select { font-size: 13px; max-width: 30% }
+.ef-row { width: 100%; min-width: 0; text-align: left; padding: 12px; border-radius: 14px; }
+.ef-row:hover:not(:disabled), .ef-favorites button:hover, .ef-work:hover { background: #eaeaec }
+.ef-row[aria-current=true] { background: #e3e8f1 }
+.ef-row span { display: grid; flex: 1; min-width: 0; gap: 2px }
+.ef-row b, .ef-row small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.ef-row b { color: #242426; font-weight: 550; font-size: 16px }
+.ef-row small { color: #747477; font-size: 15px }
+.ef-row i { background: #3475d9; border-radius: 50%; width: 10px; height: 10px }
+.ef-inbox footer { padding: 8px 14px calc(8px + env(safe-area-inset-bottom)) }
+.ef-work { width: 100%; padding: 6px 10px; border-radius: 16px; font-size: 15px; font-weight: 500 }
+.ef-work svg:last-child { margin-left: auto; width: 42px; height: 42px; padding: 10px; border-radius: 50%; background: #fff; border: 1px solid var(--line) }
+.ef-followups { display: flex; flex: none; gap: 9px; margin: 10px 0 0; }
+.ef-followups button { display: inline-flex; align-items: center; gap: 5px; padding: 6px 10px; border: 1px solid #d6e1fb; border-radius: 11px; font-size: 13px; color: #305bc1 }
+.ef-heading { display: grid; grid-template-columns: 1fr auto 1fr; padding: 10px 18px; gap: 4px }
+.ef-heading>div { gap: 8px; min-width: 0 }
+.ef-title { height: 46px; padding: 0 17px 0 11px; font-size: 17px; font-weight: 550; gap: 9px; box-shadow: 0 4px 16px #17202c16,0 1px 3px #00000008 }
+.ef-history { display: flex; flex-direction: column; padding: 0 19px; scroll-padding-bottom: 16px }
+.ef-history:after { content: ""; min-height: 16px }
+.ef-history article { display: flex; flex-direction: column; align-items: flex-start; flex: none; margin-top: 16px; gap: 4px; min-width: 0 }
+.ef-history article:first-child { margin-top: auto; padding-top: 12px }
+.ef-history .ef-mine { align-items: flex-end }
+.ef-history time { align-self: center; font-size: 13px; margin: 14px 0 16px; color: var(--muted) }
+.ef-history small { color: var(--muted); padding-left: 6px }
+.ef-bubble { background: #efeff0; border-radius: 21px 21px 21px 7px; padding: 9px 15px; max-width: min(82%, 850px); overflow-wrap: anywhere; font-size: 17px; line-height: 1.58 }
+.ef-bubble p, .ef-bubble ul, .ef-bubble ol { color: inherit; font-size: inherit; line-height: inherit; margin: 0 }
+.ef-bubble p+p { margin-top: 14px }
+.ef-bubble>p:first-child:not(:only-child) { font-weight: 500 }
+.ef-mine .ef-bubble { color: white; background: #356ed1; border-radius: 22px 22px 7px 22px; white-space: pre-wrap }
+.ef-welcome { margin: auto; text-align: center; display: flex; flex-direction: column; align-items: center; padding: 30px 0 }
+.ef-welcome h1 { font-size: 26px; font-weight: 600; margin: 18px 0 8px; letter-spacing: -.03em }
+.ef-welcome p { color: var(--muted); font-size: 15px; max-width: 24em }
+.ef-starters { display: grid; justify-items: center; gap: 9px; margin-top: 26px }
+.ef-starters button, .ef-files button { border-radius: 24px; background: #f0f1f3; padding: 9px 17px; font-size: 15px }
+.ef-compose { padding: 0 18px max(13px,env(safe-area-inset-bottom)); position: relative; text-align: center; flex-shrink: 0; max-height: 50dvh }
+.ef-input { display: flex; gap: 9px; padding: 7px 9px; align-items: flex-end; border-radius: 28px; border: 1px solid #dadadc; box-shadow: 0 2px 10px #0000000d; background: white }
+.ef-input:focus-within { border-color: #9bb7e7 }
+.ef-input textarea { font-size: 16px; line-height: 24px; min-width: 0; flex: 1; resize: none; padding: 5px 0; outline: none !important; background: transparent }
+.ef-input button { display: grid; place-items: center; width: 35px; height: 35px; border-radius: 50%; background: #f0f0f1; color: #78787a; border: 1px solid #e7e7e7 }
+.ef-input .ef-send, .ef-input .ef-send:hover:not(:disabled), .ef-bottom { background: #4083f5; color: white; border: none }
+.ef-input .ef-record { color: #be3131; font-size: 12px; width: auto; padding: 0 7px; border-radius: 20px }
+.ef-context, .ef-files { display: flex; align-items: center; gap: 9px; margin: 0 auto 8px; justify-content: center; flex-wrap: wrap; font-size: 12px; color: #666a70 }
+.ef-files { max-height: 12dvh; overflow: auto }
+.ef-files button { font-size: 13px; overflow-wrap: anywhere; padding: 4px 8px }
+.ef-context button { padding: 3px 6px; border-radius: 12px }
+.ef-context button:hover { background: #eee }
+.ef-bottom { position: absolute; bottom: calc(100% + 10px); display: flex; left: 50%; transform: translateX(-50%); padding: 7px 12px; border-radius: 22px; gap: 6px; align-items: center; font-size: 13px }
+.ef-link { color: #2566ca }
+.ef-compose [role=alert], .ef-inbox [role=alert] { font-size: 14px; color: #ac2d22; overflow-wrap: anywhere; max-height: 10vh; overflow:auto }
+.ef-drop { position: absolute; inset: 6px; border: 2px dashed var(--blue); z-index: 5; pointer-events: none; background: #eff6ffec; display: grid; place-items: center }
+.ef-dialog { margin: auto; width: min(440px,94vw); max-height: 86dvh; color: inherit; border-radius: 22px; box-shadow: 0 18px 65px #0002 }
+.ef-dialog::backdrop { background: #17233138 }
+.ef-wide { width: min(900px,96vw) }
+.ef-dialog>div { padding: 0 20px 20px }
+.ef-dialog>div>header { justify-content: space-between; margin-bottom: 8px; padding: 16px 0; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: white; z-index: 1 }
+.ef-dialog>div>header button { padding: 5px; background: #eee; border-radius: 50% }
+.ef-actions { display: grid; grid-template-columns: minmax(0, 1fr); font-size: 15px; gap: 6px; overflow-wrap: anywhere }
+.ef-actions>button,.ef-actions details,.ef-options button { text-align: left; padding: 9px 12px; border-radius: 12px; background: #f5f5f6 }
+.ef-actions summary { cursor: pointer }
+.ef-actions small, .ef-organize { color: var(--muted); line-height: 1.6; padding: 8px 10px; font-size: 13px }
+.ef-organize form { margin-bottom: 6px }
+.ef-actions input,.ef-actions select,.ef-inbox input { padding: 9px 12px; border: 1px solid var(--line); border-radius: 12px; flex: 1; min-width: 0; font-size: 15px; background: white }
+.ef-options { position: absolute; bottom: 100%; left: 16px; display: grid; background: white; padding: 8px; border-radius: 16px; box-shadow: 0 3px 18px #0002; max-height: 38dvh; overflow: auto; gap: 4px }
+.ef-messenger .ef-mobile { display: none }
+@media (max-width: 760px) {
+  .ef-messenger { display: block }
+  .ef-messenger .ef-mobile { display: inline-flex }
+  .ef-messenger .ef-inbox,.ef-list-open .ef-thread { display: none }
+  .ef-list-open .ef-inbox { display: flex }
+  .ef-inbox,.ef-thread { height: 100% }
+  .ef-heading { height: 60px; padding: 8px 10px }
+  .ef-history { padding: 0 12px }
+  .ef-bubble { font-size: 16px; max-width: 91%; padding: 8px 13px }
+  .ef-compose { padding-inline: 9px }
+  .ef-input { gap: 6px }
+  .ef-context { gap: 1px }
+  .ef-title { height: 40px; font-size: 15px; padding-inline: 9px; gap: 5px }
+  .ef-heading .ef-round { min-width: 34px; height: 34px }
+  .ef-heading>div { gap: 3px }
+  .ef-welcome h1 { font-size: 22px }
+  .ef-welcome p { max-width: 90% }
+  .ef-welcome { padding: 16px 0 }
+  .ef-welcome .ef-face { width: 60px; height: 60px }
+}

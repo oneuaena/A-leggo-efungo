@@ -116,6 +116,9 @@ class _FakeOpenAI(BaseHTTPRequestHandler):
 
     def _stream(self, model: str) -> None:
         self.send_response(200)
+        # Bound the HTTP/1.1 response by EOF. In particular, a missing [DONE]
+        # must exercise the client's completion gate, not a 90s socket timeout.
+        self.send_header("Connection", "close")
         self.send_header("Content-Type", "text/event-stream")
         self.send_header("Cache-Control", "no-cache")
         self.end_headers()
@@ -311,7 +314,7 @@ async def test_stream_refuses_invalid_sse_json(openai_server):
 async def test_stream_without_a_done_marker_is_not_reported_as_complete(openai_server):
     """A stream that never signals completion must not look like a full answer."""
     client = _client()
-    with pytest.raises(LLMError):
+    with pytest.raises(LLMError, match="未正常结束"):
         async for _ in client.stream_chat(
             [{"role": "user", "content": "x"}], model="stream-no-done"
         ):

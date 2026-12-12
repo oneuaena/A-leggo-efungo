@@ -336,13 +336,20 @@ async function startChatStream(
   );
 }
 
+export type ChatOptions = {
+  mode: "model" | "guide" | "statute";
+  case_type?: string;
+  party_role?: string;
+};
+
 export async function streamChatMessage(
   caseId: string,
   body: string,
   skillSlug: string | undefined,
   handlers: ChatStreamHandlers,
+  options?: ChatOptions,
 ): Promise<void> {
-  return startChatStream(`${API_BASE}/api/cases/${caseId}/messages/stream`, body, skillSlug, handlers);
+  return startChatStream(`${API_BASE}/api/cases/${caseId}/messages/stream`, body, skillSlug, handlers, options);
 }
 
 export async function bootstrapChat(
@@ -350,8 +357,9 @@ export async function bootstrapChat(
   skillSlug: string | undefined,
   handlers: ChatStreamHandlers,
   regionCode = "UNSET",
+  options?: ChatOptions,
 ): Promise<void> {
-  return startChatStream(`${API_BASE}/api/chat/bootstrap`, body, skillSlug, handlers, { region_code: regionCode });
+  return startChatStream(`${API_BASE}/api/chat/bootstrap`, body, skillSlug, handlers, { region_code: regionCode, ...options });
 }
 
 export async function bootstrapChatWithFiles(
@@ -360,11 +368,13 @@ export async function bootstrapChatWithFiles(
   files: File[],
   handlers: ChatStreamHandlers,
   regionCode = "UNSET",
+  options?: ChatOptions,
 ): Promise<void> {
   const form = new FormData();
   form.append("body", body);
   form.append("skill_slug", skillSlug || "");
   form.append("region_code", regionCode);
+  for (const [key, value] of Object.entries(options ?? {})) if (value) form.append(key, value);
   for (const file of files) form.append("files", file, file.name);
   const response = await fetch(`${API_BASE}/api/chat/bootstrap-with-files`, {
     method: "POST",

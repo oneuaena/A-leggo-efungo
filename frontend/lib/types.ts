@@ -12,6 +12,8 @@ export type CaseParty = {
 };
 
 export type CaseSummary = {
+  last_message_at?: string | null;
+  last_message?: string | null;
   id: string;
   title: string;
   case_type: CaseType | string;

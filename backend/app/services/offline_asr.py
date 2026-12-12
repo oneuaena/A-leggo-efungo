@@ -14,7 +14,7 @@ from tempfile import TemporaryDirectory
 
 from app.services.untrusted import wrap_untrusted
 
-_FORMATS = {".mp3": "mp3", ".wav": "wav", ".m4a": "mov", ".aac": "aac", ".mp4": "mov"}
+_FORMATS = {".webm": "matroska", ".mp3": "mp3", ".wav": "wav", ".m4a": "mov", ".aac": "aac", ".mp4": "mov"}
 SUFFIXES = tuple(_FORMATS)
 MAX_SECONDS = 20 * 60
 MAX_WALL_SECONDS = 150

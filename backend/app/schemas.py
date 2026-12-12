@@ -66,6 +66,9 @@ class MessageCreate(BaseModel):
 
 
 class StreamMessageCreate(BaseModel):
+    mode: Literal["model", "guide", "statute"] = "model"
+    case_type: str | None = None
+    party_role: PartyRole | None = None
     body: str = Field(min_length=1, max_length=12000)
     skill_slug: str | None = None
     region_code: str = "UNSET"

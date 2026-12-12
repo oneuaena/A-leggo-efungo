@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   createCase,
   bootstrapChat,
@@ -34,6 +34,7 @@ import {
   updateCaseRegion,
   uploadEvidence,
   uploadEvidenceBatch,
+  type ChatOptions,
   type BotRoutine,
   type BotSkillOption,
   type BotTemplateOption,
@@ -62,7 +63,8 @@ import { DossierView } from "./DossierView";
 import { MockHearingPanel } from "./MockHearingPanel";
 import { SearchPanel } from "./SearchPanel";
 import { StrategyAuditPanel } from "./StrategyAuditPanel";
-import { GrokBotView } from "./GrokBotView";
+import { CaseDraftPanel } from "./CaseDraftPanel";
+import { MessengerView } from "./MessengerView";
 import { BotRoutineManager } from "./BotRoutineManager";
 import { BotSkillManager } from "./BotSkillManager";
 import { BotGroupsPanel } from "./BotGroupsPanel";
@@ -88,7 +90,36 @@ export function Workspace() {
   const [cases, setCases] = useState<CaseSummary[]>([]);
   const [scenarios, setScenarios] = useState<DemoScenario[]>([]);
   const [selectedScenario, setSelectedScenario] = useState("wage_arrears");
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selected, selectCase] = useState<string | null>(null);
+  const selection = useRef<string | null>(null);
+  const fetchNumber = useRef(0);
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [attachments, setAttachments] = useState<Record<string, File[]>>({});
+  const draftKey = selected ?? "new";
+  const draft = drafts[draftKey] ?? "";
+  const stagedFiles = attachments[draftKey] ?? [];
+  function setDraft(value: string) {
+    setDrafts((prev) => ({ ...prev, [draftKey]: value }));
+  }
+  function setStagedFiles(files: File[]) {
+    setAttachments((prev) => ({ ...prev, [draftKey]: files }));
+  }
+  function setSelected(id: string | null) {
+    if (selection.current === id) return;
+    selection.current = id;
+    selectCase(id);
+    setDetail(null);
+    setDeliverables(null);
+    setMessages([]);
+    setWar([]);
+    setAnalytics(null);
+    setDrills([]);
+    setAudit([]);
+    setBotRoutines([]);
+    setActivityEvents([]);
+    setFileUploadStatus("");
+    setChatError(null);
+  }
   const [detail, setDetail] = useState<CaseDetail | null>(null);
   const [analytics, setAnalytics] = useState<CaseAnalytics | null>(null);
   const [deliverables, setDeliverables] = useState<DeliverablesResponse | null>(null);
@@ -101,18 +132,16 @@ export function Workspace() {
   const [activityHistoryIncomplete, setActivityHistoryIncomplete] = useState(false);
 
   const [tab, setTab] = useState<Tab>("chat");
-  const [grokMode, setGrokMode] = useState(true);
+  const [messengerMode, setMessengerMode] = useState(true);
   const [agent, setAgent] = useState("efango");
   const [computerBotSlug, setComputerBotSlug] = useState("efango");
-  const [draft, setDraft] = useState("");
   const [chatPending, setChatPending] = useState(false);
   const [taskActionPending, setTaskActionPending] = useState(false);
   const [streamingText, setStreamingText] = useState("");
-  const [streamingAgentName, setStreamingAgentName] = useState("Efango");
+  const [guide, setGuide] = useState(false);
   const [chatError, setChatError] = useState<string | null>(null);
   const [analysisStatus, setAnalysisStatus] = useState("");
   const [fileUploadStatus, setFileUploadStatus] = useState("");
-  const [stagedFiles, setStagedFiles] = useState<File[]>([]);
   const [botSkills, setBotSkills] = useState<BotSkillOption[]>([]);
   const [botTemplates, setBotTemplates] = useState<BotTemplateOption[]>([]);
   const [botRoutines, setBotRoutines] = useState<BotRoutine[]>([]);
@@ -143,6 +172,8 @@ export function Workspace() {
   }, []);
 
   const refreshCase = useCallback(async (caseId: string) => {
+    if (caseId !== selection.current) return null;
+    const ticket = ++fetchNumber.current;
     const [nextDetail, nextMessages, nextWar, nextAudit, nextAnalytics, nextDrills] = await Promise.all([
       getCase(caseId),
       getMessages(caseId),
@@ -151,6 +182,7 @@ export function Workspace() {
       fetchCaseAnalytics(caseId),
       fetchMockHearing(caseId),
     ]);
+    if (ticket !== fetchNumber.current || caseId !== selection.current) return null;
     setDetail(nextDetail);
     setMessages(nextMessages);
     setWar(nextWar);
@@ -159,7 +191,7 @@ export function Workspace() {
     setDrills(nextDrills);
     if (nextDetail.deliverables_ready) {
       const docs = await getDeliverables(caseId);
-      setDeliverables(docs);
+      if (ticket === fetchNumber.current && caseId === selection.current) setDeliverables(docs);
     } else {
       setDeliverables(null);
     }
@@ -194,21 +226,22 @@ export function Workspace() {
       return;
     }
     void listCaseBotRoutines(selected)
-      .then(setBotRoutines)
-      .catch(() => setBotRoutines([]));
+      .then((rows) => { if (selection.current === selected) setBotRoutines(rows); })
+      .catch(() => { if (selection.current === selected) setBotRoutines([]); });
   }, [selected]);
 
   useEffect(() => {
     if (!selected) return;
     setActivityEvents([]);
     setActivityHistoryIncomplete(false);
-    let stop = () => {};
+    let refreshTimer: number | undefined;
     void refreshCase(selected)
       .then(() => refreshLists())
       .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "加载失败"));
-    stop = subscribeCase(
+    const stop = subscribeCase(
       selected,
       (event) => {
+        if (selection.current !== selected) return;
         if (event.case_id === selected) {
           setActivityEvents((current) => {
             if (event.id !== null && current.some((item) => item.id === event.id)) return current;
@@ -216,12 +249,15 @@ export function Workspace() {
             return next.length > 500 ? next.slice(-500) : next;
           });
         }
-        void refreshCase(selected).then((next) => {
-          if (tab !== "chat" && next.unread_count > 0) {
-            setAttention("Efango 有新消息找你");
-          }
-        });
-        void refreshLists();
+        // Replayed events can arrive in bursts. Refresh the dossier once per batch.
+        if (refreshTimer !== undefined) return;
+        refreshTimer = window.setTimeout(() => {
+          refreshTimer = undefined;
+          void refreshCase(selected).then((next) => {
+            if (tab !== "chat" && next && next.unread_count > 0) setAttention("Efango 有新消息找你");
+            return refreshLists();
+          }).catch(() => setError("会话更新失败，请重新打开会话。"));
+        }, 120);
       },
       async () => {
         setActivityHistoryIncomplete(true);
@@ -230,15 +266,34 @@ export function Workspace() {
         await refreshLists();
       },
     );
-    return () => stop();
+    return () => { window.clearTimeout(refreshTimer); stop(); };
   }, [selected, refreshCase, refreshLists, tab]);
 
   useEffect(() => {
-    if (tab === "chat" && selected && (detail?.unread_count ?? 0) > 0) {
-      void markRead(selected).then(() => refreshLists());
+    if (!messengerMode) return;
+    const refreshInbox = () => {
+      if (!document.hidden) void listCases().then(setCases).catch(() => undefined);
+    };
+    const timer = window.setInterval(refreshInbox, 15000);
+    window.addEventListener("focus", refreshInbox);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", refreshInbox);
+    };
+  }, [messengerMode]);
+
+  useEffect(() => {
+    if ((messengerMode || tab === "chat") && selected && detail?.id === selected && detail.unread_count > 0) {
+      const read = () => {
+        if (document.hidden || selection.current !== selected) return;
+        void markRead(selected).then(() => refreshLists()).catch(() => setError("已读状态同步失败"));
+      };
+      read();
       setAttention(null);
+      document.addEventListener("visibilitychange", read);
+      return () => document.removeEventListener("visibilitychange", read);
     }
-  }, [tab, selected, detail?.unread_count, refreshLists]);
+  }, [messengerMode, tab, selected, detail?.id, detail?.unread_count, detail?.last_message_at, refreshLists]);
 
   const visibleMessages = useMemo(() => {
     if (agent === "efango") return messages;
@@ -278,10 +333,10 @@ export function Workspace() {
     }
   }
 
-  async function handleBotSubmit() {
-    const raw = draft.trim();
+  async function handleBotSubmit(options: ChatOptions) {
+    const raw = draft.trim() || (stagedFiles.length ? "请整理这批材料，标出需要确认的内容。" : "");
     if (!raw || chatPending) return;
-    const skillMatch = raw.match(/^\/([a-z0-9][a-z0-9_-]{1,39})(?:\s+|$)/i);
+    const skillMatch = options.mode === "model" && raw.match(/^\/([a-z0-9][a-z0-9_-]{1,39})(?:\s+|$)/i) || null;
     const skillSlug = skillMatch?.[1];
     const skill = skillSlug ? botSkills.find((item) => item.slug === skillSlug) : undefined;
     const question = skillMatch ? raw.slice(skillMatch[0].length).trim() : raw;
@@ -290,6 +345,7 @@ export function Workspace() {
     setChatError(null);
     setAnalysisStatus("");
     setStreamingText("");
+    setFileUploadStatus("");
     setChatPending(true);
     let activeCaseId = selected;
     let userMessageSaved = false;
@@ -299,7 +355,6 @@ export function Workspace() {
         activeCaseId = meta.case_id;
         userMessageSaved = true;
         setAgent(meta.agent_slug);
-        setStreamingAgentName(meta.agent_name);
         if (!selected) {
           setSelected(meta.case_id);
           if (filesToAttach.length > 0) {
@@ -312,10 +367,16 @@ export function Workspace() {
       onDelta: (piece: string) => setStreamingText((current) => current + piece),
     };
     try {
-      if (selected) await streamChatMessage(selected, messageBody, skillSlug, handlers);
-      else if (filesToAttach.length > 0) {
-        await bootstrapChatWithFiles(messageBody, skillSlug, filesToAttach, handlers, newRegionCode);
-      } else await bootstrapChat(messageBody, skillSlug, handlers, newRegionCode);
+      if (selected) {
+        if (stagedFiles.length) {
+          const uploaded = await uploadEvidenceBatch(selected, stagedFiles, options.mode !== "model");
+          clearStagedBotFiles();
+          setFileUploadStatus(`已上传 ${uploaded.uploaded_count} 份，可检索 ${uploaded.parsed_count} 份`);
+        }
+        await streamChatMessage(selected, messageBody, skillSlug, handlers, options);
+      } else if (filesToAttach.length > 0) {
+        await bootstrapChatWithFiles(messageBody, skillSlug, filesToAttach, handlers, newRegionCode, options);
+      } else await bootstrapChat(messageBody, skillSlug, handlers, newRegionCode, options);
       if (activeCaseId) {
         await refreshCase(activeCaseId);
         await refreshLists();
@@ -331,7 +392,7 @@ export function Workspace() {
 
   async function handleBotFileUpload(files: File[]) {
     if (files.length === 0) return;
-    const batch = selected ? files : [...stagedFiles, ...files];
+    const batch = [...stagedFiles, ...files];
     if (batch.length > 10) {
       setChatError("一次最多添加 10 份材料。");
       return;
@@ -345,23 +406,9 @@ export function Workspace() {
       setChatError("一次上传的文件总量不能超过 40MiB。");
       return;
     }
-    if (!selected) {
-      setStagedFiles(batch);
-      setFileUploadStatus(`已暂存 ${batch.length} 份材料，发送首条消息时会一起上传。`);
-      setChatError(null);
-      return;
-    }
+    setStagedFiles(batch);
+    setFileUploadStatus("");
     setChatError(null);
-    setFileUploadStatus(`正在上传 ${files.length} 份材料…`);
-    try {
-      const result = await uploadEvidenceBatch(selected, files);
-      setFileUploadStatus(`已上传 ${result.uploaded_count} 份，可检索 ${result.parsed_count} 份`);
-      await refreshCase(selected);
-      await refreshLists();
-    } catch (reason) {
-      setChatError(reason instanceof Error ? reason.message : "文件上传失败");
-      setFileUploadStatus("");
-    }
   }
 
   async function refreshBotRoutines() {
@@ -383,18 +430,10 @@ export function Workspace() {
 
   function handleBotCaseSelect(caseId: string) {
     setSelected(caseId);
-    setGrokMode(true);
+    setMessengerMode(true);
     setTab("chat");
     setAgent("efango");
-    setDraft("");
-    setChatError(null);
     setAnalysisStatus("");
-    setFileUploadStatus("");
-    setStagedFiles([]);
-    setMessages([]);
-    setWar([]);
-    setDetail(null);
-    setBotRoutines([]);
     setFocusMessage(null);
     setFocusEvidenceId(null);
     setAttention(null);
@@ -402,23 +441,10 @@ export function Workspace() {
 
   function handleNewBotChat() {
     setSelected(null);
-    setGrokMode(true);
+    setMessengerMode(true);
     setTab("chat");
     setAgent("efango");
-    setDraft("");
-    setStreamingText("");
-    setChatError(null);
     setAnalysisStatus("");
-    setFileUploadStatus("");
-    setStagedFiles([]);
-    setDetail(null);
-    setAnalytics(null);
-    setDeliverables(null);
-    setDrills([]);
-    setMessages([]);
-    setWar([]);
-    setAudit([]);
-    setBotRoutines([]);
     setFocusMessage(null);
     setFocusEvidenceId(null);
     setAttention(null);
@@ -470,6 +496,8 @@ export function Workspace() {
   }
 
   async function handleCaseDeleted() {
+    setDraft("");
+    setStagedFiles([]);
     setSelected(null);
     setDetail(null);
     setAnalytics(null);
@@ -502,11 +530,12 @@ export function Workspace() {
     ? `${enabledRoutineCount} 项巡检已启用`
     : "尚未启用巡检任务";
 
-  if (grokMode) {
+  if (messengerMode) {
     return (
       <div className="relative h-screen min-h-0 bg-[#fafbfc]">
-        <GrokBotView
-          caseTitle={detail?.title}
+        <MessengerView
+          guide={guide}
+          setGuide={setGuide}
           recentCases={cases}
           selectedCaseId={selected}
           onSelectCase={handleBotCaseSelect}
@@ -516,10 +545,19 @@ export function Workspace() {
           activityHistoryIncomplete={activityHistoryIncomplete}
           draft={draft}
           setDraft={setDraft}
-          onSubmit={() => void handleBotSubmit()}
-          pending={chatPending || taskActionPending}
+          onSubmit={(options) => void handleBotSubmit(options)}
+          drafts={drafts}
+          areas={areas}
+          regionCode={newRegionCode}
+          regionOptions={REGION_OPTIONS}
+          onRegion={setNewRegionCode}
+          service={health}
+          detail={detail}
+          onPanel={(target) => { setMessengerMode(false); setTab(target); }}
+          draftPanel={detail && <>{error && <p role="alert" className="text-sm text-red-700">{error}</p>}<CaseDraftPanel key={detail.id} detail={detail} guard={guard} messages={messages} modelReady={health === "ready"}
+            onRefresh={async () => { await refreshCase(detail.id); }} /></>}
+          pending={chatPending || taskActionPending || busy}
           streamingText={streamingText}
-          streamingAgentName={streamingAgentName}
           error={chatError}
           analysisStatus={analysisStatus}
           agents={(detail?.agents || [])
@@ -536,17 +574,15 @@ export function Workspace() {
           hasCase={!!selected}
           modelReady={health === "ready"}
           caseStatus={detail?.status}
-          hasEvidence={!!detail?.evidence.length}
           lifecycleStage={detail?.lifecycle_stage}
           caseProgress={detail?.progress}
           halted={detail?.halted}
           deliverablesReady={detail?.deliverables_ready}
-          taskActionPending={taskActionPending}
           onStopTask={() => void handleBotTaskAction("stop")}
           onStartAnalysis={() => void handleBotStartAnalysis()}
           onResumeTask={() => void handleBotTaskAction("resume")}
           onOpenDeliverables={() => {
-            setGrokMode(false);
+            setMessengerMode(false);
             setTab("dossier");
           }}
           onFiles={handleBotFileUpload}
@@ -565,7 +601,7 @@ export function Workspace() {
             setRoutineManagerOpen(true);
           }}
           onOpenWorkbench={() => {
-            setGrokMode(false);
+            setMessengerMode(false);
             setTab("dossier");
           }}
         />
@@ -629,7 +665,7 @@ export function Workspace() {
 
         {detail ? (
           <label className="flex items-center gap-1.5 text-[11px] text-slate-600">
-            <span>劳动合同履行地</span>
+            <span>事项所在地</span>
             <select
               className="max-w-[190px] rounded border border-line bg-white px-2 py-1 text-xs text-slate-700"
               value={detail.region_code || "UNSET"}
@@ -661,7 +697,7 @@ export function Workspace() {
         <div className="flex flex-wrap items-center gap-2">
           <button
             className="rounded border border-line bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
-            onClick={() => setGrokMode(true)}
+            onClick={() => setMessengerMode(true)}
             type="button"
           >
             简洁聊天
