@@ -121,8 +121,8 @@ def search_kb(
             "practice_area": area.slug,
             "coverage_status": "no_knowledge_base",
             "reason": "no_knowledge_base",
-            "coverage_notice": f"{area.display_name}可用的已核验法规库为空 [待核验]。",
-            "region_code": region_code,
+            "coverage_notice": area.coverage_notice,
+            **region_coverage(region_code, area.slug),
             "articles": [],
         }
     meta = list_kb_meta(region_code=region_code, practice_area=area.slug)
@@ -148,7 +148,10 @@ def search_kb(
         "total": meta["total"],
         "statutes": meta["statutes"],
         "topics": meta["topics"],
-        **region_coverage(region_code),
+        "practice_area": area.slug,
+        "coverage_status": area.coverage_status,
+        "coverage_notice": area.coverage_notice,
+        **region_coverage(region_code, area.slug),
         "articles": articles,
     }
 

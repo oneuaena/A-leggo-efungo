@@ -11,16 +11,21 @@
 | 领域 | slug | 法规库 | 交付物 |
 | --- | --- | --- | --- |
 | 劳动争议 | `labor_dispute` | 已接入并核验 | 行动方案、仲裁申请书、证据目录 |
-| 合同审查 | `contract_review` | **未接入** | 条款审查草稿 |
-| 公司法务 | `corporate` | **未接入** | 事项清单 |
-| 知识产权 | `intellectual_property` | **未接入** | 侵权比对清单 |
-| 刑事辩护 | `criminal_defense` | **未接入** | 辩护思路草稿 |
+| 合同审查 | `contract_review` | 民法典合同编 | 条款审查草稿 |
+| 公司法务 | `corporate` | 公司法 | 事项清单 |
+| 知识产权 | `intellectual_property` | 著作权法、专利法、商标法 | 侵权比对清单 |
+| 刑事辩护 | `criminal_defense` | 刑法、刑事诉讼法 | 辩护思路草稿 |
+| 民商事诉讼 | `civil_litigation` | 民法典、民事诉讼法 | 起诉、答辩与质证草稿 |
+| 行政争议 | `administrative_litigation` | 行政复议、诉讼等七部法规 | 复议、起诉与权益行动方案 |
+| 强制执行 | `enforcement` | 民事诉讼法执行程序编 | 执行申请 |
+| 社会保障 | `social_security` | 社会保险法 | 权益行动方案与事项清单 |
+| 其他个人法律事务 | `general_legal` | 未接入 | 权益行动方案与事项清单 |
 
 领域清单见 `GET /api/practice-areas`，实现见 `backend/app/practice_areas.py`。
 
 ### 没有法规库的领域会怎样
 
-只有劳动争议接入了已核验的法规知识库。其余领域**刻意不接入**，并且明确声明缺口：
+未接入已核验来源的案卷领域会显示覆盖缺口：
 
 - `search_statutes` 返回 `ok: false` 与 `reason: no_knowledge_base`，不返回任何条文。
 - `save_citation` 同样拒绝，因为没有可核对的来源，保存「已确认出处」会制造假出处。

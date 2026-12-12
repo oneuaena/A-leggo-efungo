@@ -25,7 +25,10 @@ type LitigationState = {
 const INPUT = "rounded border border-line bg-white px-2 py-1.5 text-xs";
 const JURISDICTION_FIELDS: Record<string, [string, string, boolean][]> = {
   labor_dispute: [["labor_arbitration_completed", "已完成劳动仲裁", true]],
-  administrative_litigation: [["reconsideration_required", "行政复议前置", true]],
+  administrative_litigation: [
+    ["administrative_agency", "作出行为的机关", false], ["administrative_action", "行政行为", false],
+    ["reconsideration_required", "行政复议前置", true], ["reconsideration_status", "复议办理及送达", false],
+  ],
   civil_litigation: [
     ["arbitration_clause", "合同有仲裁条款", true], ["exclusive_venue", "专属管辖线索", false],
     ["defendant_domicile", "被告住所地", false], ["contract_performance_place", "合同履行地", false],
@@ -207,7 +210,10 @@ export function LitigationPanel({ detail, revision, guard }: {
         }}>
           <select name="kind" className={INPUT} aria-label="期间类型">
             <option value="civil_defense">民事答辩</option><option value="civil_appeal">民事上诉</option>
-            <option value="criminal_appeal">刑事上诉</option><option value="disclosure">举证截止</option>
+            <option value="criminal_appeal">刑事上诉</option>
+            <option value="administrative_reconsideration">行政复议申请截止</option>
+            <option value="administrative_filing">行政起诉截止</option>
+            <option value="administrative_response">行政答复或补正截止</option><option value="disclosure">举证截止</option>
             <option value="enforcement">申请执行</option><option value="renewal">保全续封</option>
           </select>
           <label className="grid gap-1 text-xs">供估算的送达或起算日<input name="anchor_date" type="date" className={INPUT} /></label>

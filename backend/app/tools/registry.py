@@ -610,7 +610,7 @@ def handle_search_statutes(ctx: ToolContext, args: dict) -> dict:
         region_code=region_code,
         practice_area=area.slug,
     )
-    return {"ok": True, "coverage": region_coverage(region_code), "articles": articles}
+    return {"ok": True, "coverage": region_coverage(region_code, area.slug), "articles": articles}
 
 
 def handle_save_citation(ctx: ToolContext, args: dict) -> dict:

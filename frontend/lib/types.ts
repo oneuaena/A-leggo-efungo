@@ -12,6 +12,8 @@ export type CaseParty = {
 };
 
 export type CaseSummary = {
+  last_message_at?: string | null;
+  last_message?: string | null;
   id: string;
   title: string;
   case_type: CaseType | string;
@@ -190,6 +192,7 @@ export type KbArticle = {
   topics: string[];
   text: string;
   source_url: string;
+  base_source_url?: string;
   version_date: string;
   effective_date: string;
   jurisdiction: string;
@@ -205,6 +208,7 @@ export type KbSearchResponse = {
   statutes: string[];
   topics: string[];
   region_code: string;
+  practice_area: string;
   region_label: string;
   local_coverage_status: string;
   local_coverage_notice: string;
@@ -229,6 +233,7 @@ export type CaseSearchResponse = {
 
 export type CaseAnalytics = {
   case_id: string;
+  analysis_inputs: Record<string, string | boolean>;
   case_type: string;
   employer: string | null;
   employee: string | null;
@@ -438,6 +443,9 @@ export const STATUS_LABEL: Record<string, string> = {
 };
 
 export const CASE_TYPE_LABEL: Record<string, string> = {
+  social_security: "社会保障",
+  general_legal: "其他个人法律事务",
+  administrative_reconsideration: "行政复议",
   wage_arrears: "欠薪争议",
   illegal_dismissal: "违法解除 (2N)",
   overtime_no_contract: "加班 / 未签合同",
@@ -552,3 +560,53 @@ export type TeamPackApplyReport = {
   warnings: string[];
   shared_instructions?: string;
 };
+
+export type NotificationProvider = "webhook" | "bark" | "ntfy" | "smtp";
+
+export type NotificationTarget = {
+  provider: NotificationProvider;
+  enabled: boolean;
+};
+
+export type NotificationTargetsResponse = {
+  targets: NotificationTarget[];
+  max_attempts: number;
+};
+
+export type NotificationTargetWrite = {
+  enabled: boolean;
+  url: string;
+  smtp_host: string;
+  smtp_port: 465 | 587;
+  sender: string;
+  recipient: string;
+  username: string;
+  token: string;
+};
+
+export type NotificationTestResult = {
+  provider: NotificationProvider;
+  ok: boolean;
+  error: string | null;
+};
+
+export type NotificationDelivery = {
+  id: string;
+  case_id: string;
+  provider: string;
+  status: string;
+  attempts: number;
+  last_error: string | null;
+  deadline: boolean;
+  created_at: string;
+  updated_at: string;
+  can_retry: boolean;
+};
+
+export type NotificationRetryResult = {
+  id: string;
+  status: string;
+  retried: boolean;
+  attempts?: number;
+  reason?: string;
+}

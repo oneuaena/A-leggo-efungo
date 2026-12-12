@@ -17,7 +17,7 @@ RUN set -eux; \
       aarch64|arm64) wheel_url='https://files.pythonhosted.org/packages/d3/2d/f679aa5d52855ba13e05ba15796a61ad9244a83bff8823a454444680ee5e/cua_driver-0.58.1-py3-none-manylinux_2_31_aarch64.whl'; wheel_sha='9e12f9b4db102de3f7f0507cf8581b43bd1a5f0e9a26c105906cebf242650c9e' ;; \
       *) echo "unsupported architecture: $arch" >&2; exit 1 ;; \
     esac; \
-    wheel_path="/tmp/cua-driver-0.58.1-${arch}.whl"; \
+    wheel_path="/tmp/${wheel_url##*/}"; \
     curl -fsSL "$wheel_url" -o "$wheel_path"; \
     echo "$wheel_sha  $wheel_path" | sha256sum -c -; \
     /opt/aleggo-cua-driver/bin/python -m pip install --no-cache-dir --force-reinstall --no-deps "$wheel_path"; \

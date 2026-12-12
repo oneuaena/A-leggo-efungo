@@ -14,7 +14,7 @@ from app.audit import write_audit
 from app.clock import now_iso
 from app.law_kb import article_in_region, get_article, has_verified_kb, normalize_region_code
 from app.models import Case, Evidence, FactNode, LegalCitation
-from app.practice_areas import area_for_case
+from app.practice_areas import DEFAULT_PRACTICE_AREA, area_for_case
 
 DISCLAIMER = "AI 法律辅助参考，正式提交前建议由执业律师复核"
 
@@ -116,6 +116,12 @@ PROCEDURAL_DRAFT_SECTIONS = {
 DRAFT_SECTIONS: dict[str, tuple[str, ...]] = {
     **PROCEDURAL_DRAFT_SECTIONS,
     "civil_complaint": ("原告", "被告", "诉讼请求", "事实与理由", "证据和证据来源", "证人姓名和住所"),
+    "rights_action_plan": ("事项与目标", "事实与现有材料", "办理渠道", "期间与手续", "下一步行动", "风险与待核验事项"),
+    "administrative_reconsideration": ("申请人", "被申请人", "行政行为", "复议请求", "事实与理由", "证据", "送达与期限"),
+    "contract_negotiation": ("合同目标", "关键条款", "风险与分歧", "谈判建议", "待核验事项"),
+    "compliance_review": ("业务事项", "现有材料", "合规风险", "处理建议", "待核验事项"),
+    "corporate_resolution": ("公司信息", "会议及决议事项", "表决情况", "签署与程序", "待核验事项"),
+    "ip_strategy": ("权利基础", "现有材料", "保护目标", "风险与策略", "待核验事项"),
     "administrative_claim": ("申请人或原告", "行政机关", "被诉行政行为", "请求", "事实与理由", "证据"),
     "defense_statement": ("答辩人", "答辩请求", "逐条回应", "事实与理由", "证据"),
     "evidence_cross_exam": ("质证对象", "真实性", "合法性", "关联性", "证明目的回应"),
@@ -145,6 +151,10 @@ def draft_completeness_error(kind: str, text: str, practice_area: str) -> str | 
     if not has_verified_kb(practice_area):
         if sections.get("法律依据") != "[待核验]" or references:
             return "no_knowledge_base：法律依据须写 [待核验]，禁止引用未经核验的条文"
+    elif references and practice_area != DEFAULT_PRACTICE_AREA:
+        from app.law_kb import has_unverified_article_reference
+        if has_unverified_article_reference(text, practice_area):
+            return "文书须以《法规名称》第X条注明本领域已核验出处，其他依据请标注 [待核验]"
     elif references:
         from app.law_kb import known_article_labels
         if any(reference not in known_article_labels(practice_area) for reference in references):

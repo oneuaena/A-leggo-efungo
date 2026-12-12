@@ -11,7 +11,7 @@ from sqlmodel import Session, select
 from app.audit import write_audit
 from app.clock import now_iso
 from app.models import Case, Evidence, LegalDeadline, LegalElement
-from app.practice_areas import area_for_case
+from app.practice_areas import area_for_case, role_for_case
 
 _TRACKS = {
     "civil_litigation": (
@@ -32,6 +32,14 @@ _TRACKS = {
     ),
     "enforcement": (("enforcement_basis", "执行依据核验"), ("enforcement", "申请执行"), ("execution_followup", "执行跟进")),
 }
+_ADMIN_RECONSIDERATION_TRACK = (
+    ("pre_filing", "复议申请准备"), ("filing_venue", "提交与受理"),
+    ("pleadings", "答复与证据"), ("hearing", "审理与听证"), ("judgment", "复议决定与后续救济"),
+)
+_NON_LITIGATION_TRACK = (
+    ("intake", "事项接收"), ("review", "事实与材料审查"),
+    ("advice", "方案与建议"), ("implementation", "实施与跟进"),
+)
 _DEFAULT_TRACK = (("intake", "事项接收"), ("review", "材料审查"), ("followup", "办理与跟进"))
 
 _ELEMENT_GROUPS = {
@@ -43,6 +51,9 @@ DEADLINE_RULES = {
     "civil_defense": ("民事答辩期", 15),
     "civil_appeal": ("民事判决上诉期", 15),
     "criminal_appeal": ("刑事判决上诉期", 10),
+    "administrative_reconsideration": ("行政复议申请截止", None),
+    "administrative_filing": ("行政起诉截止", None),
+    "administrative_response": ("行政答复或补正截止", None),
     "disclosure": ("举证截止", None),
     "enforcement": ("申请执行期", None),
     "renewal": ("保全续封期", None),
@@ -50,11 +61,19 @@ DEADLINE_RULES = {
 
 
 def procedure_track(case: Case) -> tuple[tuple[str, str], ...]:
+    if role_for_case(case) == "non_litigation":
+        return _NON_LITIGATION_TRACK
+    if case.case_type == "administrative_reconsideration":
+        return _ADMIN_RECONSIDERATION_TRACK
     return _TRACKS.get(area_for_case(case).slug, _DEFAULT_TRACK)
 
 
 def stage_for_case(case: Case) -> str:
-    return case.procedural_stage or procedure_track(case)[0][0]
+    valid = {key for key, _ in procedure_track(case)}
+    if case.procedural_stage in valid:
+        return case.procedural_stage
+    # Older non-litigation records used their area's litigation track.
+    return procedure_track(case)[0][0]
 
 
 def jurisdiction_checks(case: Case) -> list[dict]:
@@ -73,6 +92,12 @@ def jurisdiction_checks(case: Case) -> list[dict]:
         add("劳动仲裁前置", "labor_arbitration_completed", "核对仲裁申请、裁决及送达",
             "确认仲裁覆盖的请求、法院受理条件及例外")
     if area == "administrative_litigation":
+        add("被申请人或被告机关", "administrative_agency", "核对作出行为的机关及主体资格",
+            "核对作出行为的机关及复议、诉讼主体资格")
+        add("行政行为与送达", "administrative_action", "核对行为内容、形成日期和送达证明",
+            "核对行政行为、文书和送达证明")
+        add("复议办理情况", "reconsideration_status", "核对是否申请复议及决定送达情况",
+            "核对复议受理、决定及送达材料")
         add("行政复议前置", "reconsideration_required", "核对行政行为、法定前置类型及救济告知",
             "核对前置判断及是否已完成复议")
     if area == "civil_litigation":
@@ -141,7 +166,7 @@ def calculate_due_date(kind: str, anchor: date | None, due: date | None) -> date
             return anchor.replace(year=year)
         except ValueError:
             return date(year, 2, 28)
-    raise ValueError("举证与续封日期须按实际文书录入")
+    raise ValueError("请按实际文书录入截止日期并核验适用期间")
 
 
 def deadline_payload(row: LegalDeadline, today: date) -> dict:

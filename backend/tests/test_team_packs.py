@@ -156,7 +156,7 @@ def test_unknown_case_type_falls_back_to_labor_area():
 
 
 def test_new_areas_declare_their_missing_knowledge_base():
-    for slug in ("contract_review", "corporate", "intellectual_property", "criminal_defense"):
+    for slug in ("general_legal",):
         area = PRACTICE_AREAS[slug]
         assert not area.has_knowledge_base
         assert area.coverage_notice
@@ -169,8 +169,9 @@ def test_new_areas_declare_their_missing_knowledge_base():
 def test_list_areas_reports_coverage():
     payload = {item["slug"]: item for item in list_areas()}
     assert payload["labor_dispute"]["coverage_status"] == "verified"
-    assert payload["contract_review"]["coverage_status"] == "no_knowledge_base"
-    assert payload["contract_review"]["has_knowledge_base"] is False
+    assert payload["general_legal"]["coverage_status"] == "no_knowledge_base"
+    assert payload["contract_review"]["coverage_status"] == "verified"
+    assert payload["general_legal"]["has_knowledge_base"] is False
 
 
 # ------------------------------------------------------------------- pack parsing
@@ -310,7 +311,7 @@ def test_pack_rejects_invalid_reply_mode():
 
 
 def test_pack_warns_when_area_has_no_knowledge_base():
-    pack = parse_pack(_pack(practice_area="contract_review"))
+    pack = parse_pack(_pack(practice_area="general_legal"))
     assert pack.warnings
     assert "知识库" in pack.warnings[0]
 
@@ -549,7 +550,8 @@ async def test_practice_area_endpoint(tmp_path):
         assert response.status_code == 200
         areas = {item["slug"]: item for item in response.json()["practice_areas"]}
         assert areas["labor_dispute"]["has_knowledge_base"] is True
-        assert areas["contract_review"]["has_knowledge_base"] is False
+        assert areas["general_legal"]["has_knowledge_base"] is False
+        assert areas["contract_review"]["has_knowledge_base"] is True
 
 
 # ------------------------------------------------------- statute isolation by area
@@ -559,7 +561,7 @@ async def test_practice_area_endpoint(tmp_path):
 async def test_kb_search_refuses_to_serve_labor_law_to_other_areas(tmp_path):
     async with running_app(tmp_path / "kb.db") as client:
         created = await client.post(
-            "/api/cases", json={"title": "合同案", "case_type": "contract_review"}
+            "/api/cases", json={"title": "合同案", "case_type": "general_legal"}
         )
         created.raise_for_status()
         case_id = created.json()["id"]
@@ -589,7 +591,7 @@ def test_search_statutes_tool_refuses_area_without_knowledge_base(isolated_db):
     from app.tools.registry import ToolContext, execute_tool
 
     with open_session() as db:
-        case_id = _make_case(db, case_type="contract_review")
+        case_id = _make_case(db, case_type="general_legal")
         ctx = _research_context(db, case_id)
         result = execute_tool(ctx, "search_statutes", {"query": "违约责任"})
         assert result.get("ok") is False
@@ -601,7 +603,7 @@ def test_save_citation_tool_refuses_area_without_knowledge_base(isolated_db):
     from app.tools.registry import ToolContext, execute_tool
 
     with open_session() as db:
-        case_id = _make_case(db, case_type="contract_review")
+        case_id = _make_case(db, case_type="general_legal")
         ctx = _research_context(db, case_id)
         result = execute_tool(
             ctx,

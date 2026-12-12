@@ -8,11 +8,11 @@ import re
 from app.audit import write_audit
 from app.clock import now_iso
 from app.config import llm_call_params
-from app.law_kb import known_article_labels
+from app.law_kb import has_unverified_article_reference, known_article_labels
 from app.llm_client import LLMClient, LLMError
 from app.message_bus import emit
 from app.models import AgentDefinition, AgentTask, Case
-from app.practice_areas import DEFAULT_PRACTICE_AREA, PARTY_ROLE_LABELS, area_for_case, role_for_case
+from app.practice_areas import DEFAULT_PRACTICE_AREA, PARTY_ROLE_LABELS, area_for_case, role_for_case, is_legacy_applicant
 from app.services.untrusted import POLICY, wrap_for_model
 from app.tools.registry import ToolContext
 
@@ -40,6 +40,11 @@ def _record_model_stop(session, case: Case, agent: str, task_kind: str, reason: 
 
 
 def sanitize_narrative(text: str, practice_area: str = DEFAULT_PRACTICE_AREA) -> str:
+    if practice_area != DEFAULT_PRACTICE_AREA:
+        return "".join(
+            part for part in re.split(r"(?<=[。！？\n])", text)
+            if not has_unverified_article_reference(part, practice_area)
+        ).strip()
     known = known_article_labels(practice_area)
     kept: list[str] = []
     for part in re.split(r"(?<=[。！？\n])", text):
@@ -54,6 +59,16 @@ def practice_context(case: Case) -> str:
     area = area_for_case(case)
     role = PARTY_ROLE_LABELS[role_for_case(case)]
     return f"当前业务领域：{area.display_name}；我方立场：{role}。\n" + "\n".join(area.agent_rules)
+
+
+def agent_system_prompt(definition: AgentDefinition, case: Case) -> str:
+    if definition.origin != "builtin" or is_legacy_applicant(case):
+        return definition.system_prompt
+    return (
+        f"你是法律事项团队中的{definition.display_name}，协助个人维护合法权益。"
+        "依据本案领域、立场、任务和获授权工具工作。准确区分当事人主张、对方主张与证据，"
+        "不得补造事实、法条或结果。未经核验的事项标注 [待核验]。"
+    )
 
 
 class RunContext:
@@ -114,7 +129,7 @@ class RunContext:
             )
         safe_data = wrap_for_model(data)
         messages = [
-            {"role": "system", "content": self.definition.system_prompt + "\n\n" + practice_context(self.case) + "\n\n" + POLICY},
+            {"role": "system", "content": agent_system_prompt(self.definition, self.case) + "\n\n" + practice_context(self.case) + "\n\n" + POLICY},
             {
                 "role": "user",
                 "content": (

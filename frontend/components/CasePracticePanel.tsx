@@ -56,9 +56,7 @@ export function CasePracticePanel({ detail, analytics, onRefresh, guard }: {
           }}>
             {fields.map(([name, label, type]) => <label key={name} className="grid gap-1 text-xs">
               {label}<input className={FIELD} name={name} type={type} step={type === "number" ? "0.01" : undefined} min={type === "number" ? 0 : undefined}
-                defaultValue={name === "principal" || name === "contractual_interest" || name === "contractual_penalty"
-                  ? analytics?.amounts?.[name] ?? "" : analytics?.criminal_milestones?.[name] ??
-                    (name === "infringement_date" ? "" : limitation?.reference_date ?? "")} />
+                defaultValue={String(analytics?.analysis_inputs?.[name] ?? "")} />
             </label>)}
             <button className={FIELD}>保存测算要素</button>
           </form>

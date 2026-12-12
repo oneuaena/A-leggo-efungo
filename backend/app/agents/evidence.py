@@ -147,6 +147,8 @@ async def run_evidence(ctx: RunContext) -> None:
 
     payload = _payload(ctx)
     if area_for_case(ctx.case).slug != "labor_dispute" or role_for_case(ctx.case) != "plaintiff_applicant":
+        payload.pop("parsed_fields", None)
+        payload["note"] = "证据片段不代表完整材料，请检索原文，区分主张与事实。"
         payload["instruction"] = (
             "按本案领域、立场与要件矩阵梳理事实。把对方主张与已证实事实分开。"
             "逐项核对真实性、合法性、关联性、证明目的及原件核验，缺失值标 [待核验]。"

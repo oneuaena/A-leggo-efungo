@@ -24,6 +24,13 @@ import {
   type TeamPack,
   type TeamPackPreview,
   type TeamPackApplyReport,
+  type NotificationProvider,
+  type NotificationTarget,
+  type NotificationTargetsResponse,
+  type NotificationTargetWrite,
+  type NotificationTestResult,
+  type NotificationDelivery,
+  type NotificationRetryResult,
 } from "./types";
 
 async function parse<T>(response: Response): Promise<T> {
@@ -329,13 +336,20 @@ async function startChatStream(
   );
 }
 
+export type ChatOptions = {
+  mode: "model" | "guide" | "statute";
+  case_type?: string;
+  party_role?: string;
+};
+
 export async function streamChatMessage(
   caseId: string,
   body: string,
   skillSlug: string | undefined,
   handlers: ChatStreamHandlers,
+  options?: ChatOptions,
 ): Promise<void> {
-  return startChatStream(`${API_BASE}/api/cases/${caseId}/messages/stream`, body, skillSlug, handlers);
+  return startChatStream(`${API_BASE}/api/cases/${caseId}/messages/stream`, body, skillSlug, handlers, options);
 }
 
 export async function bootstrapChat(
@@ -343,8 +357,9 @@ export async function bootstrapChat(
   skillSlug: string | undefined,
   handlers: ChatStreamHandlers,
   regionCode = "UNSET",
+  options?: ChatOptions,
 ): Promise<void> {
-  return startChatStream(`${API_BASE}/api/chat/bootstrap`, body, skillSlug, handlers, { region_code: regionCode });
+  return startChatStream(`${API_BASE}/api/chat/bootstrap`, body, skillSlug, handlers, { region_code: regionCode, ...options });
 }
 
 export async function bootstrapChatWithFiles(
@@ -353,11 +368,13 @@ export async function bootstrapChatWithFiles(
   files: File[],
   handlers: ChatStreamHandlers,
   regionCode = "UNSET",
+  options?: ChatOptions,
 ): Promise<void> {
   const form = new FormData();
   form.append("body", body);
   form.append("skill_slug", skillSlug || "");
   form.append("region_code", regionCode);
+  for (const [key, value] of Object.entries(options ?? {})) if (value) form.append(key, value);
   for (const file of files) form.append("files", file, file.name);
   const response = await fetch(`${API_BASE}/api/chat/bootstrap-with-files`, {
     method: "POST",
@@ -733,4 +750,56 @@ export async function exportTeamPack(caseId: string, name: string, slug: string)
     }),
   );
   return data.content;
+}
+
+export async function listNotificationTargets(): Promise<NotificationTargetsResponse> {
+  return parse<NotificationTargetsResponse>(await fetch(`${API_BASE}/api/notifications`));
+}
+
+export async function saveNotificationTarget(
+  provider: NotificationProvider,
+  body: NotificationTargetWrite,
+): Promise<NotificationTarget> {
+  return parse<NotificationTarget>(
+    await fetch(`${API_BASE}/api/notifications/${provider}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }),
+  );
+}
+
+export async function deleteNotificationTarget(
+  provider: NotificationProvider,
+): Promise<NotificationTarget> {
+  return parse<NotificationTarget>(
+    await fetch(`${API_BASE}/api/notifications/${provider}`, { method: "DELETE" }),
+  );
+}
+
+export async function testNotificationTarget(
+  provider: NotificationProvider,
+): Promise<NotificationTestResult> {
+  return parse<NotificationTestResult>(
+    await fetch(`${API_BASE}/api/notifications/${provider}/test`, { method: "POST" }),
+  );
+}
+
+export async function listNotificationDeliveries(
+  limit = 50,
+): Promise<NotificationDelivery[]> {
+  const data = await parse<{ deliveries: NotificationDelivery[] }>(
+    await fetch(`${API_BASE}/api/notifications/deliveries?limit=${limit}`),
+  );
+  return data.deliveries;
+}
+
+export async function retryNotificationDelivery(
+  deliveryId: string,
+): Promise<NotificationRetryResult> {
+  return parse<NotificationRetryResult>(
+    await fetch(`${API_BASE}/api/notifications/deliveries/${deliveryId}/retry`, {
+      method: "POST",
+    }),
+  );
 }

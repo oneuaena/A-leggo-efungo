@@ -6,7 +6,7 @@
 
 | 模块 | A-leggo 实现路径 | 实际完成度与边界 | 代码级验证 |
 | --- | --- | --- | --- |
-| 法律任务交办与多 Bot 协作 | `backend/app/agents/`、`backend/app/routers/bot_features.py`、案卷任务队列与 SSE；前端 `GrokBotView`、`Workspace` | 已支持从聊天进入专员工作流、阶段依赖、并行分析、停止/恢复、进度流。它是劳动争议法律 Agent，不是任意任务的通用 Agent 平台。 | `backend/tests/` 中工作流与回归用例；全量命令见下方。 |
+| 法律任务交办与多 Bot 协作 | `backend/app/agents/`、`backend/app/routers/bot_features.py`、案卷任务队列与 SSE；前端 `MessengerView`、`Workspace` | 已支持从聊天进入专员工作流、阶段依赖、并行分析、停止/恢复、进度流。未配置模型时可用本地规则整理、查法条和编辑文书。 | `backend/tests/` 中工作流与回归用例；全量命令见下方。 |
 | Bot 自主创建与层级 | `backend/app/tools/registry.py`、`backend/app/routers/bot_features.py` | 获准 Bot 可创建受限子 Bot 并自动排队；父级权限向下限制，最多两层、每案最多 5 个增补 Bot。不存在公开 Bot Marketplace。 | 原有动态 Bot 创建/工具权限后端测试。 |
 | Bot 群聊 | `backend/app/services/bot_features.py`、`backend/app/routers/bot_features.py`、工作台群聊面板 | 案卷内命名群、全员一轮和显式接力均可用；接力最多 3 名成员，需前一任务完成后才派下一位，并有防循环、去重和预算限制。 | 原有群聊接力、成员边界和任务队列后端测试。 |
 | 案卷记忆 | Bot 记忆候选经人工审核后才写入该案卷/该 Bot 的后续上下文；审核前不注入，注入时按不可信参考材料包装。 | 已实现案卷内连续性记忆与审核状态；不跨案，不作为证据、客观事实或法律依据，也没有跨设备云记忆。 | 原有记忆审批、隔离和来源状态后端测试。 |
@@ -21,7 +21,7 @@
 | 单机数据与用户体系 | 本地 SQLite、上传目录与电脑工作区；HTTPS 远程访问设置见 README | 本机单用户；手机配对增加远程访问能力，但不会创建用户账户、组织或租户，也没有用户角色/组织所有权隔离。不可作为未经改造的多人托管服务。 | 远程来源、Host、Token 和案卷 scope 测试；没有多租户测试，因当前没有多租户功能。 |
 | 电脑体验、语音、集成目录 | CUA 图形桌面与浏览器控制已接入 Bot 容器；没有语音通话、视频会议、Composio 集成目录或本机 CLI Agent 适配器，也没有离线文件夹副本、托管云电脑或硬件 VM。 | Bot 可在隔离桌面截图和执行受控 CUA 输入；提供可暂停的连续 PNG 刷新，人工接管可暂停 Bot 输入。共享文件桥依赖用户浏览器在线。 | `backend/tests/test_bot_computer_desktop.py`、`backend/tests/test_shared_folder_bot_tools.py`；未声称覆盖缺失项。 |
 | 团队模板一键导入 | `backend/app/services/team_packs.py`、`backend/app/routers/team_packs.py`、`backend/data/team_packs/`；前端 `TeamPackManager.tsx` | Markdown + YAML frontmatter 定义整支团队（Bot、群聊、技能、巡检、共享指令），支持预览和一键导入。模板不携带凭据、对话、记忆、审批、电脑访问或模型设置，这类字段直接拒绝；主管专用工具和禁止工具拒绝；导入后巡检暂停、Bot 不自动开工、已存在技能不覆盖、跨领域拒绝。可把本案编制导出为模板。不提供公开模板市集或跨设备模板同步。 | `backend/tests/test_team_packs.py`（解析、13 类安全字段、凭据值、工具边界、上限、导入后状态、预览无副作用、导出往返）。 |
-| 多业务领域 | `backend/app/practice_areas.py`、`app/tools/registry.py`、`app/routers/search.py`；前端领域提示 | 劳动争议完整可用并接入已核验法规库；合同审查、公司法务、知识产权、刑事辩护以领域注册但**未接入法规库**，`search_statutes`、`save_citation` 与 `/api/kb/search` 均返回 `no_knowledge_base`，不提供其他领域法条。未知案件类型回落劳动争议，历史行为不变。 | `backend/tests/test_team_packs.py`（领域注册表、法规检索按领域隔离、劳动领域仍可检索）。 |
+| 多业务领域 | `backend/app/practice_areas.py`、`app/tools/registry.py`、`app/routers/search.py`；前端领域提示 | 行政、民商事、执行、社保、劳动、刑事、合同、公司和知识产权按领域查库。新会话无法识别时进入其他个人法律事务，未接入法规库时显示 no_knowledge_base。 | backend/tests/test_messenger.py、backend/tests/test_statute_scope.py。 |
 
 ## 验证方式
 

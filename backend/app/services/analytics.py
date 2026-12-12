@@ -193,6 +193,15 @@ class CivilAnalyticsPlugin:
 class AdminAnalyticsPlugin:
     def analyze(self, session: Session, case: Case) -> dict:
         data = case.analysis_inputs or {}
+        if case.case_type == "administrative_reconsideration":
+            return {
+                "statute_of_limitations": _deadline(
+                    None, 0, "行政复议申请期限",
+                    "结合知悉日期、法律规定、告知内容及例外核验申请期限 [待核验]。",
+                ),
+                "decision_known_date": data.get("decision_known_date"),
+                "reconsideration_required": data.get("reconsideration_required"),
+            }
         return {
             "statute_of_limitations": _deadline(data.get("decision_known_date"), 6, "直接起诉期限（六个月参考）",
                                                "应核验行政行为知悉日、法定例外和复议前置 [待核验]。"),
@@ -284,6 +293,7 @@ def build_case_analytics(session: Session, case_id: str) -> dict:
         "case_id": case.id,
         "case_type": case.case_type,
         "practice_area": area.slug,
+        "analysis_inputs": case.analysis_inputs or {},
         "parties": case_parties(session, case),
         **plugin.analyze(session, case),
         "coverage": coverage_payload,

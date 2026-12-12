@@ -46,8 +46,8 @@ async def test_civil_area_roles_parties_and_draft_versions(tmp_path):
         assert "jurisdiction_objection" in case["document_kinds"]
         base = f"/api/cases/{case_id}"
         kb = await client.get("/api/kb/search", params={"case_id": case_id, "q": "劳动合同"})
-        assert kb.json()["reason"] == "no_knowledge_base"
-        assert kb.json()["articles"] == []
+        assert kb.json()["coverage_status"] == "verified"
+        assert set(kb.json()["statutes"]) == {"中华人民共和国民法典", "中华人民共和国民事诉讼法"}
         rejected = await client.post(f"{base}/parties", json={
             "name": "甲", "role_label": "被告", "evidence_ids": ["out-of-scope"],
         })
@@ -73,7 +73,9 @@ async def test_civil_area_roles_parties_and_draft_versions(tmp_path):
         ])
         rejected = await client.post(defense, json={"content": draft.replace("法律依据\n\n[待核验]", "法律依据\n\n第一条")})
         assert rejected.status_code == 422
-        assert "no_knowledge_base" in rejected.json()["detail"]
+        assert "已核验出处" in rejected.json()["detail"]
+        forged = draft.replace("法律依据\n\n[待核验]", "法律依据\n\n《劳动法》第一条")
+        assert (await client.post(defense, json={"content": forged})).status_code == 422
         initial = await client.post(defense, json={"content": draft})
         assert initial.status_code == 200, initial.text
         version = initial.json()["current"]
